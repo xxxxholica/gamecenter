@@ -1,0 +1,1092 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>ゲーム一覧｜gamecenter</title>
+  <link rel="icon" type="image/png" href="/favicon.png" />
+  <link rel="icon" href="/favicon.ico" />
+  <style>
+    @media (prefers-reduced-motion: no-preference) {
+      @view-transition {
+        navigation: auto;
+      }
+    }
+
+    /* 手書き風のやさしい書体(Yusei Magic / SIL OFL)。使う文字だけのサブセット。ONLINE・RANKING・CASUAL の見出しと、順位・スコアの英数字は従来のまま。
+       太さは1種類だけなので、太字指定でも擬似太字にならないよう、全ての太さをこのファイルに割り当てる */
+    @font-face {
+      font-family: 'Yusei Magic';
+      src: url('/fonts/YuseiMagic-Regular.woff2') format('woff2');
+      font-weight: 100 900;
+      font-display: swap;
+    }
+
+    /* グループの見出し用の、太くてポップなゴシック(Mochiy Pop One / SIL OFL)。見出しの文字だけのサブセット。 */
+    @font-face {
+      font-family: 'Mochiy Pop One';
+      src: url('/fonts/MochiyPopOne-Subset.woff2') format('woff2');
+      font-weight: 100 900;
+      font-display: swap;
+    }
+
+    :root {
+      --hand-font: 'Yusei Magic', 'Hiragino Maru Gothic ProN', 'Hiragino Kaku Gothic ProN', 'Meiryo', sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      min-height: 100%;
+      background: #faf8f5;
+      color: #1e293b;
+      font-family: 'Hiragino Kaku Gothic StdN', 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic UI', 'Meiryo', system-ui, sans-serif;
+    }
+
+    body {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+      overflow-x: hidden;
+      padding: 56px 24px 64px;
+
+      /* カラフルな落書き + 方眼メモ帳のグリッド */
+      background-color: #faf9f6;
+      background-image:
+        url('/doodles.svg'),
+        linear-gradient(to right, rgba(148, 163, 184, 0.28) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(148, 163, 184, 0.28) 1px, transparent 1px);
+      background-repeat: repeat, repeat, repeat;
+      background-size: 800px 800px, 24px 24px, 24px 24px;
+    }
+
+    /* ===== ハブ全体レイアウト ===== */
+    #hub-container {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 1080px;
+      display: flex;
+      flex-direction: column;
+      gap: 44px;
+    }
+
+    .game-section {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .section-header {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      padding-bottom: 2px;
+      border-bottom: 2px dashed #cbd5e1;
+      background: transparent;
+    }
+
+    /* 文字の長さ分の付箋スタイル */
+    .section-title {
+      display: inline-flex;
+      align-items: center;
+      width: fit-content;
+      padding: 6px 18px 6px 14px;
+      font-family: 'Mochiy Pop One', 'Hiragino Maru Gothic ProN', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', 'Meiryo', system-ui, sans-serif;
+      font-size: 1.4rem;
+      font-weight: 400;
+      letter-spacing: 0.06em;
+      border-radius: 4px 10px 4px 2px;
+      box-shadow: 2px 3px 8px rgba(0, 0, 0, 0.08), 0 1px 2px rgba(0, 0, 0, 0.04);
+      margin-bottom: -2px;
+      position: relative;
+      z-index: 2;
+      transition: transform 0.18s ease;
+    }
+
+    /* カードのホバー・選択時に光る色は、ゲームごとではなく、グループの色(見出しの付箋の縁と同じ) */
+    .game-section[data-group="easy"] .card { --accent: #22c55e; }
+    .game-section[data-group="party"] .card { --accent: #0284c7; }
+    .game-section[data-group="score"] .card { --accent: #eab308; }
+    .game-section[data-group="hard"] .card { --accent: #ef4444; }
+
+    /* グループごとの付箋の色(見出しの左の縁と同じ色の、薄い背景) */
+    .game-section[data-group="easy"] .section-title { background: #dcfce7; color: #166534; border-left: 5px solid #22c55e; transform: rotate(-0.6deg); }
+    .game-section[data-group="party"] .section-title { background: #e0f2fe; color: #0369a1; border-left: 5px solid #0284c7; transform: rotate(0.5deg); }
+    .game-section[data-group="score"] .section-title { background: #fef08a; color: #854d0e; border-left: 5px solid #eab308; transform: rotate(-0.5deg); }
+    .game-section[data-group="hard"] .section-title { background: #fee2e2; color: #991b1b; border-left: 5px solid #ef4444; transform: rotate(-0.4deg); }
+
+    .section-note {
+      font-family: var(--hand-font);
+      font-weight: 700;
+      font-size: 1.1rem;
+      color: #475569;
+      letter-spacing: 0.04em;
+    }
+
+    .game-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 28px;
+    }
+
+    @media (max-width: 680px) {
+      .game-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* カード左上のバッジ群(オンライン対戦・完全制覇に挑戦。両方あるときはオンラインの右隣に並ぶ) */
+    .card-badges {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      z-index: 2;
+      display: flex;
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      pointer-events: none;
+    }
+
+    /* オンライン対戦(開放中のみ表示)・スター対応ゲームの印 */
+    .card-online-pill,
+    .card-star-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: #ffffff;
+      border: 1.5px solid #000000;
+      color: #000000;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+      font-size: 0.78rem;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      pointer-events: none;
+    }
+    .card-online-pill[data-state="closed"] {
+      display: none;
+    }
+    .card-star-pill::before {
+      content: '';
+      width: 21px;
+      height: 21px;
+      margin: -2px 0;
+      flex-shrink: 0;
+      background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M12 2.4l2.93 5.94 6.56.95-4.75 4.63 1.12 6.53L12 17.37l-5.86 3.08 1.12-6.53L2.51 9.29l6.56-.95L12 2.4z' fill='%23f59e0b'/></svg>") center / contain no-repeat;
+      filter: drop-shadow(0 1px 2px rgba(15, 23, 42, 0.22));
+    }
+    /* 地球儀のアイコン(形は mask で切り抜き、色は background で決める): 開催中は青、誰かが待機中なら青が点滅 */
+    .card-online-pill::before {
+      content: '';
+      width: 17px;
+      height: 17px;
+      background-color: #2563eb;
+      filter: drop-shadow(0 0 3px rgba(37, 99, 235, 0.6));
+      -webkit-mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'><circle cx='12' cy='12' r='9.5'/><ellipse cx='12' cy='12' rx='4' ry='9.5'/><path d='M2.5 12h19M4.2 7h15.6M4.2 17h15.6'/></svg>") center / contain no-repeat;
+      mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'><circle cx='12' cy='12' r='9.5'/><ellipse cx='12' cy='12' rx='4' ry='9.5'/><path d='M2.5 12h19M4.2 7h15.6M4.2 17h15.6'/></svg>") center / contain no-repeat;
+    }
+    .card-online-pill[data-state="waiting"]::before {
+      animation: onlineWaiting 1s ease-in-out infinite;
+    }
+    @keyframes onlineWaiting {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.3; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .card-online-pill[data-state="waiting"]::before { animation: none; }
+    }
+
+
+    .card {
+      --accent: #ff2fd4;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      scroll-margin-top: 80px;
+      background: #ffffff;
+      border: 2px solid #cbd5e1;
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow:
+        0 10px 25px -3px rgba(15, 23, 42, 0.12),
+        0 4px 10px -2px rgba(15, 23, 42, 0.08),
+        0 1px 3px 0 rgba(15, 23, 42, 0.06);
+      transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+
+
+    /* カード全体をクリック領域にしつつ、デベロッパー表記だけ独立したリンクにする透明オーバーレイ */
+    .card-link {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+    }
+
+    /* マウスではhover、アケコン/キー操作中(pad-mode)は選択中のカードを同じ見た目で光らせる */
+    body:not(.pad-mode) .card:hover,
+    body.pad-mode .card.selected {
+      transform: translateY(-6px);
+      border-color: var(--accent);
+      box-shadow:
+        0 20px 36px -4px rgba(15, 23, 42, 0.20),
+        0 8px 16px -2px rgba(15, 23, 42, 0.12),
+        0 0 0 1.5px var(--accent),
+        0 0 22px color-mix(in srgb, var(--accent) 35%, transparent);
+    }
+
+    .card-thumb-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      overflow: hidden;
+      background: #f1f5f9;
+    }
+
+    .card-thumb {
+      position: absolute;
+      inset: 0;
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      filter: saturate(0.96) brightness(0.98);
+      transition: filter 0.18s ease, opacity 0.25s ease;
+    }
+
+    .card-preview {
+      position: absolute;
+      inset: 0;
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      opacity: 0;
+      transition: opacity 0.28s ease;
+      pointer-events: none;
+    }
+
+    body:not(.pad-mode) .card:hover .card-preview.is-playing,
+    body.pad-mode .card.selected .card-preview.is-playing {
+      opacity: 1;
+    }
+
+    body:not(.pad-mode) .card:hover .card-thumb,
+    body.pad-mode .card.selected .card-thumb {
+      filter: saturate(1.05) brightness(1.02);
+    }
+
+    .card-body {
+      padding: 18px 20px 22px;
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+    }
+
+    .card-logo-wrap {
+      width: 50%;
+      aspect-ratio: 16 / 9;
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      margin-bottom: 12px;
+    }
+
+    .card-logo {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      object-position: left center;
+      filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.18));
+      transform-origin: left center;
+      transition: transform 0.18s ease;
+    }
+
+    body:not(.pad-mode) .card:hover .card-logo,
+    body.pad-mode .card.selected .card-logo {
+      transform: scale(1.04);
+    }
+
+    .card-title-en {
+      font-size: 0.95rem;
+      letter-spacing: 0.04em;
+      color: #64748b;
+      margin-bottom: 2px;
+    }
+
+    .card h2 {
+      font-family: var(--hand-font);
+      font-weight: 700;
+      font-size: 1.05rem;
+      letter-spacing: 0.02em;
+      color: #0f172a;
+      margin-bottom: 8px;
+    }
+
+    .card-dev {
+      position: relative;
+      z-index: 2;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      width: fit-content;
+      margin-bottom: 10px;
+      text-decoration: none;
+    }
+
+    .card-dev-avatar {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      display: block;
+      object-fit: cover;
+    }
+
+    .card-dev-name {
+      font-family: var(--hand-font);
+      font-weight: 600;
+      text-transform: none;
+      font-size: 0.76rem;
+      color: #64748b;
+    }
+
+    .card-dev:hover .card-dev-name {
+      color: #0f172a;
+      text-decoration: underline;
+    }
+
+    .card-desc {
+      font-family: var(--hand-font);
+      font-weight: 600;
+      text-transform: none;
+      color: #1e293b;
+      font-size: 0.9rem;
+      line-height: 1.7;
+      min-height: calc(0.9rem * 1.7 * 3);
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      margin-bottom: 16px;
+    }
+
+    /* ===== ランキング表示 (明るいカード内ブロック) ===== */
+    .card-ranking-container {
+      margin-top: auto;
+      height: 154px;
+      box-sizing: border-box;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 8px 12px 9px;
+      background: #f8fafc;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 10px;
+    }
+
+    .ranking-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 2px;
+    }
+
+    .ranking-title {
+      font-family: var(--hand-font);
+      font-size: 0.72rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      color: #64748b;
+    }
+
+    .ranking-variant-tag {
+      font-family: var(--hand-font);
+      font-size: 0.68rem;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      padding: 2px 7px;
+      border-radius: 4px;
+      background: #e2e8f0;
+      color: #475569;
+      border: 1px solid #cbd5e1;
+      transition: opacity 0.22s ease;
+    }
+
+    .ranking-rows {
+      display: flex;
+      flex-direction: column;
+      gap: 3.5px;
+      transition: opacity 0.22s ease;
+    }
+
+    .ranking-rows.fading {
+      opacity: 0;
+    }
+
+    .ranking-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      line-height: 1.35;
+    }
+
+    .rank-pos {
+      font-family: 'Hiragino Kaku Gothic StdN', 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic UI', 'Meiryo', system-ui, sans-serif;
+      font-weight: 900;
+      font-size: 0.76rem;
+      width: 32px;
+      flex-shrink: 0;
+      letter-spacing: 0.04em;
+    }
+
+    .rank-pos.gold {
+      color: #d97706;
+    }
+
+    .rank-pos.silver {
+      color: #64748b;
+    }
+
+    .rank-pos.bronze {
+      color: #b45309;
+    }
+
+    .rank-pos.fourth,
+    .rank-pos.fifth {
+      color: #64748b;
+    }
+
+    /* クリアした記録の名前のすぐ右の ★ / ピンクダイアモンドスター */
+    .rank-clear-mark {
+      position: relative;
+      z-index: 2;
+      display: inline-block;
+      margin-left: 5px;
+      font-size: 0.8rem;
+      color: #d97706;
+      cursor: pointer;
+    }
+
+    .rank-clear-mark.is-pink-diamond {
+      color: #ec4899;
+    }
+
+    .rank-star-tooltip {
+      position: fixed;
+      z-index: 100;
+      padding: 5px 10px;
+      border-radius: 6px;
+      background: rgba(15, 23, 42, 0.94);
+      color: #ffffff;
+      font-family: 'Hiragino Kaku Gothic StdN', 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic UI', 'Meiryo', system-ui, sans-serif;
+      font-size: 0.74rem;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      white-space: nowrap;
+      pointer-events: none;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.25);
+      transform: translate(-50%, -100%);
+      opacity: 0;
+      transition: opacity 0.14s ease;
+    }
+
+    .rank-star-tooltip.visible {
+      opacity: 1;
+    }
+
+    .rank-name {
+      flex: 1;
+      font-family: var(--hand-font);
+      font-size: 0.8rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      color: #0f172a;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .rank-name.is-empty {
+      color: #94a3b8;
+      font-weight: 500;
+    }
+
+    .rank-score {
+      font-family: 'Hiragino Kaku Gothic StdN', 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic UI', 'Meiryo', system-ui, sans-serif;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      font-size: 0.84rem;
+      letter-spacing: 0.04em;
+      color: #475569;
+      flex-shrink: 0;
+    }
+
+    .rank-score.is-empty {
+      color: #94a3b8;
+    }
+
+    /* ランキングなしゲーム用の枠 (中央に利用不可メッセージを表示) */
+    .card-ranking-container.is-disabled {
+      flex-direction: row;
+      align-items: center;
+      justify-content: center;
+      background: #f1f5f9;
+      border: 1.5px dashed #cbd5e1;
+      padding: 10px 14px;
+    }
+
+    .ranking-unavailable {
+      font-family: var(--hand-font);
+      font-size: 0.82rem;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      color: #94a3b8;
+      text-align: center;
+      user-select: none;
+    }
+
+    /* ===== 高難易度セクションの空き枠: 白色の枠の中に2分割したスター解説＋下部の対応注記 ===== */
+    .star-guide-card {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      height: 100%;
+      padding: 20px 20px 18px;
+      background: #ffffff;
+      border: 2px solid #cbd5e1;
+      border-radius: 16px;
+      box-shadow:
+        0 10px 25px -3px rgba(15, 23, 42, 0.12),
+        0 4px 10px -2px rgba(15, 23, 42, 0.08),
+        0 1px 3px 0 rgba(15, 23, 42, 0.06);
+    }
+
+    .star-guide-note {
+      margin: 0;
+      padding: 2px 4px 0;
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      flex-wrap: wrap;
+      gap: 4px;
+      font-family: var(--hand-font);
+      font-size: 1.02rem;
+      font-weight: 700;
+      line-height: 1.5;
+      color: #334155;
+      text-align: left;
+    }
+
+    .card-star-pill.is-inline {
+      vertical-align: middle;
+      margin: 0 2px;
+      gap: 4px;
+      padding: 2px 8px;
+      border-width: 1.2px;
+      font-family: 'Hiragino Kaku Gothic StdN', 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic UI', 'Meiryo', system-ui, sans-serif;
+      font-size: 0.68rem;
+      line-height: 1.15;
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.12);
+    }
+
+    .card-star-pill.is-inline::before {
+      width: 15px;
+      height: 15px;
+      margin: -1.5px 0;
+    }
+
+    .star-guide-block {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 20px;
+      padding: 22px 22px;
+      background: #fffbeb;
+      border: 1.5px solid #fde68a;
+      border-radius: 12px;
+    }
+
+    .star-guide-block.is-pink {
+      background: #fdf2f8;
+      border-color: #fbcfe8;
+    }
+
+    .star-guide-head {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      white-space: nowrap;
+    }
+
+    .star-guide-icon {
+      width: 28px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.62rem;
+      line-height: 1;
+      color: #d97706;
+      flex-shrink: 0;
+    }
+
+    .star-guide-icon.is-pink {
+      color: #ec4899;
+    }
+
+    .star-guide-label {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 5px;
+      font-family: var(--hand-font);
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      line-height: 1.25;
+      white-space: nowrap;
+    }
+
+    .star-guide-label-name {
+      font-size: clamp(1.24rem, 2.1vw, 1.56rem);
+      color: #b45309;
+      white-space: nowrap;
+    }
+
+    .star-guide-label-name.is-pink {
+      color: #db2777;
+    }
+
+    .star-guide-label-sub {
+      font-size: clamp(1.0rem, 1.65vw, 1.2rem);
+      color: #334155;
+      white-space: nowrap;
+    }
+
+    .star-guide-checklist {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      padding-left: 0;
+    }
+
+    .star-guide-check-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-family: var(--hand-font);
+      font-size: 1.38rem;
+      font-weight: 700;
+      color: #1e293b;
+      line-height: 1.3;
+    }
+
+    .star-guide-check-item.is-unchecked {
+      color: #64748b;
+    }
+
+    .star-guide-check-mark {
+      width: 28px;
+      height: 28px;
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: #d97706;
+      line-height: 1;
+    }
+
+    .star-guide-check-mark svg {
+      width: 24px;
+      height: 24px;
+      display: block;
+    }
+
+    .star-guide-check-mark.is-pink {
+      color: #ec4899;
+    }
+
+    .star-guide-check-mark.is-empty {
+      color: #64748b;
+    }
+
+    /* アケコンガイドのライトスタイル調整 */
+    .agc-root {
+      background: rgba(255, 255, 255, 0.94) !important;
+      border: 1.5px solid #cbd5e1 !important;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08) !important;
+      color: #1e293b !important;
+    }
+
+    .agc-row {
+      color: #1e293b !important;
+    }
+
+    /* 共有CSSの .agc-label は明るい色を直接指定しているので、白地では個別に上書きする */
+    .agc-label {
+      color: #1e293b !important;
+    }
+
+    .agc-home .agc-label {
+      color: #64748b !important;
+    }
+
+    .agc-btn {
+      background: #0f172a !important;
+      color: #ffffff !important;
+      border: 1px solid #334155 !important;
+    }
+
+    /* パネルの白地に溶けないよう、キートップは灰色の面と濃い縁・下の影でくっきり見せる */
+    .agc-root .agc-btn.agc-key {
+      background: #e2e8f0 !important;
+      color: #0f172a !important;
+      border: 1.5px solid #475569 !important;
+      border-bottom: 3px solid #475569 !important;
+      box-shadow: 0 1px 0 rgba(15, 23, 42, 0.25) !important;
+    }
+
+    /* ===== アケコン操作 ===== */
+    body.pad-mode,
+    body.pad-mode * {
+      cursor: none;
+    }
+
+    /* 決定ボタンを押している間の押し込み演出(離した瞬間にゲームへ遷移する) */
+    body.pad-mode .card.pressed {
+      transform: translateY(-2px) scale(0.98);
+    }
+
+    /* ページの最下部(全要素のあと)。中身が短くても画面の下端に置く */
+    .hub-footer-nav {
+      position: relative;
+      z-index: 1;
+      margin-top: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .hub-footer-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-block-size: 36px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.86);
+      border: 1px solid #cbd5e1;
+      color: #475569;
+      font-size: 0.8rem;
+      font-weight: 600;
+      text-decoration: none;
+      transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+    }
+    .hub-footer-link:hover {
+      color: #0f172a;
+      border-color: #94a3b8;
+      background: #ffffff;
+    }
+    .hub-footer-link:focus-visible {
+      outline: 2px solid #0f172a;
+      outline-offset: 3px;
+    }
+    body.screensaver-active .hub-footer-nav {
+      display: none !important;
+    }
+
+    .hub-gpu {
+      position: relative;
+      z-index: 1;
+      margin-top: auto;
+      margin-bottom: -48px;
+      padding-top: 20px;
+      font: 11px/1.3 ui-monospace, Consolas, monospace;
+      color: #64748b;
+      text-align: center;
+    }
+    .hub-gpu.warn {
+      color: #b91c1c;
+    }
+
+    /* ===== スクリーンセーバー (無操作待機時に1ゲームずつ全画面で解説表示) ===== */
+    body.screensaver-active {
+      overflow: hidden;
+    }
+
+    body.screensaver-active #agc-guide {
+      display: none !important;
+    }
+
+    #screensaver {
+      position: fixed;
+      inset: 0;
+      z-index: 1000;
+      display: flex;
+      align-items: stretch;
+      justify-content: stretch;
+      padding: 0;
+      background: #ffffff;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.38s ease;
+    }
+
+    #screensaver.visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .ss-card {
+      width: 100%;
+      height: 100%;
+      display: grid;
+      grid-template-columns: 1.12fr 1fr;
+      align-items: stretch;
+      background: #ffffff;
+      border: none;
+      border-radius: 0;
+      overflow: hidden;
+      transition: opacity 0.26s ease;
+    }
+
+    .ss-card.fading {
+      opacity: 0;
+    }
+
+    .ss-preview-wrap {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+      background: #0f172a;
+      overflow: hidden;
+      border-right: 1px solid #cbd5e1;
+    }
+
+    .ss-preview-wrap .card-badges {
+      top: min(1.8vw, 2.8vh);
+      left: min(1.8vw, 2.8vh);
+      right: min(1.8vw, 2.8vh);
+      gap: min(0.8vw, 1.2vh);
+    }
+
+    .ss-preview-wrap .card-online-pill,
+    .ss-preview-wrap .card-star-pill {
+      font-size: min(1.5vw, 2.4vh);
+      padding: min(0.65vw, 1vh) min(1.4vw, 2.2vh);
+      gap: min(0.6vw, 0.95vh);
+      border-width: 2px;
+    }
+
+    .ss-preview-wrap .card-online-pill::before {
+      width: min(1.9vw, 3vh);
+      height: min(1.9vw, 3vh);
+    }
+
+    .ss-preview-wrap .card-star-pill::before {
+      width: min(2.2vw, 3.4vh);
+      height: min(2.2vw, 3.4vh);
+    }
+
+    .ss-thumb,
+    .ss-video {
+      position: absolute;
+      inset: 0;
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .ss-body {
+      padding: min(2.2vw, 3vh) min(2.8vw, 4.2vh);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: min(1.4vw, 2vh);
+      background-color: #faf9f6;
+      background-image:
+        linear-gradient(to right, rgba(148, 163, 184, 0.25) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(148, 163, 184, 0.25) 1px, transparent 1px);
+      background-repeat: repeat;
+      background-size: 24px 24px;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .ss-info-top {
+      display: flex;
+      flex-direction: column;
+      gap: min(1.1vw, 1.6vh);
+      min-height: 0;
+    }
+
+    .ss-logo-wrap {
+      width: 92%;
+      height: min(14vw, 22vh);
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+    }
+
+    .ss-logo {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      object-position: left center;
+      filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.22));
+    }
+
+    .ss-body .card-dev {
+      margin-bottom: 0;
+      gap: min(0.75vw, 1.15vh);
+    }
+
+    .ss-body .card-dev-avatar {
+      width: min(3.2vw, 4.8vh);
+      height: min(3.2vw, 4.8vh);
+    }
+
+    .ss-body .card-dev-name {
+      font-size: min(1.75vw, 2.65vh);
+    }
+
+    .ss-desc {
+      font-family: var(--hand-font);
+      font-weight: 600;
+      color: #1e293b;
+      font-size: min(2.05vw, 3.15vh);
+      line-height: 1.58;
+      margin: 0;
+    }
+
+    .ss-body .card-ranking-container {
+      height: auto;
+      padding: min(1.4vw, 2.1vh) min(1.8vw, 2.7vh);
+      background: rgba(255, 255, 255, 0.94);
+      border: 2px solid #cbd5e1;
+      border-radius: min(1.1vw, 1.6vh);
+      box-shadow: 0 8px 20px -4px rgba(15, 23, 42, 0.08);
+      gap: min(0.8vw, 1.2vh);
+    }
+
+    .ss-body .ranking-header {
+      margin-bottom: min(0.2vw, 0.3vh);
+    }
+
+    .ss-body .ranking-title {
+      font-size: min(1.6vw, 2.45vh);
+    }
+
+    .ss-body .ranking-variant-tag {
+      font-size: min(1.4vw, 2.15vh);
+      padding: min(0.3vw, 0.45vh) min(0.95vw, 1.45vh);
+      border-radius: min(0.5vw, 0.75vh);
+    }
+
+    .ss-body .ranking-rows {
+      gap: min(0.65vw, 1vh);
+    }
+
+    .ss-body .ranking-row {
+      gap: min(1vw, 1.5vh);
+    }
+
+    .ss-body .rank-pos {
+      font-size: min(1.75vw, 2.7vh);
+      width: min(4.8vw, 7.4vh);
+    }
+
+    .ss-body .rank-name {
+      font-size: min(1.8vw, 2.8vh);
+    }
+
+    .ss-body .rank-clear-mark {
+      font-size: min(1.8vw, 2.8vh);
+      margin-left: min(0.4vw, 0.6vh);
+    }
+
+    .ss-body .rank-score {
+      font-size: min(1.8vw, 2.8vh);
+    }
+
+    .ss-body .ranking-unavailable {
+      font-size: min(1.75vw, 2.7vh);
+    }
+
+    @media (max-aspect-ratio: 6 / 5) {
+      .ss-card {
+        grid-template-columns: 1fr;
+        grid-template-rows: 42% 58%;
+      }
+      .ss-preview-wrap {
+        border-right: none;
+        border-bottom: 1px solid #cbd5e1;
+      }
+      .ss-body {
+        padding: 2vh 4vw;
+        gap: 1.2vh;
+      }
+      .ss-logo-wrap {
+        height: 11vh;
+      }
+      .ss-body .card-dev-avatar {
+        width: 3.2vh;
+        height: 3.2vh;
+      }
+      .ss-body .card-dev-name {
+        font-size: 1.8vh;
+      }
+      .ss-desc {
+        font-size: min(3.6vw, 2.1vh);
+        line-height: 1.5;
+      }
+      .ss-body .card-ranking-container {
+        padding: 1.2vh 2.5vw;
+        gap: 0.6vh;
+      }
+      .ss-body .ranking-title {
+        font-size: 1.6vh;
+      }
+      .ss-body .ranking-variant-tag {
+        font-size: 1.5vh;
+      }
+      .ss-body .ranking-rows {
+        gap: 0.5vh;
+      }
+      .ss-body .rank-pos {
+        font-size: 1.8vh;
+        width: 5.5vh;
+      }
+      .ss-body .rank-name,
+      .ss-body .rank-clear-mark,
+      .ss-body .rank-score,
+      .ss-body .ranking-unavailable {
+        font-size: 1.85vh;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="hub-container">
+    <!-- グループ(遊び方のスタイル)の見出しとゲーム一覧は、main.ts が作る -->
+  </div>
+  <nav class="hub-footer-nav" aria-label="サイト情報">
+    <a class="hub-footer-link" href="/">gamecenter について</a>
+  </nav>
+  <div id="screensaver" aria-hidden="true"></div>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

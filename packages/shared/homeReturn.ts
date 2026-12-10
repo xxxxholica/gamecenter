@@ -2,7 +2,7 @@
 // 各ゲームのエントリで installHomeReturn() を1回呼ぶ。
 
 import { mountFullscreenKey } from './fullscreenKey';
-import { initGameMobileBlock } from './mobileBlock';
+import { redirectMobileToIntroduce } from './mobileBlock';
 import { getGamePhase, reportExit, startStandaloneTracking } from './arcadeAnalytics';
 import { flushReplay, getReplayMode } from './arcadeReplay';
 import { readGamepads } from './gamepadFrame';
@@ -233,8 +233,8 @@ export function installLoadingAudioGate(): void {
 installLoadingAudioGate();
 
 const SELECT_BUTTON = 8;
-// games/<slug>/ 配下からルートへは2階層上
-export const HUB_URL = '../../';
+// games/<slug>/ 配下からハブ(/play/)へは2階層上
+export const HUB_URL = '../../play/';
 export const CLOSE_GAME_MESSAGE = 'gamecenter:close-game';
 
 /**
@@ -284,8 +284,8 @@ export function installHomeReturn(): void {
   // ?bench=1 のときだけ、フレーム時間・WebGL・GC の計測を有効にする(通常は何もしない)
   installBench();
 
-  // モバイル端末での直接アクセス時にゲーム画面をグレーアウトし警告を表示
-  initGameMobileBlock();
+  // モバイル端末での直接アクセス時は紹介ページ(/)へ戻す
+  if (redirectMobileToIntroduce()) return;
 
   // ハブを経由せず直接開かれた場合の起動・終了を記録する(iframe内ではハブ側が記録するので何もしない)
   startStandaloneTracking();

@@ -1,6 +1,6 @@
 // 全画面のままゲームを遊ぶための、ハブの中のiframe表示。
 // 別ページへ移動すると全画面が解除されるので、ゲームをハブ自身のiframeで開き、ハブのページを入れ替えずに保つ。
-// ゲーム側の「ホームへ戻る」は ../../ への移動のままで、iframeの中にハブが読み込まれたら
+// ゲーム側の「ホームへ戻る」は ../../play/ への移動のままで、iframeの中にハブが読み込まれたら
 // ハブ自身が親へ閉じるよう伝える(initFramedHub)。ゲームのコードは変えなくてよい。
 
 import { FULLSCREEN_TOGGLE_MESSAGE, toggleFullscreen } from '../../shared/fullscreenKey';

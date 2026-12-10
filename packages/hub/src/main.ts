@@ -20,7 +20,7 @@ import {
 } from '../../shared/arcadeLeaderboard';
 import { fetchAllOnlineStatuses } from '../../shared/online/onlineStatus';
 import type { PublicStatus } from '../../shared/online/core';
-import { initHubMobileBlock, isMobileDevice } from '../../shared/mobileBlock';
+import { isMobileDevice, redirectMobileToIntroduce } from '../../shared/mobileBlock';
 import { initSessionTracking } from '../../shared/arcadeAnalytics';
 import { applyBenchFlagFromUrl } from '../../shared/arcadeBenchCore';
 import { stripDevParamsOnProduction } from '../../shared/devParams';
@@ -30,8 +30,8 @@ import { mountGpuFooter } from './gpuFooter';
 stripDevParamsOnProduction();
 applyBenchFlagFromUrl();
 
-// モバイル端末（スマホ・タブレット）アクセス制限の適用
-const isMobileBlocked = initHubMobileBlock();
+// モバイル端末から /play/ へ直接アクセスされた場合は紹介ページ(/)へ戻す
+const isMobileBlocked = redirectMobileToIntroduce();
 
 // ゲームのiframeの中に読み込まれたハブは、親にゲームを閉じさせるだけで何もしない
 if (isFramedHub) {
@@ -90,36 +90,39 @@ function renderRowsHtml(entries: LeaderboardEntry[]): string {
 // クリアスターのホバー説明ツールチップ
 const starTooltip = document.createElement('div');
 starTooltip.className = 'rank-star-tooltip';
-document.body.appendChild(starTooltip);
 
-document.addEventListener('mouseover', (e) => {
-  const mark = (e.target as Element | null)?.closest?.('.rank-clear-mark') as HTMLElement | null;
-  if (!mark) return;
-  const text = mark.dataset.tooltip || mark.getAttribute('title') || '';
-  if (!text) return;
-  const rect = mark.getBoundingClientRect();
-  starTooltip.textContent = text;
-  starTooltip.style.left = `${rect.left + rect.width / 2}px`;
-  starTooltip.style.top = `${rect.top - 6}px`;
-  starTooltip.classList.add('visible');
-});
+if (!isFramedHub && !isMobileBlocked) {
+  document.body.appendChild(starTooltip);
 
-document.addEventListener('mouseout', (e) => {
-  const mark = (e.target as Element | null)?.closest?.('.rank-clear-mark');
-  if (mark) starTooltip.classList.remove('visible');
-});
+  document.addEventListener('mouseover', (e) => {
+    const mark = (e.target as Element | null)?.closest?.('.rank-clear-mark') as HTMLElement | null;
+    if (!mark) return;
+    const text = mark.dataset.tooltip || mark.getAttribute('title') || '';
+    if (!text) return;
+    const rect = mark.getBoundingClientRect();
+    starTooltip.textContent = text;
+    starTooltip.style.left = `${rect.left + rect.width / 2}px`;
+    starTooltip.style.top = `${rect.top - 6}px`;
+    starTooltip.classList.add('visible');
+  });
 
-window.addEventListener('scroll', () => {
-  starTooltip.classList.remove('visible');
-}, { passive: true });
+  document.addEventListener('mouseout', (e) => {
+    const mark = (e.target as Element | null)?.closest?.('.rank-clear-mark');
+    if (mark) starTooltip.classList.remove('visible');
+  });
 
-document.addEventListener('click', (e) => {
-  if (Date.now() - screensaverClosedAt < 400) return;
-  const mark = (e.target as Element | null)?.closest?.('.rank-clear-mark');
-  if (!mark) return;
-  const link = mark.closest('.card')?.querySelector<HTMLAnchorElement>('.card-link');
-  link?.click();
-});
+  window.addEventListener('scroll', () => {
+    starTooltip.classList.remove('visible');
+  }, { passive: true });
+
+  document.addEventListener('click', (e) => {
+    if (Date.now() - screensaverClosedAt < 400) return;
+    const mark = (e.target as Element | null)?.closest?.('.rank-clear-mark');
+    if (!mark) return;
+    const link = mark.closest('.card')?.querySelector<HTMLAnchorElement>('.card-link');
+    link?.click();
+  });
+}
 
 let boards: Record<string, LeaderboardEntry[]> = {};
 let latestStatuses: Record<string, PublicStatus> = {};
@@ -133,7 +136,7 @@ const hubContainer = document.querySelector<HTMLElement>('#hub-container')!;
 const screensaverEl = document.querySelector<HTMLElement>('#screensaver')!;
 
 /** 何も操作しないままこの時間がたつと、1ゲームずつ解説するスクリーンセーバーを表示する */
-const SCREENSAVER_IDLE_MS = 30_000;
+const SCREENSAVER_IDLE_MS = 60_000;
 /** スクリーンセーバーで1ゲームあたりを表示する時間 */
 const SCREENSAVER_SLIDE_MS = 10_000;
 
@@ -165,73 +168,82 @@ const rotators: VariantRotator[] = [];
 // 全カード一覧（DOM順）
 let cards: HTMLDivElement[] = [];
 
+function buildRankingHtml(game: GameEntry, tagId: string, rowsId: string): string {
+  const def = GAME_LEADERBOARD_DEFS[game.slug];
+  if (def && def.hasScore) {
+    const hasVariants = def.variants && def.variants.length > 0;
+    const initialVariant = hasVariants ? def.variants![0] : undefined;
+    const entries = entriesFor(game.slug, initialVariant?.id);
+    const variantTagHtml = hasVariants
+      ? `<span class="ranking-variant-tag" id="${tagId}">${escapeHtml(initialVariant!.label)}</span>`
+      : '';
+
+    return `
+      <div class="card-ranking-container" data-slug="${game.slug}">
+        <div class="ranking-header">
+          <span class="ranking-title">ランキング</span>
+          ${variantTagHtml}
+        </div>
+        <div class="ranking-rows" id="${rowsId}">
+          ${renderRowsHtml(entries)}
+        </div>
+      </div>
+    `;
+  }
+  return `
+    <div class="card-ranking-container is-disabled" data-slug="${game.slug}">
+      <span class="ranking-unavailable">ランキングは利用不可</span>
+    </div>
+  `;
+}
+
+function buildBadgesHtml(game: GameEntry, status?: PublicStatus | null, onlinePillId?: string): string {
+  // オンライン対戦に対応したゲームの印(開放中のみ表示。誰かが待機中なら点が点滅)
+  const idAttr = onlinePillId ? ` id="${onlinePillId}"` : '';
+  const onlineBadgeHtml = game.online
+    ? `<div class="card-online-pill"${idAttr} data-state="${onlineState(status)}">オンライン対戦</div>`
+    : '';
+  // スターシステムに対応したゲームの印(オンラインがあればその右隣に出す)
+  const starBadgeHtml = game.star
+    ? `<div class="card-star-pill">完全制覇に挑戦</div>`
+    : '';
+  return onlineBadgeHtml || starBadgeHtml
+    ? `<div class="card-badges">${onlineBadgeHtml}${starBadgeHtml}</div>`
+    : '';
+}
+
 function createCard(game: GameEntry, onlineStatus?: PublicStatus | null): HTMLDivElement {
   const card = document.createElement('div');
   card.className = 'card';
   card.dataset.slug = game.slug;
 
   const def = GAME_LEADERBOARD_DEFS[game.slug];
-  let rankingHtml = '';
-
-  if (def && def.hasScore) {
-    const hasVariants = def.variants && def.variants.length > 0;
-    const initialVariant = hasVariants ? def.variants![0] : undefined;
-    const entries = entriesFor(game.slug, initialVariant?.id);
-    const variantTagHtml = hasVariants
-      ? `<span class="ranking-variant-tag" id="tag-${game.slug}">${initialVariant!.label}</span>`
-      : '';
-
-    rankingHtml = `
-      <div class="card-ranking-container" data-slug="${game.slug}">
-        <div class="ranking-header">
-          <span class="ranking-title">ランキング</span>
-          ${variantTagHtml}
-        </div>
-        <div class="ranking-rows" id="rows-${game.slug}">
-          ${renderRowsHtml(entries)}
-        </div>
-      </div>
-    `;
-  } else {
-    // ランキングなし: 枠はそのままで中央に「ランキングは利用不可」と表示
-    rankingHtml = `
-      <div class="card-ranking-container is-disabled" data-slug="${game.slug}">
-        <span class="ranking-unavailable">ランキングは利用不可</span>
-      </div>
-    `;
-  }
-
-  // オンライン対戦に対応したゲームの印(開放中のみ表示。誰かが待機中なら点が点滅)
-  const onlineBadgeHtml = game.online
-    ? `<div class="card-online-pill" data-state="${onlineState(onlineStatus)}">オンライン対戦</div>`
-    : '';
-  // スターシステムに対応したゲームの印(オンラインがあればその右隣に出す)
-  const starBadgeHtml = game.star
-    ? `<div class="card-star-pill">完全制覇に挑戦</div>`
-    : '';
-  const badgesHtml = onlineBadgeHtml || starBadgeHtml
-    ? `<div class="card-badges">${onlineBadgeHtml}${starBadgeHtml}</div>`
-    : '';
+  const rankingHtml = buildRankingHtml(game, `tag-${game.slug}`, `rows-${game.slug}`);
+  const badgesHtml = buildBadgesHtml(game, onlineStatus);
+  const safeTitle = escapeHtml(game.title);
+  const safeEnglishTitle = escapeHtml(game.englishTitle);
+  const safeDesc = escapeHtml(game.description);
+  const safeDevName = escapeHtml(game.developer.name);
 
   card.innerHTML = `
-    <a class="card-link" href="games/${game.slug}/" aria-label="${game.title}を開く"></a>
+    <a class="card-link" href="/games/${game.slug}/" aria-label="${safeTitle}を開く"></a>
     <div class="card-thumb-wrap">
       ${badgesHtml}
-      <img class="card-thumb" src="${game.thumbnail}" alt="${game.title}のスクリーンショット" loading="lazy" />
-      <video class="card-preview" src="previews/${game.slug}.webm" loop muted playsinline preload="none"></video>
+      <img class="card-thumb" src="${game.thumbnail}" alt="${safeTitle}のスクリーンショット" loading="lazy" />
+      <video class="card-preview" src="/previews/${game.slug}.webm" loop muted playsinline preload="none"></video>
     </div>
     <div class="card-body">
       ${
         game.logo
-          ? `<div class="card-logo-wrap"><img class="card-logo" src="${game.logo}" alt="${game.title}" loading="lazy" /></div>`
-          : `<div class="card-title-en">${game.englishTitle}</div>
-             <h2>${game.title}</h2>`
+          ? `<div class="card-logo-wrap"><img class="card-logo" src="${game.logo}" alt="${safeTitle}" loading="lazy" /></div>`
+          : `<div class="card-title-en">${safeEnglishTitle}</div>
+             <h2>${safeTitle}</h2>`
       }
       <a class="card-dev" href="${game.developer.url}" target="_blank" rel="noopener noreferrer">
-        <img class="card-dev-avatar" src="${game.developer.avatar}" alt="" loading="lazy" />
-        <span class="card-dev-name">@${game.developer.name}</span>
+        <img class="card-dev-avatar" src="${game.developer.avatar}" alt="" loading="lazy" referrerpolicy="no-referrer" />
+        <span class="card-dev-name">@${safeDevName}</span>
       </a>
-      <p class="card-desc">${game.description}</p>
+      <p class="card-desc">${safeDesc}</p>
       ${rankingHtml}
     </div>
   `;
@@ -390,8 +402,8 @@ async function renderSections(targetSlug?: string | null, shouldScroll = false) 
       section.dataset.group = group.id;
       section.innerHTML = `
         <div class="section-header">
-          <h2 class="section-title">${group.title}</h2>
-          <span class="section-note">${group.note}</span>
+          <h2 class="section-title">${escapeHtml(group.title)}</h2>
+          <span class="section-note">${escapeHtml(group.note)}</span>
         </div>
         <div class="game-grid"></div>
       `;
@@ -580,9 +592,11 @@ function setPadMode(on: boolean) {
   }
 }
 
-window.addEventListener('mousemove', (e) => {
-  if (e.movementX !== 0 || e.movementY !== 0) setPadMode(false);
-});
+if (!isFramedHub && !isMobileBlocked) {
+  window.addEventListener('mousemove', (e) => {
+    if (e.movementX !== 0 || e.movementY !== 0) setPadMode(false);
+  });
+}
 
 // セクション分割後も自然に移動できる幾何ナビゲーション
 function moveSelection(dx: number, dy: number) {
@@ -636,23 +650,25 @@ function moveSelection(dx: number, dy: number) {
 }
 
 
-window.addEventListener('pageshow', (e) => {
-  if (e.persisted) {
-    setPressed(false);
-    void renderSections();
-  }
-});
+if (!isFramedHub && !isMobileBlocked) {
+  window.addEventListener('pageshow', (e) => {
+    if (e.persisted) {
+      setPressed(false);
+      void renderSections();
+    }
+  });
 
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden) {
-    closeScreensaver(false);
-    stopRotation();
-  } else {
-    startRotation();
-    markActive();
-    void renderSections();
-  }
-});
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      closeScreensaver(false);
+      stopRotation();
+    } else {
+      startRotation();
+      markActive();
+      void renderSections();
+    }
+  });
+}
 
 function launchSelected(slug?: string) {
   if (isMobileDevice()) {
@@ -660,11 +676,11 @@ function launchSelected(slug?: string) {
   }
   const targetSlug = slug ?? cards[current]?.dataset.slug;
   if (!targetSlug) return;
-  const url = `games/${targetSlug}/`;
+  const url = `/games/${targetSlug}/`;
   if (shouldOpenInFrame()) {
     openGameFrame(url, () => {
       setPressed(false);
-      markActive(); // ゲームから戻った時から、30秒を数える
+      markActive(); // ゲームから戻った時から、60秒を数える
       return renderSections(targetSlug, true);
     }, targetSlug);
   } else {
@@ -711,69 +727,36 @@ if (!isFramedHub && !isMobileBlocked) {
 }
 
 // ===== スクリーンセーバー (無操作待機時に1ゲームずつ解説表示) =====
-function buildScreensaverRankingHtml(game: GameEntry): string {
-  const def = GAME_LEADERBOARD_DEFS[game.slug];
-  if (def && def.hasScore) {
-    const hasVariants = def.variants && def.variants.length > 0;
-    const initialVariant = hasVariants ? def.variants![0] : undefined;
-    const entries = entriesFor(game.slug, initialVariant?.id);
-    const variantTagHtml = hasVariants
-      ? `<span class="ranking-variant-tag" id="ss-ranking-tag">${initialVariant!.label}</span>`
-      : '';
-
-    return `
-      <div class="card-ranking-container" data-slug="${game.slug}">
-        <div class="ranking-header">
-          <span class="ranking-title">ランキング</span>
-          ${variantTagHtml}
-        </div>
-        <div class="ranking-rows" id="ss-ranking-rows">
-          ${renderRowsHtml(entries)}
-        </div>
-      </div>
-    `;
-  }
-  return `
-    <div class="card-ranking-container is-disabled" data-slug="${game.slug}">
-      <span class="ranking-unavailable">ランキングは利用不可</span>
-    </div>
-  `;
-}
-
 function applyScreensaverGameContent(game: GameEntry): void {
   screensaverVariantIndex = 0;
 
-  const onlineBadgeHtml = game.online
-    ? `<div class="card-online-pill" id="ss-online-pill" data-state="${onlineState(latestStatuses[game.slug])}">オンライン対戦</div>`
-    : '';
-  const starBadgeHtml = game.star
-    ? `<div class="card-star-pill">完全制覇に挑戦</div>`
-    : '';
-  const badgesHtml = onlineBadgeHtml || starBadgeHtml
-    ? `<div class="card-badges">${onlineBadgeHtml}${starBadgeHtml}</div>`
-    : '';
+  const badgesHtml = buildBadgesHtml(game, latestStatuses[game.slug], 'ss-online-pill');
+  const safeTitle = escapeHtml(game.title);
+  const safeEnglishTitle = escapeHtml(game.englishTitle);
+  const safeDesc = escapeHtml(game.description);
+  const safeDevName = escapeHtml(game.developer.name);
 
   screensaverEl.innerHTML = `
     <div class="ss-card">
       <div class="ss-preview-wrap">
         ${badgesHtml}
-        <img class="ss-thumb" src="${game.thumbnail}" alt="${game.title}のスクリーンショット" />
-        <video class="ss-video" src="previews/${game.slug}.webm" autoplay loop muted playsinline></video>
+        <img class="ss-thumb" src="${game.thumbnail}" alt="${safeTitle}のスクリーンショット" />
+        <video class="ss-video" src="/previews/${game.slug}.webm" autoplay loop muted playsinline></video>
       </div>
       <div class="ss-body">
         <div class="ss-info-top">
           ${
             game.logo
-              ? `<div class="ss-logo-wrap"><img class="ss-logo" src="${game.logo}" alt="${game.title}" /></div>`
-              : `<div class="card-title-en">${game.englishTitle}</div>`
+              ? `<div class="ss-logo-wrap"><img class="ss-logo" src="${game.logo}" alt="${safeTitle}" /></div>`
+              : `<div class="card-title-en">${safeEnglishTitle}</div>`
           }
           <div class="card-dev">
-            <img class="card-dev-avatar" src="${game.developer.avatar}" alt="" />
-            <span class="card-dev-name">@${game.developer.name}</span>
+            <img class="card-dev-avatar" src="${game.developer.avatar}" alt="" referrerpolicy="no-referrer" />
+            <span class="card-dev-name">@${safeDevName}</span>
           </div>
-          <p class="ss-desc">${game.description}</p>
+          <p class="ss-desc">${safeDesc}</p>
         </div>
-        ${buildScreensaverRankingHtml(game)}
+        ${buildRankingHtml(game, 'ss-ranking-tag', 'ss-ranking-rows')}
       </div>
     </div>
   `;
@@ -928,7 +911,7 @@ if (!isFramedHub && !isMobileBlocked) {
     }
   }, 5000);
 
-  // 操作がないまま30秒たったかを、1秒ごとに見る(フルスクリーン時のみ)
+  // 操作がないまま60秒たったかを、1秒ごとに見る(フルスクリーン時のみ)
   setInterval(checkScreensaverIdle, 1000);
 
   const onFullscreenChange = () => {

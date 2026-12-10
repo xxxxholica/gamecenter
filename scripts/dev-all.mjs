@@ -142,7 +142,8 @@ httpServer.on('error', (err) => {
 });
 
 httpServer.listen(PORT, process.env.DEV_HOST, () => {
-  console.log(`\n  Hub -> http://localhost:${PORT}/\n`);
+  console.log(`\n  Introduce -> http://localhost:${PORT}/`);
+  console.log(`  Hub       -> http://localhost:${PORT}/play/\n`);
 });
 
 // オンライン対戦サーバー(開発用: 全ゲームを起動時から開放)。

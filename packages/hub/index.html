@@ -1,1049 +1,495 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ja">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
-  <title>gamecenter｜はじめてでも, やり込みたい人でも.</title>
-  <link rel="icon" type="image/png" href="./favicon.png" />
-  <link rel="icon" href="./favicon.ico" />
-  <style>
-    /* 手書き風のやさしい書体(Yusei Magic / SIL OFL)。使う文字だけのサブセット。ONLINE・RANKING・CASUAL の見出しと、順位・スコアの英数字は従来のまま。
-       太さは1種類だけなので、太字指定でも擬似太字にならないよう、全ての太さをこのファイルに割り当てる */
-    @font-face {
-      font-family: 'Yusei Magic';
-      src: url('./fonts/YuseiMagic-Regular.woff2') format('woff2');
-      font-weight: 100 900;
-      font-display: swap;
-    }
-
-    /* グループの見出し用の、太くてポップなゴシック(Mochiy Pop One / SIL OFL)。見出しの文字だけのサブセット。 */
-    @font-face {
-      font-family: 'Mochiy Pop One';
-      src: url('./fonts/MochiyPopOne-Subset.woff2') format('woff2');
-      font-weight: 100 900;
-      font-display: swap;
-    }
-
-    :root {
-      --hand-font: 'Yusei Magic', 'Hiragino Maru Gothic ProN', 'Hiragino Kaku Gothic ProN', 'Meiryo', sans-serif;
-    }
-
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-    }
-
-    html, body {
-      width: 100%;
-      min-height: 100%;
-      background: #faf8f5;
-      color: #1e293b;
-      font-family: 'Hiragino Kaku Gothic StdN', 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic UI', 'Meiryo', system-ui, sans-serif;
-    }
-
-    body {
-      position: relative;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      min-height: 100vh;
-      overflow-x: hidden;
-      padding: 56px 24px 64px;
-
-      /* カラフルな落書き + 方眼メモ帳のグリッド */
-      background-color: #faf9f6;
-      background-image:
-        url('/doodles.svg'),
-        linear-gradient(to right, rgba(148, 163, 184, 0.28) 1px, transparent 1px),
-        linear-gradient(to bottom, rgba(148, 163, 184, 0.28) 1px, transparent 1px);
-      background-repeat: repeat, repeat, repeat;
-      background-size: 800px 800px, 24px 24px, 24px 24px;
-    }
-
-    /* ===== ハブ全体レイアウト ===== */
-    #hub-container {
-      position: relative;
-      z-index: 1;
-      width: 100%;
-      max-width: 1080px;
-      display: flex;
-      flex-direction: column;
-      gap: 44px;
-    }
-
-    .game-section {
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-    }
-
-    .section-header {
-      display: flex;
-      align-items: flex-end;
-      justify-content: space-between;
-      padding-bottom: 2px;
-      border-bottom: 2px dashed #cbd5e1;
-      background: transparent;
-    }
-
-    /* 文字の長さ分の付箋スタイル */
-    .section-title {
-      display: inline-flex;
-      align-items: center;
-      width: fit-content;
-      padding: 6px 18px 6px 14px;
-      font-family: 'Mochiy Pop One', 'Hiragino Maru Gothic ProN', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', 'Meiryo', system-ui, sans-serif;
-      font-size: 1.4rem;
-      font-weight: 400;
-      letter-spacing: 0.06em;
-      border-radius: 4px 10px 4px 2px;
-      box-shadow: 2px 3px 8px rgba(0, 0, 0, 0.08), 0 1px 2px rgba(0, 0, 0, 0.04);
-      margin-bottom: -2px;
-      position: relative;
-      z-index: 2;
-      transition: transform 0.18s ease;
-    }
-
-    /* カードのホバー・選択時に光る色は、ゲームごとではなく、グループの色(見出しの付箋の縁と同じ) */
-    .game-section[data-group="easy"] .card { --accent: #22c55e; }
-    .game-section[data-group="party"] .card { --accent: #0284c7; }
-    .game-section[data-group="score"] .card { --accent: #eab308; }
-    .game-section[data-group="hard"] .card { --accent: #ef4444; }
-
-    /* グループごとの付箋の色(見出しの左の縁と同じ色の、薄い背景) */
-    .game-section[data-group="easy"] .section-title { background: #dcfce7; color: #166534; border-left: 5px solid #22c55e; transform: rotate(-0.6deg); }
-    .game-section[data-group="party"] .section-title { background: #e0f2fe; color: #0369a1; border-left: 5px solid #0284c7; transform: rotate(0.5deg); }
-    .game-section[data-group="score"] .section-title { background: #fef08a; color: #854d0e; border-left: 5px solid #eab308; transform: rotate(-0.5deg); }
-    .game-section[data-group="hard"] .section-title { background: #fee2e2; color: #991b1b; border-left: 5px solid #ef4444; transform: rotate(-0.4deg); }
-
-    .section-note {
-      font-family: var(--hand-font);
-      font-weight: 700;
-      font-size: 1.1rem;
-      color: #475569;
-      letter-spacing: 0.04em;
-    }
-
-    .game-grid {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 28px;
-    }
-
-    @media (max-width: 680px) {
-      .game-grid {
-        grid-template-columns: 1fr;
-      }
-    }
-
-    /* カード左上のバッジ群(オンライン対戦・完全制覇に挑戦。両方あるときはオンラインの右隣に並ぶ) */
-    .card-badges {
-      position: absolute;
-      top: 12px;
-      left: 12px;
-      right: 12px;
-      z-index: 2;
-      display: flex;
-      flex-direction: row;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 6px;
-      pointer-events: none;
-    }
-
-    /* オンライン対戦(開放中のみ表示)・スター対応ゲームの印 */
-    .card-online-pill,
-    .card-star-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
-      padding: 5px 12px;
-      border-radius: 999px;
-      background: #ffffff;
-      border: 1.5px solid #000000;
-      color: #000000;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
-      font-size: 0.78rem;
-      font-weight: 800;
-      letter-spacing: 0.06em;
-      pointer-events: none;
-    }
-    .card-online-pill[data-state="closed"] {
-      display: none;
-    }
-    .card-star-pill::before {
-      content: '';
-      width: 21px;
-      height: 21px;
-      margin: -2px 0;
-      flex-shrink: 0;
-      background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M12 2.4l2.93 5.94 6.56.95-4.75 4.63 1.12 6.53L12 17.37l-5.86 3.08 1.12-6.53L2.51 9.29l6.56-.95L12 2.4z' fill='%23f59e0b'/></svg>") center / contain no-repeat;
-      filter: drop-shadow(0 1px 2px rgba(15, 23, 42, 0.22));
-    }
-    /* 地球儀のアイコン(形は mask で切り抜き、色は background で決める): 開催中は青、誰かが待機中なら青が点滅 */
-    .card-online-pill::before {
-      content: '';
-      width: 17px;
-      height: 17px;
-      background-color: #2563eb;
-      filter: drop-shadow(0 0 3px rgba(37, 99, 235, 0.6));
-      -webkit-mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'><circle cx='12' cy='12' r='9.5'/><ellipse cx='12' cy='12' rx='4' ry='9.5'/><path d='M2.5 12h19M4.2 7h15.6M4.2 17h15.6'/></svg>") center / contain no-repeat;
-      mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'><circle cx='12' cy='12' r='9.5'/><ellipse cx='12' cy='12' rx='4' ry='9.5'/><path d='M2.5 12h19M4.2 7h15.6M4.2 17h15.6'/></svg>") center / contain no-repeat;
-    }
-    .card-online-pill[data-state="waiting"]::before {
-      animation: onlineWaiting 1s ease-in-out infinite;
-    }
-    @keyframes onlineWaiting {
-      0%, 100% { opacity: 1; }
-      50% { opacity: 0.3; }
-    }
-    @media (prefers-reduced-motion: reduce) {
-      .card-online-pill[data-state="waiting"]::before { animation: none; }
-    }
-
-
-    .card {
-      --accent: #ff2fd4;
-      position: relative;
-      display: flex;
-      flex-direction: column;
-      height: 100%;
-      scroll-margin-top: 80px;
-      background: #ffffff;
-      border: 2px solid #cbd5e1;
-      border-radius: 16px;
-      overflow: hidden;
-      box-shadow:
-        0 10px 25px -3px rgba(15, 23, 42, 0.12),
-        0 4px 10px -2px rgba(15, 23, 42, 0.08),
-        0 1px 3px 0 rgba(15, 23, 42, 0.06);
-      transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
-    }
-
-
-    /* カード全体をクリック領域にしつつ、デベロッパー表記だけ独立したリンクにする透明オーバーレイ */
-    .card-link {
-      position: absolute;
-      inset: 0;
-      z-index: 1;
-    }
-
-    /* マウスではhover、アケコン/キー操作中(pad-mode)は選択中のカードを同じ見た目で光らせる */
-    body:not(.pad-mode) .card:hover,
-    body.pad-mode .card.selected {
-      transform: translateY(-6px);
-      border-color: var(--accent);
-      box-shadow:
-        0 20px 36px -4px rgba(15, 23, 42, 0.20),
-        0 8px 16px -2px rgba(15, 23, 42, 0.12),
-        0 0 0 1.5px var(--accent),
-        0 0 22px color-mix(in srgb, var(--accent) 35%, transparent);
-    }
-
-    .card-thumb-wrap {
-      position: relative;
-      width: 100%;
-      aspect-ratio: 16 / 9;
-      overflow: hidden;
-      background: #f1f5f9;
-    }
-
-    .card-thumb {
-      position: absolute;
-      inset: 0;
-      display: block;
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      filter: saturate(0.96) brightness(0.98);
-      transition: filter 0.18s ease, opacity 0.25s ease;
-    }
-
-    .card-preview {
-      position: absolute;
-      inset: 0;
-      display: block;
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      opacity: 0;
-      transition: opacity 0.28s ease;
-      pointer-events: none;
-    }
-
-    body:not(.pad-mode) .card:hover .card-preview.is-playing,
-    body.pad-mode .card.selected .card-preview.is-playing {
-      opacity: 1;
-    }
-
-    body:not(.pad-mode) .card:hover .card-thumb,
-    body.pad-mode .card.selected .card-thumb {
-      filter: saturate(1.05) brightness(1.02);
-    }
-
-    .card-body {
-      padding: 18px 20px 22px;
-      display: flex;
-      flex-direction: column;
-      flex: 1;
-    }
-
-    .card-logo-wrap {
-      width: 50%;
-      aspect-ratio: 16 / 9;
-      display: flex;
-      align-items: center;
-      justify-content: flex-start;
-      margin-bottom: 12px;
-    }
-
-    .card-logo {
-      width: 100%;
-      height: 100%;
-      object-fit: contain;
-      object-position: left center;
-      filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.18));
-      transform-origin: left center;
-      transition: transform 0.18s ease;
-    }
-
-    body:not(.pad-mode) .card:hover .card-logo,
-    body.pad-mode .card.selected .card-logo {
-      transform: scale(1.04);
-    }
-
-    .card-title-en {
-      font-size: 0.95rem;
-      letter-spacing: 0.04em;
-      color: #64748b;
-      margin-bottom: 2px;
-    }
-
-    .card h2 {
-      font-family: var(--hand-font);
-      font-weight: 700;
-      font-size: 1.05rem;
-      letter-spacing: 0.02em;
-      color: #0f172a;
-      margin-bottom: 8px;
-    }
-
-    .card-dev {
-      position: relative;
-      z-index: 2;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      width: fit-content;
-      margin-bottom: 10px;
-      text-decoration: none;
-    }
-
-    .card-dev-avatar {
-      width: 16px;
-      height: 16px;
-      border-radius: 50%;
-      display: block;
-      object-fit: cover;
-    }
-
-    .card-dev-name {
-      font-family: var(--hand-font);
-      font-weight: 600;
-      text-transform: none;
-      font-size: 0.76rem;
-      color: #64748b;
-    }
-
-    .card-dev:hover .card-dev-name {
-      color: #0f172a;
-      text-decoration: underline;
-    }
-
-    .card-desc {
-      font-family: var(--hand-font);
-      font-weight: 600;
-      text-transform: none;
-      color: #1e293b;
-      font-size: 0.9rem;
-      line-height: 1.7;
-      min-height: calc(0.9rem * 1.7 * 3);
-      display: -webkit-box;
-      -webkit-line-clamp: 3;
-      -webkit-box-orient: vertical;
-      overflow: hidden;
-      margin-bottom: 16px;
-    }
-
-    /* ===== ランキング表示 (明るいカード内ブロック) ===== */
-    .card-ranking-container {
-      margin-top: auto;
-      height: 154px;
-      box-sizing: border-box;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      padding: 8px 12px 9px;
-      background: #f8fafc;
-      border: 1.5px solid #e2e8f0;
-      border-radius: 10px;
-    }
-
-    .ranking-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 2px;
-    }
-
-    .ranking-title {
-      font-family: var(--hand-font);
-      font-size: 0.72rem;
-      font-weight: 600;
-      letter-spacing: 0.08em;
-      color: #64748b;
-    }
-
-    .ranking-variant-tag {
-      font-family: var(--hand-font);
-      font-size: 0.68rem;
-      font-weight: 600;
-      letter-spacing: 0.04em;
-      padding: 2px 7px;
-      border-radius: 4px;
-      background: #e2e8f0;
-      color: #475569;
-      border: 1px solid #cbd5e1;
-      transition: opacity 0.22s ease;
-    }
-
-    .ranking-rows {
-      display: flex;
-      flex-direction: column;
-      gap: 3.5px;
-      transition: opacity 0.22s ease;
-    }
-
-    .ranking-rows.fading {
-      opacity: 0;
-    }
-
-    .ranking-row {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      line-height: 1.35;
-    }
-
-    .rank-pos {
-      font-family: 'Hiragino Kaku Gothic StdN', 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic UI', 'Meiryo', system-ui, sans-serif;
-      font-weight: 900;
-      font-size: 0.76rem;
-      width: 32px;
-      flex-shrink: 0;
-      letter-spacing: 0.04em;
-    }
-
-    .rank-pos.gold {
-      color: #d97706;
-    }
-
-    .rank-pos.silver {
-      color: #64748b;
-    }
-
-    .rank-pos.bronze {
-      color: #b45309;
-    }
-
-    .rank-pos.fourth,
-    .rank-pos.fifth {
-      color: #64748b;
-    }
-
-    /* クリアした記録の名前のすぐ右の ★ / ピンクダイアモンドスター */
-    .rank-clear-mark {
-      position: relative;
-      z-index: 2;
-      display: inline-block;
-      margin-left: 5px;
-      font-size: 0.8rem;
-      color: #d97706;
-      cursor: pointer;
-    }
-
-    .rank-clear-mark.is-pink-diamond {
-      color: #ec4899;
-    }
-
-    .rank-star-tooltip {
-      position: fixed;
-      z-index: 100;
-      padding: 5px 10px;
-      border-radius: 6px;
-      background: rgba(15, 23, 42, 0.94);
-      color: #ffffff;
-      font-family: 'Hiragino Kaku Gothic StdN', 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic UI', 'Meiryo', system-ui, sans-serif;
-      font-size: 0.74rem;
-      font-weight: 700;
-      letter-spacing: 0.03em;
-      white-space: nowrap;
-      pointer-events: none;
-      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.25);
-      transform: translate(-50%, -100%);
-      opacity: 0;
-      transition: opacity 0.14s ease;
-    }
-
-    .rank-star-tooltip.visible {
-      opacity: 1;
-    }
-
-    .rank-name {
-      flex: 1;
-      font-family: var(--hand-font);
-      font-size: 0.8rem;
-      font-weight: 600;
-      letter-spacing: 0.08em;
-      color: #0f172a;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    .rank-name.is-empty {
-      color: #94a3b8;
-      font-weight: 500;
-    }
-
-    .rank-score {
-      font-family: 'Hiragino Kaku Gothic StdN', 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic UI', 'Meiryo', system-ui, sans-serif;
-      font-weight: 900;
-      font-variant-numeric: tabular-nums;
-      font-size: 0.84rem;
-      letter-spacing: 0.04em;
-      color: #475569;
-      flex-shrink: 0;
-    }
-
-    .rank-score.is-empty {
-      color: #94a3b8;
-    }
-
-    /* ランキングなしゲーム用の枠 (中央に利用不可メッセージを表示) */
-    .card-ranking-container.is-disabled {
-      flex-direction: row;
-      align-items: center;
-      justify-content: center;
-      background: #f1f5f9;
-      border: 1.5px dashed #cbd5e1;
-      padding: 10px 14px;
-    }
-
-    .ranking-unavailable {
-      font-family: var(--hand-font);
-      font-size: 0.82rem;
-      font-weight: 600;
-      letter-spacing: 0.06em;
-      color: #94a3b8;
-      text-align: center;
-      user-select: none;
-    }
-
-    /* ===== 高難易度セクションの空き枠: 白色の枠の中に2分割したスター解説＋下部の対応注記 ===== */
-    .star-guide-card {
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-      height: 100%;
-      padding: 20px 20px 18px;
-      background: #ffffff;
-      border: 2px solid #cbd5e1;
-      border-radius: 16px;
-      box-shadow:
-        0 10px 25px -3px rgba(15, 23, 42, 0.12),
-        0 4px 10px -2px rgba(15, 23, 42, 0.08),
-        0 1px 3px 0 rgba(15, 23, 42, 0.06);
-    }
-
-    .star-guide-note {
-      margin: 0;
-      padding: 2px 4px 0;
-      display: flex;
-      align-items: center;
-      justify-content: flex-start;
-      flex-wrap: wrap;
-      gap: 4px;
-      font-family: var(--hand-font);
-      font-size: 1.02rem;
-      font-weight: 700;
-      line-height: 1.5;
-      color: #334155;
-      text-align: left;
-    }
-
-    .card-star-pill.is-inline {
-      vertical-align: middle;
-      margin: 0 2px;
-      gap: 4px;
-      padding: 2px 8px;
-      border-width: 1.2px;
-      font-family: 'Hiragino Kaku Gothic StdN', 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic UI', 'Meiryo', system-ui, sans-serif;
-      font-size: 0.68rem;
-      line-height: 1.15;
-      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.12);
-    }
-
-    .card-star-pill.is-inline::before {
-      width: 15px;
-      height: 15px;
-      margin: -1.5px 0;
-    }
-
-    .star-guide-block {
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      gap: 20px;
-      padding: 22px 22px;
-      background: #fffbeb;
-      border: 1.5px solid #fde68a;
-      border-radius: 12px;
-    }
-
-    .star-guide-block.is-pink {
-      background: #fdf2f8;
-      border-color: #fbcfe8;
-    }
-
-    .star-guide-head {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      white-space: nowrap;
-    }
-
-    .star-guide-icon {
-      width: 28px;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 1.62rem;
-      line-height: 1;
-      color: #d97706;
-      flex-shrink: 0;
-    }
-
-    .star-guide-icon.is-pink {
-      color: #ec4899;
-    }
-
-    .star-guide-label {
-      display: inline-flex;
-      align-items: baseline;
-      gap: 5px;
-      font-family: var(--hand-font);
-      font-weight: 700;
-      letter-spacing: 0.03em;
-      line-height: 1.25;
-      white-space: nowrap;
-    }
-
-    .star-guide-label-name {
-      font-size: clamp(1.24rem, 2.1vw, 1.56rem);
-      color: #b45309;
-      white-space: nowrap;
-    }
-
-    .star-guide-label-name.is-pink {
-      color: #db2777;
-    }
-
-    .star-guide-label-sub {
-      font-size: clamp(1.0rem, 1.65vw, 1.2rem);
-      color: #334155;
-      white-space: nowrap;
-    }
-
-    .star-guide-checklist {
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-      padding-left: 0;
-    }
-
-    .star-guide-check-item {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      font-family: var(--hand-font);
-      font-size: 1.38rem;
-      font-weight: 700;
-      color: #1e293b;
-      line-height: 1.3;
-    }
-
-    .star-guide-check-item.is-unchecked {
-      color: #64748b;
-    }
-
-    .star-guide-check-mark {
-      width: 28px;
-      height: 28px;
-      flex-shrink: 0;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      color: #d97706;
-      line-height: 1;
-    }
-
-    .star-guide-check-mark svg {
-      width: 24px;
-      height: 24px;
-      display: block;
-    }
-
-    .star-guide-check-mark.is-pink {
-      color: #ec4899;
-    }
-
-    .star-guide-check-mark.is-empty {
-      color: #64748b;
-    }
-
-    /* アケコンガイドのライトスタイル調整 */
-    .agc-root {
-      background: rgba(255, 255, 255, 0.94) !important;
-      border: 1.5px solid #cbd5e1 !important;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08) !important;
-      color: #1e293b !important;
-    }
-
-    .agc-row {
-      color: #1e293b !important;
-    }
-
-    /* 共有CSSの .agc-label は明るい色を直接指定しているので、白地では個別に上書きする */
-    .agc-label {
-      color: #1e293b !important;
-    }
-
-    .agc-home .agc-label {
-      color: #64748b !important;
-    }
-
-    .agc-btn {
-      background: #0f172a !important;
-      color: #ffffff !important;
-      border: 1px solid #334155 !important;
-    }
-
-    /* パネルの白地に溶けないよう、キートップは灰色の面と濃い縁・下の影でくっきり見せる */
-    .agc-root .agc-btn.agc-key {
-      background: #e2e8f0 !important;
-      color: #0f172a !important;
-      border: 1.5px solid #475569 !important;
-      border-bottom: 3px solid #475569 !important;
-      box-shadow: 0 1px 0 rgba(15, 23, 42, 0.25) !important;
-    }
-
-    .agc-key-sep {
-      color: #64748b !important;
-    }
-
-    /* ===== アケコン操作 ===== */
-    body.pad-mode,
-    body.pad-mode * {
-      cursor: none;
-    }
-
-    /* 決定ボタンを押している間の押し込み演出(離した瞬間にゲームへ遷移する) */
-    body.pad-mode .card.pressed {
-      transform: translateY(-2px) scale(0.98);
-    }
-
-    /* ページの最下部(全要素のあと)。中身が短くても画面の下端に置く */
-    .hub-gpu {
-      position: relative;
-      z-index: 1;
-      margin-top: auto;
-      margin-bottom: -48px;
-      padding-top: 44px;
-      font: 11px/1.3 ui-monospace, Consolas, monospace;
-      color: #64748b;
-      text-align: center;
-    }
-    .hub-gpu.warn {
-      color: #b91c1c;
-    }
-
-    /* ===== スクリーンセーバー (無操作待機時に1ゲームずつ全画面で解説表示) ===== */
-    body.screensaver-active {
-      overflow: hidden;
-    }
-
-    body.screensaver-active #agc-guide {
-      display: none !important;
-    }
-
-    #screensaver {
-      position: fixed;
-      inset: 0;
-      z-index: 1000;
-      display: flex;
-      align-items: stretch;
-      justify-content: stretch;
-      padding: 0;
-      background: #ffffff;
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.38s ease;
-    }
-
-    #screensaver.visible {
-      opacity: 1;
-      pointer-events: auto;
-    }
-
-    .ss-card {
-      width: 100%;
-      height: 100%;
-      display: grid;
-      grid-template-columns: 1.12fr 1fr;
-      align-items: stretch;
-      background: #ffffff;
-      border: none;
-      border-radius: 0;
-      overflow: hidden;
-      transition: opacity 0.26s ease;
-    }
-
-    .ss-card.fading {
-      opacity: 0;
-    }
-
-    .ss-preview-wrap {
-      position: relative;
-      width: 100%;
-      height: 100%;
-      min-height: 0;
-      background: #0f172a;
-      overflow: hidden;
-      border-right: 1px solid #cbd5e1;
-    }
-
-    .ss-preview-wrap .card-badges {
-      top: min(1.8vw, 2.8vh);
-      left: min(1.8vw, 2.8vh);
-      right: min(1.8vw, 2.8vh);
-      gap: min(0.8vw, 1.2vh);
-    }
-
-    .ss-preview-wrap .card-online-pill,
-    .ss-preview-wrap .card-star-pill {
-      font-size: min(1.5vw, 2.4vh);
-      padding: min(0.65vw, 1vh) min(1.4vw, 2.2vh);
-      gap: min(0.6vw, 0.95vh);
-      border-width: 2px;
-    }
-
-    .ss-preview-wrap .card-online-pill::before {
-      width: min(1.9vw, 3vh);
-      height: min(1.9vw, 3vh);
-    }
-
-    .ss-preview-wrap .card-star-pill::before {
-      width: min(2.2vw, 3.4vh);
-      height: min(2.2vw, 3.4vh);
-    }
-
-    .ss-thumb,
-    .ss-video {
-      position: absolute;
-      inset: 0;
-      display: block;
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-    }
-
-    .ss-body {
-      padding: min(2.2vw, 3vh) min(2.8vw, 4.2vh);
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      gap: min(1.4vw, 2vh);
-      background-color: #faf9f6;
-      background-image:
-        linear-gradient(to right, rgba(148, 163, 184, 0.25) 1px, transparent 1px),
-        linear-gradient(to bottom, rgba(148, 163, 184, 0.25) 1px, transparent 1px);
-      background-repeat: repeat;
-      background-size: 24px 24px;
-      min-height: 0;
-      overflow: hidden;
-    }
-
-    .ss-info-top {
-      display: flex;
-      flex-direction: column;
-      gap: min(1.1vw, 1.6vh);
-      min-height: 0;
-    }
-
-    .ss-logo-wrap {
-      width: 92%;
-      height: min(14vw, 22vh);
-      display: flex;
-      align-items: center;
-      justify-content: flex-start;
-    }
-
-    .ss-logo {
-      width: 100%;
-      height: 100%;
-      object-fit: contain;
-      object-position: left center;
-      filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.22));
-    }
-
-    .ss-body .card-dev {
-      margin-bottom: 0;
-      gap: min(0.75vw, 1.15vh);
-    }
-
-    .ss-body .card-dev-avatar {
-      width: min(3.2vw, 4.8vh);
-      height: min(3.2vw, 4.8vh);
-    }
-
-    .ss-body .card-dev-name {
-      font-size: min(1.75vw, 2.65vh);
-    }
-
-    .ss-desc {
-      font-family: var(--hand-font);
-      font-weight: 600;
-      color: #1e293b;
-      font-size: min(2.05vw, 3.15vh);
-      line-height: 1.58;
-      margin: 0;
-    }
-
-    .ss-body .card-ranking-container {
-      height: auto;
-      padding: min(1.4vw, 2.1vh) min(1.8vw, 2.7vh);
-      background: rgba(255, 255, 255, 0.94);
-      border: 2px solid #cbd5e1;
-      border-radius: min(1.1vw, 1.6vh);
-      box-shadow: 0 8px 20px -4px rgba(15, 23, 42, 0.08);
-      gap: min(0.8vw, 1.2vh);
-    }
-
-    .ss-body .ranking-header {
-      margin-bottom: min(0.2vw, 0.3vh);
-    }
-
-    .ss-body .ranking-title {
-      font-size: min(1.6vw, 2.45vh);
-    }
-
-    .ss-body .ranking-variant-tag {
-      font-size: min(1.4vw, 2.15vh);
-      padding: min(0.3vw, 0.45vh) min(0.95vw, 1.45vh);
-      border-radius: min(0.5vw, 0.75vh);
-    }
-
-    .ss-body .ranking-rows {
-      gap: min(0.65vw, 1vh);
-    }
-
-    .ss-body .ranking-row {
-      gap: min(1vw, 1.5vh);
-    }
-
-    .ss-body .rank-pos {
-      font-size: min(1.75vw, 2.7vh);
-      width: min(4.8vw, 7.4vh);
-    }
-
-    .ss-body .rank-name {
-      font-size: min(1.8vw, 2.8vh);
-    }
-
-    .ss-body .rank-clear-mark {
-      font-size: min(1.8vw, 2.8vh);
-      margin-left: min(0.4vw, 0.6vh);
-    }
-
-    .ss-body .rank-score {
-      font-size: min(1.8vw, 2.8vh);
-    }
-
-    .ss-body .ranking-unavailable {
-      font-size: min(1.75vw, 2.7vh);
-    }
-
-    @media (max-aspect-ratio: 6 / 5) {
-      .ss-card {
-        grid-template-columns: 1fr;
-        grid-template-rows: 42% 58%;
-      }
-      .ss-preview-wrap {
-        border-right: none;
-        border-bottom: 1px solid #cbd5e1;
-      }
-      .ss-body {
-        padding: 2vh 4vw;
-        gap: 1.2vh;
-      }
-      .ss-logo-wrap {
-        height: 11vh;
-      }
-      .ss-body .card-dev-avatar {
-        width: 3.2vh;
-        height: 3.2vh;
-      }
-      .ss-body .card-dev-name {
-        font-size: 1.8vh;
-      }
-      .ss-desc {
-        font-size: min(3.6vw, 2.1vh);
-        line-height: 1.5;
-      }
-      .ss-body .card-ranking-container {
-        padding: 1.2vh 2.5vw;
-        gap: 0.6vh;
-      }
-      .ss-body .ranking-title {
-        font-size: 1.6vh;
-      }
-      .ss-body .ranking-variant-tag {
-        font-size: 1.5vh;
-      }
-      .ss-body .ranking-rows {
-        gap: 0.5vh;
-      }
-      .ss-body .rank-pos {
-        font-size: 1.8vh;
-        width: 5.5vh;
-      }
-      .ss-body .rank-name,
-      .ss-body .rank-clear-mark,
-      .ss-body .rank-score,
-      .ss-body .ranking-unavailable {
-        font-size: 1.85vh;
-      }
-    }
-  </style>
-</head>
-<body>
-  <div id="hub-container">
-    <!-- グループ(遊び方のスタイル)の見出しとゲーム一覧は、main.ts が作る -->
-  </div>
-  <div id="screensaver" aria-hidden="true"></div>
-  <script type="module" src="/src/main.ts"></script>
-</body>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>gamecenter｜ひとりでも、みんなでも。はじめてでも、やり込みたい人でも。</title>
+    <meta
+      name="description"
+      content="ブラウザだけで遊べる自作ミニゲーム10本のゲームセンター。学園祭の筐体展示に向けて制作し、テレメトリ駆動で離脱を減らす設計やオンライン対戦まで組み込みました。"
+    />
+    <link rel="canonical" href="https://game.hinata.works/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="gamecenter" />
+    <meta property="og:title" content="gamecenter｜ひとりでも、みんなでも。はじめてでも、やり込みたい人でも。" />
+    <meta
+      property="og:description"
+      content="ブラウザだけで遊べる自作ミニゲーム10本のゲームセンター。筐体設計からテレメトリ駆動の改善、オンライン対戦まで。"
+    />
+    <meta property="og:url" content="https://game.hinata.works/" />
+    <meta property="og:image" content="https://game.hinata.works/thumbnails/midnight-skyway.webp" />
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="icon" href="/favicon.ico" />
+    <meta name="theme-color" content="#faf9f6" />
+    <link rel="stylesheet" href="/src/introduce.css" />
+  </head>
+  <body>
+    <svg
+      class="intro-svg-sprite"
+      aria-hidden="true"
+      focusable="false"
+      width="0"
+      height="0"
+    >
+      <symbol id="icon-github" viewBox="0 0 24 24">
+        <path
+          d="M12 1.5C6.2 1.5 1.5 6.2 1.5 12c0 4.64 3.01 8.58 7.18 9.97.53.1.72-.23.72-.51 0-.25-.01-.91-.01-1.79-2.92.63-3.54-1.41-3.54-1.41-.48-1.21-1.17-1.53-1.17-1.53-.95-.65.07-.64.07-.64 1.05.07 1.61 1.08 1.61 1.08.94 1.61 2.46 1.14 3.06.87.1-.68.37-1.14.67-1.4-2.33-.27-4.78-1.17-4.78-5.19 0-1.15.41-2.09 1.08-2.82-.11-.27-.47-1.34.1-2.79 0 0 .88-.28 2.89 1.08a10.05 10.05 0 0 1 5.26 0c2.01-1.36 2.89-1.08 2.89-1.08.57 1.45.21 2.52.1 2.79.67.73 1.08 1.67 1.08 2.82 0 4.03-2.46 4.92-4.8 5.18.38.33.71.97.71 1.96 0 1.41-.01 2.55-.01 2.9 0 .28.19.62.73.51A10.502 10.502 0 0 0 22.5 12c0-5.8-4.7-10.5-10.5-10.5Z"
+        />
+      </symbol>
+      <symbol id="icon-zenn" viewBox="0 0 24 24">
+        <path
+          d="M.264 23.771h4.984c.264 0 .498-.147.645-.352L19.614.874c.176-.293-.029-.645-.381-.645h-4.72c-.235 0-.44.117-.557.323L.03 23.361c-.088.176.029.41.234.41zM17.445 23.419l6.479-10.408c.205-.323-.029-.733-.41-.733h-4.691c-.176 0-.352.088-.44.235l-6.655 10.643c-.176.264.029.616.352.616h4.779c.234-.001.468-.118.586-.353z"
+        />
+      </symbol>
+      <symbol id="icon-arrow-up-right" viewBox="0 0 24 24">
+        <path
+          d="M7 17 17 7M9 7h8v8"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+      </symbol>
+    </svg>
+
+    <div class="intro-page">
+      <header class="intro-hero">
+        <div class="intro-brand">
+          <h1 class="intro-title">gamecenter</h1>
+          <p class="intro-subtitle">ひとりでも、みんなでも。はじめてでも、やり込みたい人でも。</p>
+        </div>
+
+        <div class="intro-hero-actions">
+          <div class="intro-cta-group">
+            <a class="intro-cta" href="/play/" data-play-cta>ゲームをえらぶ</a>
+            <a
+              class="intro-cta intro-cta-secondary"
+              href="https://github.com/xxxxholica/gamecenter"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
+                <use href="#icon-github" />
+              </svg>
+              <span>GitHub</span>
+            </a>
+          </div>
+          <div class="intro-meta-notes">
+            <p class="intro-meta-note">Apple M4 / RTX 4050 Laptop で動作確認済み</p>
+            <p class="intro-meta-note">Safari では一部 60fps を下回る場合があります</p>
+          </div>
+        </div>
+      </header>
+
+      <main class="intro-main">
+        <!-- 01: 10本のゲーム紹介 -->
+        <section class="intro-feature" data-accent="easy">
+          <div class="intro-feature-head">
+            <span class="intro-feature-num" aria-hidden="true">01</span>
+            <div>
+              <h2 class="intro-heading">ブラウザだけで動く、自作ミニゲーム10本</h2>
+              <p class="intro-body">
+                3Dレースから物理相撲、射的、パズルまで、ブラウザだけで遊べる10タイトル。TypeScript と Three.js で作り、60fps で滑らかに動くよう場面ごとに調整しました。
+              </p>
+            </div>
+          </div>
+
+          <figure class="demo-figure">
+            <div class="demo-stage demo-stage-video">
+              <video
+                class="demo-video"
+                data-demo="showcase"
+                autoplay
+                muted
+                loop
+                playsinline
+                preload="auto"
+                width="1024"
+                height="576"
+                poster="/thumbnails/midnight-skyway.webp"
+                aria-label="ミッドナイト・スカイウェイのプレイプレビュー動画"
+              >
+                <source src="/previews/midnight-skyway.webm" type="video/webm" />
+              </video>
+              <div class="stage-video-badge">
+                <span id="showcase-title">ミッドナイト・スカイウェイ</span>
+              </div>
+            </div>
+
+            <div class="demo-bar">
+              <p class="demo-caption" id="showcase-desc">
+                夜の峠を走るタイムアタック。温泉街の渓谷へ駆け下りる峠道を、好きなマシンで駆け抜けよう。オンラインなら最大4人でレース！
+              </p>
+              <button
+                type="button"
+                class="demo-playback-btn"
+                data-playback-toggle="showcase"
+                data-state="playing"
+                aria-label="ゲームプレビュー動画を一時停止"
+              >
+                <span class="demo-playback-icon" aria-hidden="true"></span>
+                <span class="demo-playback-text">一時停止</span>
+              </button>
+            </div>
+
+            <div
+              class="showcase-strip"
+              id="showcase-strip"
+              role="group"
+              aria-label="10本のゲームからプレビューを切り替え"
+            ></div>
+          </figure>
+        </section>
+
+        <!-- 02: アーケード筐体設計 -->
+        <section class="intro-feature" data-accent="party">
+          <div class="intro-feature-head">
+            <span class="intro-feature-num" aria-hidden="true">02</span>
+            <div>
+              <h2 class="intro-heading">学園祭のアーケード筐体から生まれた設計</h2>
+              <p class="intro-body">
+                学園祭の筐体展示を前提に作りました。ゲーム選択からプレイ、ホーム復帰までレバーとボタンだけで完結し、無操作時の待機画面や、どんな画面比率でも黒帯を出さない設計を備えています。
+              </p>
+            </div>
+          </div>
+
+          <figure class="demo-figure">
+            <div class="demo-stage stage-kiosk">
+              <div class="kiosk-media">
+                <video
+                  class="demo-video"
+                  data-demo="kiosk"
+                  loading="lazy"
+                  autoplay
+                  muted
+                  loop
+                  playsinline
+                  preload="metadata"
+                  width="1024"
+                  height="576"
+                  poster="/thumbnails/sumo-smash-3d.webp"
+                  aria-label="剛体大相撲の筐体待機スクリーンセーバー画面デモ"
+                >
+                  <source src="/previews/sumo-smash-3d.webm" type="video/webm" />
+                </video>
+                <div class="kiosk-pills" aria-hidden="true">
+                  <span class="mini-pill mini-pill-online">オンライン対戦</span>
+                </div>
+                <div class="kiosk-guide-badge" aria-hidden="true">
+                  <span class="kiosk-guide-row"><span class="kiosk-key">STICK</span>選ぶ</span>
+                  <span class="kiosk-guide-row"><span class="kiosk-key">START</span>決定</span>
+                </div>
+              </div>
+
+              <div class="kiosk-panel">
+                <img
+                  class="kiosk-logo"
+                  src="/logos/sumo-smash-3d.webp"
+                  alt="剛体大相撲 ロゴ"
+                  width="320"
+                  height="180"
+                  loading="lazy"
+                  decoding="async"
+                />
+                <div class="kiosk-ranking" aria-hidden="true">
+                  <div class="kiosk-ranking-head">ランキング</div>
+                  <div class="kiosk-rank-row">
+                    <span class="kiosk-rank-pos is-gold">1ST</span>
+                    <span class="kiosk-rank-bar is-long"></span>
+                    <span class="kiosk-rank-star is-pink">★</span>
+                  </div>
+                  <div class="kiosk-rank-row">
+                    <span class="kiosk-rank-pos is-silver">2ND</span>
+                    <span class="kiosk-rank-bar is-mid"></span>
+                    <span class="kiosk-rank-star">★</span>
+                  </div>
+                  <div class="kiosk-rank-row">
+                    <span class="kiosk-rank-pos is-bronze">3RD</span>
+                    <span class="kiosk-rank-bar is-short"></span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="demo-controls">
+              <button
+                type="button"
+                class="demo-playback-btn"
+                data-playback-toggle="kiosk"
+                data-state="playing"
+                aria-label="筐体待機デモ動画を一時停止"
+              >
+                <span class="demo-playback-icon" aria-hidden="true"></span>
+                <span class="demo-playback-text">一時停止</span>
+              </button>
+            </div>
+          </figure>
+        </section>
+
+        <!-- 03: テレメトリ駆動の制作背景 -->
+        <section class="intro-feature" data-accent="score">
+          <div class="intro-feature-head">
+            <span class="intro-feature-num" aria-hidden="true">03</span>
+            <div>
+              <h2 class="intro-heading">テレメトリ駆動で開始直後の離脱を減らす</h2>
+              <p class="intro-body">
+                展示の現場では操作説明がほとんど読まれません。そこで死因や死亡秒数、離脱場面、死亡地点を計測する基盤を自作し、開始直後の理不尽なつまずきを可視化して、次は避けられると納得できる設計へ改善しました。
+              </p>
+              <a
+                class="intro-article-link"
+                href="https://zenn.dev/xxxxholica/articles/gamecenter-telemetry-gamedev"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <span>Zenn で制作記事を読む</span>
+                <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
+                  <use href="#icon-arrow-up-right" />
+                </svg>
+              </a>
+            </div>
+          </div>
+
+          <figure class="demo-figure">
+            <div class="demo-stage stage-telemetry">
+              <div class="tele-compare">
+                <div class="tele-card tele-card-before">
+                  <div class="tele-card-head">
+                    <span class="tele-badge tele-badge-before">改善前</span>
+                    <span class="tele-card-title">開始直後に集中</span>
+                  </div>
+                  <div class="tele-map-box">
+                    <svg
+                      class="tele-map-svg"
+                      viewBox="0 0 220 112"
+                      aria-hidden="true"
+                      focusable="false"
+                    >
+                      <rect x="8" y="8" width="76" height="96" rx="8" fill="#fee2e2" fill-opacity="0.72" stroke="#f87171" stroke-width="1.5" stroke-dasharray="4 3" />
+                      <path
+                        d="M 18 76 C 52 76, 70 40, 112 46 C 150 52, 168 72, 202 36"
+                        fill="none"
+                        stroke="#0f172a"
+                        stroke-width="3"
+                        stroke-linecap="round"
+                      />
+                      <circle cx="18" cy="76" r="5" fill="#22c55e" stroke="#ffffff" stroke-width="2" />
+                      <circle cx="202" cy="36" r="5" fill="#0284c7" stroke="#ffffff" stroke-width="2" />
+                      <g stroke="#dc2626" stroke-width="3" stroke-linecap="round">
+                        <path d="M34 65l10 10m0-10l-10 10" />
+                        <path d="M48 56l10 10m0-10l-10 10" />
+                        <path d="M58 68l10 10m0-10l-10 10" />
+                        <path d="M64 46l10 10m0-10l-10 10" />
+                        <path d="M72 58l10 10m0-10l-10 10" />
+                      </g>
+                    </svg>
+                  </div>
+                </div>
+
+                <div class="tele-arrow-wrap" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M5 12h14M13 6l6 6-6 6" />
+                  </svg>
+                </div>
+
+                <div class="tele-card tele-card-after">
+                  <div class="tele-card-head">
+                    <span class="tele-badge tele-badge-after">改善後</span>
+                    <span class="tele-card-title">先まで遊べる</span>
+                  </div>
+                  <div class="tele-map-box">
+                    <svg
+                      class="tele-map-svg"
+                      viewBox="0 0 220 112"
+                      aria-hidden="true"
+                      focusable="false"
+                    >
+                      <rect x="8" y="8" width="76" height="96" rx="8" fill="#dcfce7" fill-opacity="0.72" stroke="#4ade80" stroke-width="1.5" stroke-dasharray="4 3" />
+                      <path
+                        d="M 18 76 C 52 76, 70 40, 112 46 C 150 52, 168 72, 202 36"
+                        fill="none"
+                        stroke="#0f172a"
+                        stroke-width="3"
+                        stroke-linecap="round"
+                      />
+                      <circle cx="18" cy="76" r="5" fill="#22c55e" stroke="#ffffff" stroke-width="2" />
+                      <circle cx="202" cy="36" r="5" fill="#0284c7" stroke="#ffffff" stroke-width="2" />
+                      <g stroke="#ef4444" stroke-width="2.8" stroke-linecap="round" opacity="0.75">
+                        <path d="M128 45l9 9m0-9l-9 9" />
+                        <path d="M174 52l9 9m0-9l-9 9" />
+                      </g>
+                    </svg>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <figcaption class="sr-only">
+              死因・死亡秒数・死亡地点を計測し、開始直後に集中していた脱落を解消して先まで遊べるように改善した前後比較の模式図。
+            </figcaption>
+          </figure>
+        </section>
+
+        <!-- 04: オンライン対戦・ランキング・完全制覇スター -->
+        <section class="intro-feature" data-accent="hard">
+          <div class="intro-feature-head">
+            <span class="intro-feature-num" aria-hidden="true">04</span>
+            <div>
+              <h2 class="intro-heading">最大4人のオンライン対戦とやり込み要素</h2>
+              <p class="intro-body">
+                自作の Node.js サーバーで、最大4人のオンライン対戦とランキングを動かしています。最終ステージ突破と TOP5 入りのクリアスターに加え、ノーミス・無敵アイテムなしで挑む完全制覇スターも用意しました。
+              </p>
+            </div>
+          </div>
+
+          <figure class="demo-figure">
+            <div class="demo-stage stage-online">
+              <div class="online-triptych">
+                <div class="online-panel">
+                  <img
+                    src="/thumbnails/midnight-skyway.webp"
+                    alt="ミッドナイト・スカイウェイのスクリーンショット"
+                    width="1280"
+                    height="720"
+                    loading="lazy"
+                    decoding="async"
+                  />
+                </div>
+                <div class="online-panel">
+                  <img
+                    src="/thumbnails/sumo-smash-3d.webp"
+                    alt="剛体大相撲のスクリーンショット"
+                    width="1280"
+                    height="720"
+                    loading="lazy"
+                    decoding="async"
+                  />
+                </div>
+                <div class="online-panel">
+                  <img
+                    src="/thumbnails/tower-stack.webp"
+                    alt="グラグラタワーのスクリーンショット"
+                    width="1280"
+                    height="720"
+                    loading="lazy"
+                    decoding="async"
+                  />
+                </div>
+              </div>
+            </div>
+          </figure>
+        </section>
+
+        <!-- メンバーカード -->
+        <section class="intro-author">
+          <div class="intro-author-card">
+            <h2 class="intro-author-kicker">メンバー</h2>
+            <ul class="intro-author-list" role="list">
+              <li>
+                <a
+                  class="intro-member-link"
+                  href="https://github.com/xxxxholica"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <img
+                    class="intro-author-avatar"
+                    src="https://github.com/xxxxholica.png"
+                    alt=""
+                    width="36"
+                    height="36"
+                    loading="lazy"
+                    decoding="async"
+                    referrerpolicy="no-referrer"
+                  />
+                  <span class="intro-member-text">
+                    <span class="intro-author-name">@xxxxholica</span>
+                    <span class="intro-author-role">6タイトル、ハブ、基盤、サーバー</span>
+                  </span>
+                </a>
+              </li>
+              <li>
+                <a
+                  class="intro-member-link"
+                  href="https://github.com/thousandl000"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <img
+                    class="intro-author-avatar"
+                    src="https://github.com/thousandl000.png"
+                    alt=""
+                    width="36"
+                    height="36"
+                    loading="lazy"
+                    decoding="async"
+                    referrerpolicy="no-referrer"
+                  />
+                  <span class="intro-member-text">
+                    <span class="intro-author-name">@thousandl000</span>
+                    <span class="intro-author-role">剛体大相撲、グラグラタワー、無限降下ドリル</span>
+                  </span>
+                </a>
+              </li>
+              <li>
+                <a
+                  class="intro-member-link"
+                  href="https://github.com/KURENAI-beat"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <img
+                    class="intro-author-avatar"
+                    src="https://github.com/KURENAI-beat.png"
+                    alt=""
+                    width="36"
+                    height="36"
+                    loading="lazy"
+                    decoding="async"
+                    referrerpolicy="no-referrer"
+                  />
+                  <span class="intro-member-text">
+                    <span class="intro-author-name">@KURENAI-beat</span>
+                    <span class="intro-author-role">サバイバー・スコアバトル</span>
+                  </span>
+                </a>
+              </li>
+            </ul>
+          </div>
+        </section>
+      </main>
+
+      <footer class="intro-footer">
+        <a
+          class="intro-footer-link"
+          href="https://hinata.works"
+          target="_blank"
+          rel="noopener noreferrer"
+        >hinata.works</a>
+        <a
+          class="intro-footer-icon-link"
+          href="https://zenn.dev/xxxxholica/articles/gamecenter-telemetry-gamedev"
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="Zenn"
+        >
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
+            <use href="#icon-zenn" />
+          </svg>
+        </a>
+        <a
+          class="intro-footer-icon-link"
+          href="https://github.com/xxxxholica/gamecenter"
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="GitHub"
+        >
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">
+            <use href="#icon-github" />
+          </svg>
+        </a>
+      </footer>
+    </div>
+
+    <script type="module" src="/src/introduce.ts"></script>
+  </body>
 </html>

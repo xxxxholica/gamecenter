@@ -7,6 +7,7 @@
 
 import { isMobileDevice } from './mobileBlock';
 import { readGamepads } from './gamepadFrame';
+import { escapeHtml } from './arcadeLeaderboardCore';
 
 export interface ArcadeGuideButton {
   // 実機で確認したGamepad APIのボタン番号。表示時はBUTTON_NAMESで名称に変換する。
@@ -98,25 +99,16 @@ function injectStyle(): void {
   const style = document.createElement('style');
   style.textContent = `
     /* コントローラー/キーボードの表示切り替え */
-    body[data-input-mode="keyboard"] .agc-pad-only {
-      display: none !important;
-    }
-    body[data-input-mode="gamepad"] .agc-kbd-only,
-    body:not([data-input-mode="keyboard"]) .agc-kbd-only {
-      display: none !important;
-    }
+    body:not([data-input-mode="gamepad"]) .agc-pad-only,
     /* アケコンのBボタンだけの行(キーボードでは、下の Backspace の行と同じキーになるので出さない) */
-    body[data-input-mode="keyboard"] .agc-row-padonly {
+    body:not([data-input-mode="gamepad"]) .agc-row-padonly {
+      display: none !important;
+    }
+    body[data-input-mode="gamepad"] .agc-kbd-only {
       display: none !important;
     }
 
     /* スマホ・モバイル表示時はボタンガイドを非表示 */
-    body.is-mobile-blocked .agc-root,
-    body.is-game-mobile-blocked .agc-root,
-    body.is-mobile-blocked .agc-inline,
-    body.is-game-mobile-blocked .agc-inline {
-      display: none !important;
-    }
     @media (max-width: 840px), (hover: none) and (pointer: coarse) {
       .agc-root,
       .agc-inline {
@@ -215,19 +207,6 @@ function injectStyle(): void {
       padding: 0 4px !important;
     }
 
-    /* キーボード用キー区切り文字 (/) */
-    .agc-key-sep {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 0.65rem;
-      font-weight: 700;
-      color: rgba(255, 255, 255, 0.55);
-      margin: 0 2px;
-      user-select: none;
-      vertical-align: middle;
-    }
-
     /* ボタン内・プロンプト脇のインラインアイコン: 背景が黄・緑・シアンなど明るくても暗くても読めるよう、
        暗い塗り+白文字+白縁にする(ガイドパネル内の半透明バッジとは別) */
     .agc-inline .agc-btn {
@@ -274,11 +253,6 @@ function injectStyle(): void {
       font-size: 0.58rem !important;
       padding: 0 4px !important;
     }
-    .agc-inline .agc-key-sep {
-      color: rgba(255, 255, 255, 0.75);
-      font-size: 0.75rem;
-      margin: 0 2px;
-    }
     .agc-label {
       color: #ddd;
       font-family: inherit !important;
@@ -299,24 +273,20 @@ function injectStyle(): void {
   document.head.appendChild(style);
 }
 
-// イベント用の一時設定: true の間はキーボードのボタンガイドを無効にし、常にアーケードボタンガイドを表示する
-const FORCE_ARCADE_GUIDE = true;
-
 let trackerInitialized = false;
-let currentInputMode: InputMode = FORCE_ARCADE_GUIDE ? 'gamepad' : 'keyboard';
+let currentInputMode: InputMode = 'keyboard';
 
 function setMode(mode: InputMode): void {
-  const nextMode: InputMode = FORCE_ARCADE_GUIDE ? 'gamepad' : mode;
-  const changed = currentInputMode !== nextMode;
-  currentInputMode = nextMode;
+  const changed = currentInputMode !== mode;
+  currentInputMode = mode;
   if (typeof document !== 'undefined' && document.body) {
-    if (document.body.dataset.inputMode !== nextMode) {
-      document.body.dataset.inputMode = nextMode;
+    if (document.body.dataset.inputMode !== mode) {
+      document.body.dataset.inputMode = mode;
     }
   }
   if (changed) {
     if (typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('gamecenter:inputmode', { detail: { mode: nextMode } }));
+      window.dispatchEvent(new CustomEvent('gamecenter:inputmode', { detail: { mode } }));
     }
   }
 }
@@ -336,11 +306,6 @@ export function getInputMode(): InputMode {
 export function initInputModeTracker(): void {
   if (trackerInitialized || typeof window === 'undefined') return;
   trackerInitialized = true;
-
-  if (FORCE_ARCADE_GUIDE) {
-    setMode('gamepad');
-    return;
-  }
 
   // 初期値の判定 (接続済みゲームパッドがあるか)
   const pads = readGamepads();
@@ -428,7 +393,7 @@ function buttonBadge(b: ArcadeGuideButton): HTMLDivElement {
   row.innerHTML = `
     <span class="agc-icon agc-pad-only">${padHtml}</span>
     <span class="agc-icon agc-kbd-only">${kbdHtml}</span>
-    <span class="agc-label">${b.label}</span>
+    <span class="agc-label">${escapeHtml(b.label)}</span>
   `;
   return row;
 }
@@ -438,8 +403,6 @@ function buttonBadge(b: ArcadeGuideButton): HTMLDivElement {
  * 呼び出しは1画面につき1回。すでにカードがあれば入れ替える(ゲームのシーン遷移で再度呼んでも重複しない)。
  */
 export function mountArcadeGuide(options: ArcadeGuideOptions): HTMLDivElement {
-  injectStyle();
-  initInputModeTracker();
   if (typeof location !== 'undefined' && location.search && new URLSearchParams(location.search).has('noHud')) {
     return document.createElement('div');
   }
@@ -447,6 +410,8 @@ export function mountArcadeGuide(options: ArcadeGuideOptions): HTMLDivElement {
     return document.createElement('div');
   }
   lastGuideOptions = options;
+  injectStyle();
+  initInputModeTracker();
   document.getElementById('agc-guide')?.remove();
 
   const root = document.createElement('div');
@@ -461,8 +426,8 @@ export function mountArcadeGuide(options: ArcadeGuideOptions): HTMLDivElement {
     row.innerHTML = `
       <span class="agc-icon agc-pad-only">${STICK_SVG}</span>
       <span class="agc-icon agc-kbd-only">${renderKeyboardKeysHtml(options.keyMoveKeys ?? 'WASD', false)}</span>
-      <span class="agc-label agc-pad-only">${options.moveLabel}</span>
-      <span class="agc-label agc-kbd-only">${keyMoveText}</span>
+      <span class="agc-label agc-pad-only">${escapeHtml(options.moveLabel)}</span>
+      <span class="agc-label agc-kbd-only">${escapeHtml(keyMoveText)}</span>
     `;
     root.appendChild(row);
   }
@@ -477,11 +442,12 @@ export function mountArcadeGuide(options: ArcadeGuideOptions): HTMLDivElement {
   if (options.showHomeHint) {
     const row = document.createElement('div');
     row.className = 'agc-row agc-home';
+    const backLabel = escapeHtml(options.backLabel ?? '戻る');
     row.innerHTML = `
       <span class="agc-icon agc-pad-only"><span class="agc-btn">BACK</span></span>
-      <span class="agc-label agc-pad-only">${options.backLabel ?? '戻る'}</span>
+      <span class="agc-label agc-pad-only">${backLabel}</span>
       <span class="agc-icon agc-kbd-only">${renderKeyboardKeysHtml('Backspace', false)}</span>
-      <span class="agc-label agc-kbd-only">${options.backLabel ?? '戻る'}</span>
+      <span class="agc-label agc-kbd-only">${backLabel}</span>
     `;
     root.appendChild(row);
   }
