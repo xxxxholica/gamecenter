@@ -1,5 +1,6 @@
 /// <reference types="vite/client" />
 import type { PublicStatus } from './core';
+import { isOnlineFeaturesEnabled } from '../onlineMode';
 
 const CLOCK_WINDOW = 12;
 const sharedSamples: { rtt: number; offset: number }[] = [];
@@ -50,6 +51,7 @@ export async function fetchOnlineStatus(game: string, timeoutMs = 3000): Promise
  * 各ゲームの公開ステータス（open, players, max, phase等）のマップを返す。
  */
 export async function fetchAllOnlineStatuses(timeoutMs = 3000): Promise<Record<string, PublicStatus>> {
+  if (!isOnlineFeaturesEnabled()) return {};
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), timeoutMs);
   try {

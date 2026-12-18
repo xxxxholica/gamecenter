@@ -257,7 +257,8 @@ body::before {
   gap: 0.2rem;
 }
 
-.intro-meta-note {
+.intro-meta-note,
+.intro-note {
   margin: 0;
   font-size: 0.8125rem;
   font-weight: 500;
@@ -360,6 +361,12 @@ body::before {
   color: var(--gc-ink-muted);
   text-wrap: pretty;
   overflow-wrap: break-word;
+}
+
+.intro-note {
+  margin-top: 0.45rem;
+  max-width: 40rem;
+  line-height: 1.65;
 }
 
 /* Zenn 記事への導線リンク */

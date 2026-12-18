@@ -1,8 +1,6 @@
 // ゲームを開く時・閉じる時に出す「読み込み中」画面。
 // 背景はホーム(ハブ)と同じ方眼メモ帳+落書きを使い、中央に白いボックスを置く。
 
-/** 「読み込み中」画面の最低表示時間(ms) */
-export const MIN_HUB_LOADING_MS = 3000;
 export const HUB_LOADING_HIDDEN_EVENT = 'gamecenter:loading-hidden';
 
 /** 自ウィンドウまたは親ウィンドウ(ハブ)で「読み込み中」画面が表示中か */

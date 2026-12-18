@@ -17,6 +17,8 @@ import { showInputShield } from './inputShield';
 import { runEntryFlow } from './highScoreEntryFlowCore';
 import { reportDeepAnalytics, reportPhase } from './arcadeAnalytics';
 import { leaderboardSaveFeedback, type SaveLeaderboardResult } from './arcadeLeaderboardResult';
+import { readPad } from './arcadePad';
+import { LOCAL_PLAYER_NAME, isOnlineFeaturesEnabled } from './onlineMode';
 
 /** リザルトでスコアを見せてから登録画面を出すまでの待ち時間 */
 export const NAME_ENTRY_AFTER_RESULT_MS = 2200;
@@ -788,6 +790,55 @@ function injectStyles() {
     .ane-overlay .ane-foot-key.ane-foot-confirm:hover { background: linear-gradient(#6fcf66 0 49%, #23921e 50% 51%, #146a14 52%, #1f8a1c); border-color: #0e4614; }
     .ane-overlay .ane-foot-key.ane-foot-anon.active { background: linear-gradient(#e8786c 0 49%, #c4281c 50% 51%, #9c160c 52%, #bd2a1e) !important; color: #fff !important; filter: none; border-color: #ff6a5c !important; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.85), 0 0 14px rgba(255, 70, 55, 0.95) !important; }
     .ane-overlay .ane-foot-key.ane-foot-confirm.active { background: linear-gradient(#6fcf66 0 49%, #23921e 50% 51%, #146a14 52%, #1f8a1c) !important; color: #fff !important; filter: none; border-color: #5ae04e !important; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.85), 0 0 14px rgba(70, 230, 60, 0.95) !important; }
+
+    /* オフライン(静的)モード: 名前入力なしのランクイン達成ダイアログ */
+    .ane-overlay .ane-card.ane-celebrate { width: min(92vw, 520px); }
+    .ane-celebrate-body {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: clamp(8px, 1.5vh, 14px);
+      width: 100%;
+      padding: clamp(12px, 2.4vh, 22px) 12px clamp(10px, 1.8vh, 16px);
+    }
+    .ane-overlay .ane-celebrate .ane-medal {
+      height: clamp(84px, 13vh, 118px);
+      width: auto;
+      margin-right: 0;
+    }
+    .ane-celebrate-rank {
+      display: inline-block;
+      padding: 4px 18px;
+      border-radius: 999px;
+      background: var(--w-blue-bar);
+      color: #fff;
+      font-size: clamp(15px, 2.2vw, 20px);
+      letter-spacing: 0.12em;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 2px 6px rgba(0, 20, 60, 0.25);
+    }
+    .ane-celebrate-rank.is-first {
+      background: linear-gradient(#f5c842, #c98600);
+      color: #fff;
+      text-shadow: 0 1px 2px rgba(90, 45, 0, 0.7);
+    }
+    .ane-celebrate-score {
+      font-size: clamp(28px, 5vw, 44px);
+      line-height: 1.15;
+      color: #111;
+      -webkit-text-stroke: 4px #fff;
+      paint-order: stroke fill;
+      text-shadow: 0 2px 4px rgba(0, 20, 60, 0.3);
+    }
+    .ane-celebrate-note {
+      font-size: clamp(13px, 1.8vw, 16px);
+      line-height: 1.5;
+      color: #2b3a52;
+    }
+    .ane-overlay .ane-celebrate .ane-titlebar-close {
+      pointer-events: auto;
+      cursor: pointer;
+    }
   `;
   document.head.appendChild(style);
 }
@@ -833,7 +884,202 @@ function spawnConfetti(overlay: HTMLElement, accent: string): HTMLElement {
   return layer;
 }
 
+function buildRankIconHtml(rankDisplay: string): { rankNum: number; iconHtml: string } {
+  const rankNum = parseInt(/\d+/.exec(rankDisplay)?.[0] ?? '', 10);
+  if (rankNum === 1) {
+    return {
+      rankNum,
+      iconHtml: `
+        <svg class="ane-medal ane-crown" viewBox="0 0 80 80" aria-hidden="true">
+          <defs>
+            <linearGradient id="aneCrownFace" x1="0.2" y1="0" x2="0.8" y2="1">
+              <stop offset="0" stop-color="#fff4b0" />
+              <stop offset="0.5" stop-color="#f5b800" />
+              <stop offset="1" stop-color="#b87800" />
+            </linearGradient>
+          </defs>
+          <path d="M8 62L8 26L25 42L40 14L55 42L72 26L72 62Z" fill="url(#aneCrownFace)" stroke="#7a4e00" stroke-width="3" stroke-linejoin="round" />
+          <rect x="8" y="56" width="64" height="12" rx="3" fill="#d99a00" stroke="#7a4e00" stroke-width="3" />
+          <circle cx="8" cy="24" r="5" fill="#d8352a" stroke="#6e1610" stroke-width="2" />
+          <circle cx="40" cy="12" r="6" fill="#2f6fd0" stroke="#12356e" stroke-width="2" />
+          <circle cx="72" cy="24" r="5" fill="#d8352a" stroke="#6e1610" stroke-width="2" />
+          <circle cx="26" cy="62" r="3" fill="#fff" fill-opacity="0.9" />
+          <circle cx="40" cy="62" r="3.5" fill="#d8352a" stroke="#6e1610" stroke-width="1" />
+          <circle cx="54" cy="62" r="3" fill="#fff" fill-opacity="0.9" />
+          <path d="M16 34L22 46M34 30L38 22" fill="none" stroke="#fff" stroke-opacity="0.75" stroke-width="3" stroke-linecap="round" />
+        </svg>
+      `,
+    };
+  }
+  const medalTones = rankNum === 2
+    ? ['#ffffff', '#c3ccd9', '#8a96a8', '#4d5a6e']
+    : rankNum === 3
+      ? ['#ffd9b5', '#e0883a', '#a85a1c', '#6a3408']
+      : ['#e6f0fb', '#8fb3dc', '#5683b6', '#2e5280'];
+  return {
+    rankNum,
+    iconHtml: `
+      <svg class="ane-medal" viewBox="0 0 64 80" aria-hidden="true">
+        <defs>
+          <linearGradient id="aneMedalFace" x1="0.2" y1="0" x2="0.8" y2="1">
+            <stop offset="0" stop-color="${medalTones[0]}" />
+            <stop offset="0.5" stop-color="${medalTones[1]}" />
+            <stop offset="1" stop-color="${medalTones[2]}" />
+          </linearGradient>
+        </defs>
+        <path d="M14 2h14l10 30H24z" fill="#d8352a" stroke="#6e1610" stroke-width="2" stroke-linejoin="round" />
+        <path d="M50 2H36L26 32h14z" fill="#2f6fd0" stroke="#12356e" stroke-width="2" stroke-linejoin="round" />
+        <circle cx="32" cy="52" r="23" fill="url(#aneMedalFace)" stroke="${medalTones[3]}" stroke-width="3" />
+        <circle cx="32" cy="52" r="17" fill="none" stroke="${medalTones[3]}" stroke-opacity="0.45" stroke-width="2" />
+        <path d="M18 44c4-8 12-11 20-9" fill="none" stroke="#fff" stroke-opacity="0.75" stroke-width="3" stroke-linecap="round" />
+        ${Number.isFinite(rankNum) ? `<text x="32" y="62" text-anchor="middle" font-size="26" font-weight="900" fill="${medalTones[3]}" stroke="#fff" stroke-opacity="0.55" stroke-width="1" paint-order="stroke">${rankNum}</text>` : ''}
+      </svg>
+    `,
+  };
+}
+
+/** オーバーレイを表示して紙吹雪・ファンファーレを再生する(オンライン登録・ローカル達成で共通) */
+function presentModalOverlay(overlay: HTMLElement): HTMLElement {
+  document.body.appendChild(overlay);
+  const card = overlay.querySelector<HTMLElement>('.ane-card')!;
+  const accent = getComputedStyle(card).getPropertyValue('--ane-accent').trim() || '#00f0ff';
+  const confetti = spawnConfetti(overlay, accent);
+  playArcadeFanfare();
+  return confetti;
+}
+
+const LOCAL_CELEBRATE_LIMIT_SEC = 15;
+
+/** オフライン(静的)モード: 名前入力なしで「あなた」としてローカルランキングへ自動保存し、お祝いダイアログを表示する */
+function mountLocalRankInModal(options: ArcadeNameEntryModalOptions): () => void {
+  injectStyles();
+  reportPhase('name_entry');
+  const openedAt = performance.now();
+  const armedAt = openedAt + 500;
+  const clickArmedAt = openedAt + 250;
+
+  const { rankNum, iconHtml } = buildRankIconHtml(options.rankDisplay);
+  const titlebarText = rankNum === 1 ? '歴代1位を更新！' : 'ランキング入り！';
+  const noteText = 'ランキングに記録しました';
+
+  const overlay = document.createElement('div');
+  overlay.className = 'ane-overlay';
+  overlay.innerHTML = `
+    <div class="ane-card ane-celebrate ${escapeHtml(options.themeClass)}">
+      <div class="ane-titlebar"><span class="ane-titlebar-text">${escapeHtml(titlebarText)}</span><span class="ane-titlebar-close" id="ane-celebrate-close" aria-label="閉じる">×</span></div>
+      <div class="ane-celebrate-body">
+        ${iconHtml}
+        <div class="ane-celebrate-rank${rankNum === 1 ? ' is-first' : ''}">${escapeHtml(options.rankDisplay)}</div>
+        <div class="ane-celebrate-score">${escapeHtml(options.scoreDisplay)}</div>
+        <div class="ane-celebrate-note">${escapeHtml(noteText)}</div>
+      </div>
+      <div class="ane-footer">
+        <div class="ane-key ane-foot-key ane-foot-confirm active" id="ane-celebrate-ok">OK (${LOCAL_CELEBRATE_LIMIT_SEC}秒)</div>
+      </div>
+    </div>
+  `;
+
+  const confetti = presentModalOverlay(overlay);
+
+  // 開いた瞬間に自動で「あなた」としてローカルランキングへ保存し、背後のランキング表も更新する
+  const savePromise = Promise.resolve()
+    .then(() => options.onComplete(LOCAL_PLAYER_NAME))
+    .catch((e) => {
+      console.warn('Local leaderboard auto-save error:', e);
+    });
+
+  let remaining = LOCAL_CELEBRATE_LIMIT_SEC;
+  let cleaned = false;
+  let closing = false;
+  let rafId: number | null = null;
+  let timerId: number | null = null;
+  let prevButtons: boolean[] | null = null;
+
+  const okBtn = overlay.querySelector<HTMLElement>('#ane-celebrate-ok');
+  const closeBtn = overlay.querySelector<HTMLElement>('#ane-celebrate-close');
+
+  const teardownListeners = () => {
+    if (timerId !== null) {
+      window.clearInterval(timerId);
+      timerId = null;
+    }
+    if (rafId !== null) {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+    window.removeEventListener('keydown', onKeyDown, true);
+  };
+
+  const cleanup = () => {
+    if (cleaned) return;
+    cleaned = true;
+    teardownListeners();
+    reportDeepAnalytics('name_entry_done', { anon: false, sec: Math.round((performance.now() - openedAt) / 100) / 10 });
+    confetti.remove();
+    if (overlay.parentNode) {
+      overlay.parentNode.removeChild(overlay);
+    }
+    options.onClosed?.();
+  };
+
+  const requestClose = () => {
+    if (closing || cleaned) return;
+    closing = true;
+    teardownListeners();
+    void savePromise.finally(() => cleanup());
+  };
+
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (closing || cleaned) return;
+    if (e.key === 'Enter' || e.code === 'Space' || e.key === 'Backspace') {
+      e.preventDefault();
+      e.stopPropagation();
+      if (performance.now() >= armedAt) requestClose();
+    }
+  };
+  window.addEventListener('keydown', onKeyDown, true);
+
+  const onClickClose = (e: Event) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (performance.now() >= clickArmedAt) requestClose();
+  };
+  okBtn?.addEventListener('click', onClickClose);
+  closeBtn?.addEventListener('click', onClickClose);
+
+  timerId = window.setInterval(() => {
+    if (closing || cleaned) return;
+    remaining = Math.max(0, remaining - 1);
+    if (okBtn) okBtn.textContent = `OK (${remaining}秒)`;
+    if (remaining <= 0) requestClose();
+  }, 1000);
+
+  const padLoop = () => {
+    if (closing || cleaned) return;
+    const pad = readPad();
+    if (prevButtons !== null && performance.now() >= armedAt) {
+      const pressed =
+        (!!pad.buttons[0] && !prevButtons[0]) ||
+        (!!pad.buttons[2] && !prevButtons[2]) ||
+        (!!pad.buttons[3] && !prevButtons[3]) ||
+        (!!pad.buttons[9] && !prevButtons[9]);
+      if (pressed) {
+        requestClose();
+        return;
+      }
+    }
+    prevButtons = [...pad.buttons];
+    rafId = requestAnimationFrame(padLoop);
+  };
+  rafId = requestAnimationFrame(padLoop);
+
+  return cleanup;
+}
+
 function mountNow(options: ArcadeNameEntryModalOptions): () => void {
+  if (!isOnlineFeaturesEnabled()) {
+    return mountLocalRankInModal(options);
+  }
   injectStyles();
   reportPhase('name_entry');
   const openedAt = performance.now();
@@ -864,51 +1110,7 @@ function mountNow(options: ArcadeNameEntryModalOptions): () => void {
   `;
 
   // 名前の枠の左に置くメダル(順位で色が変わる: 1位=金、2位=銀、3位=銅、4位以降=鋼)
-  const rankNum = parseInt(/\d+/.exec(options.rankDisplay)?.[0] ?? '', 10);
-  const medalTones = rankNum === 1
-    ? ['#fff4b0', '#f5b800', '#b87800', '#7a4e00']
-    : rankNum === 2
-      ? ['#ffffff', '#c3ccd9', '#8a96a8', '#4d5a6e']
-      : rankNum === 3
-        ? ['#ffd9b5', '#e0883a', '#a85a1c', '#6a3408']
-        : ['#e6f0fb', '#8fb3dc', '#5683b6', '#2e5280'];
-  const crownHtml = `
-    <svg class="ane-medal ane-crown" viewBox="0 0 80 80" aria-hidden="true">
-      <defs>
-        <linearGradient id="aneCrownFace" x1="0.2" y1="0" x2="0.8" y2="1">
-          <stop offset="0" stop-color="#fff4b0" />
-          <stop offset="0.5" stop-color="#f5b800" />
-          <stop offset="1" stop-color="#b87800" />
-        </linearGradient>
-      </defs>
-      <path d="M8 62L8 26L25 42L40 14L55 42L72 26L72 62Z" fill="url(#aneCrownFace)" stroke="#7a4e00" stroke-width="3" stroke-linejoin="round" />
-      <rect x="8" y="56" width="64" height="12" rx="3" fill="#d99a00" stroke="#7a4e00" stroke-width="3" />
-      <circle cx="8" cy="24" r="5" fill="#d8352a" stroke="#6e1610" stroke-width="2" />
-      <circle cx="40" cy="12" r="6" fill="#2f6fd0" stroke="#12356e" stroke-width="2" />
-      <circle cx="72" cy="24" r="5" fill="#d8352a" stroke="#6e1610" stroke-width="2" />
-      <circle cx="26" cy="62" r="3" fill="#fff" fill-opacity="0.9" />
-      <circle cx="40" cy="62" r="3.5" fill="#d8352a" stroke="#6e1610" stroke-width="1" />
-      <circle cx="54" cy="62" r="3" fill="#fff" fill-opacity="0.9" />
-      <path d="M16 34L22 46M34 30L38 22" fill="none" stroke="#fff" stroke-opacity="0.75" stroke-width="3" stroke-linecap="round" />
-    </svg>
-  `;
-  const medalHtml = `
-    <svg class="ane-medal" viewBox="0 0 64 80" aria-hidden="true">
-      <defs>
-        <linearGradient id="aneMedalFace" x1="0.2" y1="0" x2="0.8" y2="1">
-          <stop offset="0" stop-color="${medalTones[0]}" />
-          <stop offset="0.5" stop-color="${medalTones[1]}" />
-          <stop offset="1" stop-color="${medalTones[2]}" />
-        </linearGradient>
-      </defs>
-      <path d="M14 2h14l10 30H24z" fill="#d8352a" stroke="#6e1610" stroke-width="2" stroke-linejoin="round" />
-      <path d="M50 2H36L26 32h14z" fill="#2f6fd0" stroke="#12356e" stroke-width="2" stroke-linejoin="round" />
-      <circle cx="32" cy="52" r="23" fill="url(#aneMedalFace)" stroke="${medalTones[3]}" stroke-width="3" />
-      <circle cx="32" cy="52" r="17" fill="none" stroke="${medalTones[3]}" stroke-opacity="0.45" stroke-width="2" />
-      <path d="M18 44c4-8 12-11 20-9" fill="none" stroke="#fff" stroke-opacity="0.75" stroke-width="3" stroke-linecap="round" />
-      ${Number.isFinite(rankNum) ? `<text x="32" y="62" text-anchor="middle" font-size="26" font-weight="900" fill="${medalTones[3]}" stroke="#fff" stroke-opacity="0.55" stroke-width="1" paint-order="stroke">${rankNum}</text>` : ''}
-    </svg>
-  `;
+  const { iconHtml } = buildRankIconHtml(options.rankDisplay);
 
   // プレビューボックス（5文字）HTMLの構築
   const previewBoxesHtml = Array.from({ length: MAX_NAME_LENGTH }, (_, i) => `
@@ -916,12 +1118,12 @@ function mountNow(options: ArcadeNameEntryModalOptions): () => void {
   `).join('');
 
   overlay.innerHTML = `
-    <div class="ane-card ${options.themeClass}">
+    <div class="ane-card ${escapeHtml(options.themeClass)}">
       <div class="ane-titlebar" aria-hidden="true"><span class="ane-titlebar-text">ランキングに名前を残しましょう</span><span class="ane-titlebar-close">×</span></div>
 
       <div class="ane-preview-wrap">
         <div class="ane-slots-row">
-          ${rankNum === 1 ? crownHtml : medalHtml}
+          ${iconHtml}
           ${previewBoxesHtml}
         </div>
       </div>
@@ -940,11 +1142,7 @@ function mountNow(options: ArcadeNameEntryModalOptions): () => void {
     </div>
   `;
 
-  document.body.appendChild(overlay);
-  const card = overlay.querySelector<HTMLElement>('.ane-card')!;
-  const accent = getComputedStyle(card).getPropertyValue('--ane-accent').trim() || '#00f0ff';
-  const confetti = spawnConfetti(overlay, accent);
-  playArcadeFanfare();
+  const confetti = presentModalOverlay(overlay);
 
   // 登録ウィンドウを出したときに匿名名を予約する。キャンセル・空のまま確定・時間切れのときは、予約した匿名名で登録する。
   // 使われないまま閉じた(予約の札が登録に使われなかった)ときは破棄する。

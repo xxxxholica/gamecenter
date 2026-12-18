@@ -14,6 +14,7 @@
 // ベンチマーク(?bench=1)・プレビュー(?preview)では何もしない。
 
 import { isBenchEnabled } from './arcadeBenchCore.ts';
+import { isOnlineFeaturesEnabled } from './onlineMode.ts';
 
 export type ReplayMode = 'off' | 'record' | 'replay';
 
@@ -1096,12 +1097,14 @@ export function installReplayCapture(): void {
   const params = new URLSearchParams(location.search);
   const game = /\/games\/([\w-]+)\/?/.exec(location.pathname)?.[1] ?? 'unknown';
   const replay = params.get('replay');
-  if (replay) {
-    mode = 'replay';
-    installReplay(game, replay);
-  } else if ((!isBenchEnabled() || params.get('rec') === '1') && !params.has('preview') && params.get('rec') !== '0') {   // ベンチでは、rec=1 のときだけ記録する(記録の重さを測るため)
-    mode = 'record';
-    installRecord(game);
+  if (isOnlineFeaturesEnabled()) {
+    if (replay) {
+      mode = 'replay';
+      installReplay(game, replay);
+    } else if ((!isBenchEnabled() || params.get('rec') === '1') && !params.has('preview') && params.get('rec') !== '0') {   // ベンチでは、rec=1 のときだけ記録する(記録の重さを測るため)
+      mode = 'record';
+      installRecord(game);
+    }
   }
   // ベンチの消音(?benchMute=1)。音を出さない起動のオプションが無い Safari の計測(scripts/bench-safari.mjs)で使う。ゲームが音を鳴らし始める前に入れる
   if (mode !== 'replay' && isBenchEnabled() && params.get('benchMute') === '1') {

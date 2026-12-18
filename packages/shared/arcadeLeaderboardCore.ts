@@ -294,6 +294,14 @@ export function parseBoardKey(key: string): [string, string | undefined] {
 /** ランキングボード(ハブ)に出るのは上位5位まで。6位以下は記録も名前登録もしない。 */
 export const LEADERBOARD_MAX_ENTRIES = 5;
 
+/** クリアスター・完全制覇スターに対応するゲーム(サーバー保存・ブラウザローカル保存で共通) */
+export const LEADERBOARD_STAR_GAMES: ReadonlySet<string> = new Set([
+  'street-b-boy',
+  'school-corridor-runner',
+  'falldown',
+  'sumo-smash-3d',
+]);
+
 /** クライアントの事前確認とサーバーの保存で、同じ枠・スコア範囲を使う。 */
 export function scoreInRange(def: GameLeaderboardDef, score: number, variant?: string): boolean {
   if (!def.hasScore || !Number.isFinite(score)) return false;
