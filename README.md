@@ -78,18 +78,19 @@ TypeScript で作り、3Dのゲームには Three.js を使っています。フ
 
 ### 4. ランキングとオンライン対戦
 
-Node.js のサーバーで、スコアの記録とリアルタイム対戦を扱います。
+Node.js のサーバーで、スコアの記録とリアルタイム対戦を扱います。サーバーを使わない静的配信（既定のビルド）ではオンライン対戦を止め、開催時の記録をもとにブラウザ内（`localStorage`）でランキングを保存します。
 
 ## 手元で動かす
 
-Node.js 22 で確認しています。推奨環境は Windows または macOS の Google Chrome です。`npm run dev` ではオンライン対戦が最初から開いているので、複数のタブで試せます。
+Node.js 22 で確認しています。推奨環境は Windows または macOS の Google Chrome です。`npm run dev` ではオンライン対戦が最初から開いているので、複数のタブで試せます。`npm run build` は既定で静的配信向け（オンライン機能 OFF）にビルドし、`VITE_ONLINE_FEATURES=1` を付けるとサーバー連携を有効にできます。
 
 ```bash
 git clone https://github.com/xxxxholica/gamecenter.git
 cd gamecenter
 npm install
-npm run dev      # http://localhost:5173/ で全ゲームを起動
-npm run build    # dist/ に1つのサイトとして組み立てる
+npm run dev                              # http://localhost:5173/ で全ゲームを起動(オンライン機能 ON)
+npm run build                            # dist/ に静的サイトとして組み立てる(オンライン機能 OFF)
+VITE_ONLINE_FEATURES=1 npm run build     # オンライン機能を有効にしてビルドする
 ```
 
 ## リポジトリの構成
