@@ -1,6 +1,7 @@
 /// <reference types="vite/client" />
 import type { CoreClientMsg, CoreServerMsg } from './core';
 import { recordServerClockSample, sharedServerNow } from './onlineStatus';
+import { isOnlineFeaturesEnabled } from '../onlineMode';
 
 const HEARTBEAT_MS = 10000;
 /** 接続直後に短い間隔で打つ回数。 */
@@ -60,6 +61,7 @@ export class NetClient<S extends { t: string } = CoreServerMsg, C extends { t: s
 
   public connect(): Promise<void> {
     this.close();
+    if (!isOnlineFeaturesEnabled()) return Promise.reject(new Error('online features disabled'));
     return new Promise((resolve, reject) => {
       let ws: WebSocket;
       try {

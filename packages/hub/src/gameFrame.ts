@@ -14,15 +14,12 @@ import {
 } from '../../shared/arcadeAnalytics';
 import {
   HUB_LOADING_HIDDEN_EVENT,
-  MIN_HUB_LOADING_MS,
   hideHubLoading,
   showHubLoading,
   waitNextPaint,
 } from '../../shared/hubLoadingOverlay';
 
 const CLOSE_MESSAGE = 'gamecenter:close-game';
-/** 「読み込み中」の最小表示時間(ms) */
-const MIN_LOADING_MS = MIN_HUB_LOADING_MS;
 /** 万が一ゲーム側から phase 通知が来なかった場合のフォールバック(load 後の ms) */
 const LOAD_FALLBACK_MS = 10000;
 
@@ -46,7 +43,6 @@ let opening = false;
 let closing = false;
 let revealed = false;
 let frameSeq = 0;
-let openedAt = 0;
 let fallbackTimer: number | null = null;
 
 function clearFallbackTimer(): void {
@@ -73,16 +69,13 @@ function revealGameFrame(seq: number): void {
   if (seq !== frameSeq || revealed || closing) return;
   revealed = true;
   clearFallbackTimer();
-  const waitMs = Math.max(0, MIN_LOADING_MS - (performance.now() - openedAt));
-  window.setTimeout(() => {
-    void waitNextPaint().then(() => {
-      if (seq !== frameSeq || closing) return;
-      hideHubLoading();
-      frame?.contentWindow?.postMessage({ type: HUB_LOADING_HIDDEN_EVENT }, window.location.origin);
-      frame?.focus();
-      frame?.contentWindow?.focus();
-    });
-  }, waitMs);
+  void waitNextPaint().then(() => {
+    if (seq !== frameSeq || closing) return;
+    hideHubLoading();
+    frame?.contentWindow?.postMessage({ type: HUB_LOADING_HIDDEN_EVENT }, window.location.origin);
+    frame?.focus();
+    frame?.contentWindow?.focus();
+  });
 }
 
 export function openGameFrame(url: string, closed: () => void | Promise<void>, gameId?: string): void {
@@ -91,7 +84,6 @@ export function openGameFrame(url: string, closed: () => void | Promise<void>, g
   revealed = false;
   clearFallbackTimer();
   const seq = ++frameSeq;
-  openedAt = performance.now();
   activeGameId = gameId;
   onClosed = closed;
 
@@ -128,7 +120,6 @@ export function closeGameFrame(): void {
   closing = true;
   clearFallbackTimer();
   const seq = ++frameSeq;
-  const closedAt = performance.now();
 
   // WebGL の破棄やハブの再描画で画面が止まる前に、「読み込み中」を先に出して1フレーム描かせる
   showHubLoading();
@@ -148,10 +139,6 @@ export function closeGameFrame(): void {
       await cb?.();
     } catch {
       /* 再描画の通信失敗などは無視して画面を戻す */
-    }
-    const remainMs = Math.max(0, MIN_LOADING_MS - (performance.now() - closedAt));
-    if (remainMs > 0) {
-      await new Promise<void>((r) => window.setTimeout(r, remainMs));
     }
     await waitNextPaint();
     closing = false;

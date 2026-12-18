@@ -19,6 +19,7 @@ import {
   escapeHtml,
 } from '../../shared/arcadeLeaderboard';
 import { fetchAllOnlineStatuses } from '../../shared/online/onlineStatus';
+import { isOnlineFeaturesEnabled } from '../../shared/onlineMode';
 import type { PublicStatus } from '../../shared/online/core';
 import { isMobileDevice, redirectMobileToIntroduce } from '../../shared/mobileBlock';
 import { initSessionTracking } from '../../shared/arcadeAnalytics';
@@ -903,13 +904,15 @@ if (!isFramedHub && !isMobileBlocked) {
     startRotation();
   });
 
-  // オンライン開催状況の定期ポーリング (5秒毎)
+  // オンライン開催状況の定期ポーリング (5秒毎・オンライン機能が有効なときのみ)
   // 定期更新時はインプレース更新を行い、メニュー上部への自動スクロールを根絶
-  setInterval(() => {
-    if (!document.hidden && !isGameFrameOpen()) {
-      void updateOnlineStatuses();
-    }
-  }, 5000);
+  if (isOnlineFeaturesEnabled()) {
+    setInterval(() => {
+      if (!document.hidden && !isGameFrameOpen()) {
+        void updateOnlineStatuses();
+      }
+    }, 5000);
+  }
 
   // 操作がないまま60秒たったかを、1秒ごとに見る(フルスクリーン時のみ)
   setInterval(checkScreensaverIdle, 1000);
@@ -934,7 +937,7 @@ if (!isFramedHub && !isMobileBlocked) {
   // ウィンドウフォーカス復帰時にも即座にステータスをチェック
   window.addEventListener('focus', () => {
     if (!isGameFrameOpen()) {
-      void updateOnlineStatuses();
+      if (isOnlineFeaturesEnabled()) void updateOnlineStatuses();
       void refreshBoards();
     }
     markActive(); // ウィンドウに戻ってきたことも、操作として数える

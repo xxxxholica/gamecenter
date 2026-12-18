@@ -1,8 +1,15 @@
 import { games, type GameEntry } from './games';
 import { isMobileDevice } from '../../shared/mobileBlock';
 import { stripDevParamsOnProduction } from '../../shared/devParams';
+import { isOnlineFeaturesEnabled } from '../../shared/onlineMode';
 
 stripDevParamsOnProduction();
+
+if (isOnlineFeaturesEnabled()) {
+  for (const note of document.querySelectorAll('[data-offline-note]')) {
+    note.remove();
+  }
+}
 
 if (isMobileDevice()) {
   for (const link of document.querySelectorAll<HTMLAnchorElement>('a[data-play-cta]')) {

@@ -1,4 +1,5 @@
 import { getReplayId, getReplayMode, replayCheckpoint, replayRoundStart, replayWasFramed, untrackedClearTimeout, untrackedInterval, untrackedTimeout } from './arcadeReplay.ts';
+import { isOnlineFeaturesEnabled } from './onlineMode.ts';
 // (アナリティクスのタイマーは、操作の記録・再生で追わない。送信の都合で作られるもので、ゲームの進み方とは関係がないため)
 
 // クライアント側のアナリティクス・プレイデータ収集ヘルパー。
@@ -281,7 +282,7 @@ let flusherInstalled = false;
 
 /** 溜まっている未送信イベントを古い順に送る。失敗したらそこで止めて次の機会に回す */
 export async function flushAnalyticsQueue(): Promise<void> {
-  if (flushing || typeof window === 'undefined') return;
+  if (!isOnlineFeaturesEnabled() || flushing || typeof window === 'undefined') return;
   flushing = true;
   try {
     for (;;) {
@@ -330,7 +331,7 @@ export async function sendAnalyticsEvent(
     beacon?: boolean;
   } = {},
 ): Promise<boolean> {
-  if (typeof window === 'undefined') return false;
+  if (!isOnlineFeaturesEnabled() || typeof window === 'undefined') return false;
   if (getReplayMode() === 'replay') return false;   // リプレイの再生では送らない
 
   const ev: WireEvent = {
@@ -356,7 +357,7 @@ export async function sendAnalyticsEvent(
 
 /** セッション開始を記録(送信に失敗しても再送キューに残るので、開始済みの印は付けてよい) */
 export function initSessionTracking(): void {
-  if (typeof window === 'undefined') return;
+  if (!isOnlineFeaturesEnabled() || typeof window === 'undefined') return;
   ensureQueueFlusher();
   try {
     if (window.sessionStorage.getItem(SESSION_STARTED_KEY)) return;
@@ -586,7 +587,7 @@ function hookWindowErrors(report: (data: Record<string, unknown>) => void): void
 }
 
 export function attachGlobalErrorTracker(gameId?: string): void {
-  if (typeof window === 'undefined' || (window as any).__analytics_error_hooked) return;
+  if (!isOnlineFeaturesEnabled() || typeof window === 'undefined' || (window as any).__analytics_error_hooked) return;
   (window as any).__analytics_error_hooked = true;
   hookWindowErrors((data) => void sendAnalyticsEvent('client_error', { gameId, data }));
 }
@@ -599,7 +600,7 @@ let framedInitialPhaseSeen = false;
  * iframe内のエラーは親windowには届かず、親のrequestAnimationFrameはゲームの描画を測れないため、ゲーム側で拾って渡す。
  */
 function relayFramedTelemetry(): void {
-  if ((window as any).__analytics_relay_hooked) return;
+  if (!isOnlineFeaturesEnabled() || (window as any).__analytics_relay_hooked) return;
   (window as any).__analytics_relay_hooked = true;
   const post = (subType: string, data: Record<string, unknown>) => {
     try {
@@ -955,6 +956,7 @@ export function trackGameLaunch(
   /** 起動の様子(ハブで選ぶまでに何秒見ていたか など) */
   launchInfo?: Record<string, unknown>,
 ): string {
+  if (!isOnlineFeaturesEnabled()) return '';
   const playId = newId('play');
 
   if (typeof window !== 'undefined' && window.sessionStorage) {
@@ -1015,7 +1017,7 @@ let standaloneGameId: string | undefined;
  * ページを離れるとき(pagehide)に終了を送る。
  */
 export function startStandaloneTracking(): void {
-  if (typeof window === 'undefined' || standaloneStarted) return;
+  if (!isOnlineFeaturesEnabled() || typeof window === 'undefined' || standaloneStarted) return;
   // リプレイの再生では、記録した時と同じ作り方にする(管理画面の iframe の中で再生しても、直接開いて遊んだ記録なら直接の作り方)
   const framed = replayWasFramed() ?? window.parent !== window;
   if (framed) {
@@ -1055,6 +1057,7 @@ export function trackGameClose(
     reason?: 'exit' | 'browser_close' | 'closed';
   },
 ): void {
+  if (!isOnlineFeaturesEnabled()) return;
   const playId = extra?.playId ?? currentPlayId();
   const snapshot = activePlay ? playSnapshot() : {};
   const reason = extra?.reason ?? (exitRequest ? 'exit' : extra?.unload ? 'browser_close' : 'closed');
