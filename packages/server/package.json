@@ -11,7 +11,7 @@
   },
   "dependencies": {
     "cannon-es": "0.20.0",
-    "ws": "8.23.3"
+    "ws": "8.23.4"
   },
   "devDependencies": {
     "@types/node": "^22.20.8",
