@@ -13,7 +13,6 @@ export interface ModeItem {
   badge?: string;
   /** カードの絵(インラインSVGのHTML。呼び出し側が持つ固定の文字列だけを渡すこと) */
   art?: string;
-  /** 押せない(グレーアウト。満員など) */
   disabled?: boolean;
 }
 
@@ -34,7 +33,7 @@ export interface ModeSelectOptions {
   onFocus?: (id: string) => void;
 }
 
-// midnight-skyway のモード選択/コース選択と同じ見た目: 斜めの見出し帯、斜めのカード(選択中はアクセント色の枠と光)、斜めの 戻る/決定 ボタン。
+// midnight-skyway のモード選択/コース選択と統一したスタイル
 const css = `
 .msel { --msel-accent: #00f0ff; --msel-accent-end: color-mix(in srgb, var(--msel-accent) 65%, #0080ff); position: fixed; inset: 0; z-index: 9990; display: none; flex-direction: column; justify-content: space-between; align-items: center; box-sizing: border-box;
   font-size: clamp(9px, min(1.15vw, 2.1vh), 18px); padding: 1.8em 2.6em; color: #fff; user-select: none; pointer-events: none;
@@ -112,7 +111,6 @@ const css = `
 .msel.msel-arcade .msel-back:hover { background: #34324a; color: #fff; border-color: #8a85a3; }
 `;
 
-/** モード選択・希望選択で共通のアクセント色(CSS 変数)を root に設定する。 */
 export function applyModeSelectAccent(root: HTMLElement, opts: ModeSelectOptions): void {
   if (opts.accent) {
     root.style.setProperty('--msel-accent', opts.accent);
@@ -123,7 +121,6 @@ export function applyModeSelectAccent(root: HTMLElement, opts: ModeSelectOptions
   }
 }
 
-/** モード選択の見た目を、1回だけ追加する。 */
 export function ensureModeSelectStyle(): void {
   if (document.getElementById('msel-style')) return;
   const st = document.createElement('style');
@@ -153,7 +150,6 @@ export class ModeSelect {
 
 
   constructor(opts: ModeSelectOptions, onSelect: (id: string) => void, onBack: () => void) {
-    // アナリティクス: どの選択画面で、何を選んだか・戻ったか
     const screen = opts.title ?? 'mode';
     this.screen = screen;
     this.onSelect = (id) => { reportDeepAnalytics('menu_select', { screen, id }); onSelect(id); };
@@ -234,7 +230,6 @@ export class ModeSelect {
   }
 
   private step(dir: number): void {
-    // 選べない項目は飛ばす
     for (let k = 1; k <= this.items.length; k++) {
       const i = (this.index + dir * k + this.items.length * 2) % this.items.length;
       if (!this.items[i].disabled) {

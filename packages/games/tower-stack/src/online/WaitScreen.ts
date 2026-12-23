@@ -10,10 +10,7 @@ export interface WaitDeps {
   onErrorToTitle: (message: string) => void;
 }
 
-/**
- * オンライン対戦の待機画面(共通部品を、このゲームの黄色で使う)。
- * 参加順がそのまま番号と色(相手のタワーの表示・結果で同じ色)になる。
- */
+/** 参加順をそのまま番号と色（対戦表示・結果画面と統一）に割り当てるオンライン待機画面 */
 export class WaitScreen extends SharedWaitScreen<ServerMsg, ClientMsg> {
   constructor(client: TowerNet, deps: WaitDeps) {
     super(client, {

@@ -10,8 +10,6 @@ export interface ModeSelectEvents {
   onBack: () => void;
 }
 
-
-/** マシン選択の前に出る、遊び方の選択: オフライン走行 / オンライン対戦(開催されていなければ選べない)。共通のモード選択部品(arcade 版)を使う。 */
 export class ModeSelectScreen {
   private readonly select: ModeSelect;
 

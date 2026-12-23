@@ -1,5 +1,3 @@
-// 剛体大相撲のUIの HTML(UIManager が #game-ui-layer の中身にする)。
-// UIManager.ts から、文字列をそのまま移した(内容は変えていない)。
 import { buttonIconHtml } from '../../../../shared/arcadeGuide';
 import { UI_CSS } from './uiStyles';
 

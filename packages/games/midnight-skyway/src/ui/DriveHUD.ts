@@ -20,7 +20,7 @@ export interface DriveHUDEvents {
   onRetry: () => void;
   onChangeCamera: (mode: CameraMode) => void;
   onSelectMap?: (mapId: string) => void;
-  /** The pause menu opened / closed: the game freezes while it is open. */
+  /** ポーズ画面の開閉通知（開いている間はゲーム進行を停止する） */
   onPauseChange?: (paused: boolean) => void;
 }
 
@@ -28,15 +28,6 @@ const MAP_SIZE = MINIMAP_SIZE;
 /** ミニマップの拡大率(1m あたりのピクセル数)と、自車を置く縦の位置(0 = 上端、1 = 下端)。進行方向が上、前方が広く見える */
 const MINIMAP_ZOOM = 1.1;
 const MINIMAP_CAR_Y = 0.7;
-/**
- * Drive HUD (Ultra-Clean Arcade Style):
- * - Streamlined to 2 essential non-intrusive zones:
- *   1. Top Left: Enlarged Transparent Minimap (Course, Blockades, Traffic)
- *   2. Bottom Right: High-tech Supercar Instrument Cluster (Lap Time, Best Time, Speed, Gear, Tachometer)
- * - Zero on-screen buttons during driving (Pause is Backspace, Cam is C, Retry is R)
- * - Transparent minimap with crisp vector drop shadows
- * - Fully localized to authentic Japanese Arcade presentation
- */
 /** [文字色, 文字グロー, 枠グロー] — 速度/回転の段階(通常/警戒/レッドゾーン)ごと */
 const SPEED_COLORS: ReadonlyArray<readonly [string, string, string]> = [
   ['#8ec9dc', 'rgba(142, 201, 220, 0.7)', 'rgba(142, 201, 220, 0.25)'],
@@ -73,7 +64,6 @@ export class DriveHUD {
   private events: DriveHUDEvents;
   public isNameEntryOpen = false;
 
-  // DOM elements
   private speedEl!: HTMLElement;
   private bandEl!: HTMLElement;
   private edgeEl: HTMLElement | null = null;
@@ -88,7 +78,6 @@ export class DriveHUD {
   private ctx!: CanvasRenderingContext2D;
   private attributionEl!: HTMLElement;
 
-  // Time Attack DOM
   private timerEl!: HTMLElement;
   private bestTimeEl: HTMLElement | null = null;
   private sectorRows: { row: HTMLElement; time: HTMLElement; delta: HTMLElement }[] = [];
@@ -105,12 +94,10 @@ export class DriveHUD {
   private resTagEl!: HTMLElement;
   private courseName = '';
   private stopCountUp: (() => void) | null = null;
-  // ゴールの瞬間に画面の中央へ打ち込むタイム
   private finishStampEl!: HTMLElement;
   private fsTimeEl!: HTMLElement;
   private fsTagEl!: HTMLElement;
 
-  // Competitive race widgets
   private raceTopEl: HTMLElement | null = null;
   private remainingEl: HTMLElement | null = null;
   private remainingNumEl: HTMLElement | null = null;
@@ -118,17 +105,14 @@ export class DriveHUD {
   private ghostGapEl: HTMLElement | null = null;
   private driftEl!: HTMLElement;
   private driftFillEl!: HTMLElement;
-  /** バーの状態(idle=隠れている / charge=溜めている / ready=満タン / boost=ブースト中)と、塗りの長さ(%)。変わった時だけ書き換える */
+  /** ドリフトバーの状態と塗り率(%)。DOM 更新を抑えるため変化時のみ書き換える */
   private driftState: 'idle' | 'charge' | 'ready' | 'boost' = 'idle';
   private driftPct = -1;
   private gateTimeout: number | null = null;
 
-  // Pause Modal DOM
   private pauseModalEl!: HTMLElement;
   private isPauseOpen: boolean = false;
 
-
-  // Arcade pad menu navigation (pause / result modals)
   private padEdge = new PadEdge();
   private stopPad: (() => void) | null = null;
   private padFocus = 0;
@@ -137,7 +121,6 @@ export class DriveHUD {
   private minimapPoints: THREE.Vector2[] = [];
   private minimapRoadWidth = 12;
   private extraRoutes: { points: THREE.Vector2[]; drivable: boolean }[] = [];
-  /** オンライン対戦: ミニマップに出す他プレイヤー。 */
   private remoteMarkers: { x: number; z: number; color: number }[] = [];
 
   constructor(container: HTMLElement, events: DriveHUDEvents) {
@@ -251,7 +234,6 @@ export class DriveHUD {
       </div>
     `;
 
-    // Cache elements
     this.speedEl = document.getElementById('hud-speed')!;
     this.bandEl = document.getElementById('hud-band')!;
     this.edgeEl = document.getElementById('hud-edge');
@@ -261,7 +243,6 @@ export class DriveHUD {
     this.ctx = this.canvas.getContext('2d')!;
     this.attributionEl = document.getElementById('hud-attribution')!;
 
-    // Time Attack elements
     this.timerEl = document.getElementById('hud-timer')!;
     this.bestTimeEl = document.getElementById('hud-best-time');
     this.sectorRows = Array.from(document.querySelectorAll<HTMLElement>('#hud-sectors .sec-row')).map((row) => ({
@@ -291,10 +272,8 @@ export class DriveHUD {
     this.driftEl = document.getElementById('hud-drift')!;
     this.driftFillEl = document.getElementById('hud-drift-fill')!;
 
-    // Pause elements
     this.pauseModalEl = document.getElementById('hud-pause-modal')!;
 
-    // Pause modal buttons
     document.getElementById('pause-btn-resume')?.addEventListener('click', () => this.hidePauseModal('resume'));
     document.getElementById('pause-btn-retry')?.addEventListener('click', () => {
       this.hidePauseModal('restart');
@@ -313,7 +292,6 @@ export class DriveHUD {
       returnToHub(); // 他のゲームのポーズと同じく、「ゲームを終了」はホームへ戻る
     });
 
-    // Result modal buttons
     // 順位の確認中・名前登録中、結果表示の直後は受け付けない(キー・パッドと同じ。登録が出る前に次のレースが始まってしまう)
     const resultClickBlocked = (): boolean => this.isNameEntryOpen || performance.now() < this.modalArmTime;
     document.getElementById('res-btn-exit')?.addEventListener('click', () => {
@@ -340,7 +318,6 @@ export class DriveHUD {
     initModalMenu(this.resultModalEl, ['#e2b05e', '#8fd3a6', this.accent]);
     initModalMenu(this.pauseModalEl, [this.accent]);
 
-    // モーダルボタンのマウスホバーとパッドフォーカスを同期
     const bindHoverFocus = (modal: HTMLElement) => {
       const btns = modal.querySelectorAll<HTMLButtonElement>('button');
       btns.forEach((btn) => {
@@ -396,10 +373,6 @@ export class DriveHUD {
     }
   }
 
-  /**
-   * 速度メーター: 速度に合わせて目盛りを左から点灯し、隅にデジタルの数字を出し、針も回す。
-   * 120km/h から黄、レッドゾーン(160km/h〜)で赤になり、赤の目盛りは点滅する。最高速の目盛りは3秒間白く残る。
-   */
   public updateTelemetry(speedKmH: number, _rpm: number, _gear: string): void {
     setText(this.speedEl, String(speedKmH));
     const lit = Math.max(0, Math.min(SEG_COUNT, Math.round((speedKmH / SPEED_MAX) * SEG_COUNT)));
@@ -429,10 +402,6 @@ export class DriveHUD {
     this.updateNumberColor(speedKmH >= SPEED_RED ? 2 : speedKmH >= SPEED_WARN ? 1 : 0);
   }
 
-  /**
-   * 走行中の HUD の主色(選んだ車の色)。CSS の --hud-accent / --hud-accent-rgb と、
-   * リザルトのタイム文字の中を流れる波模様(--hud-wave-bg)を書き換える。
-   */
   public setAccent(hex: string): void {
     const n = parseInt(hex.slice(1), 16);
     const r = (n >> 16) & 255;
@@ -488,7 +457,6 @@ export class DriveHUD {
     this.updateNumberColor(this.numberLevel);
   }
 
-  /** 数字の色(通常 / 警戒 / レッドゾーン) */
   private updateNumberColor(level: number): void {
     this.numberLevel = level;
     const [color, glow] = level === 0 ? [this.accent, `rgba(${this.accentRgb}, 0.7)`] : SPEED_COLORS[level];
@@ -496,9 +464,7 @@ export class DriveHUD {
     this.speedEl.style.textShadow = `0 0 16px ${glow}, 0 2px 8px rgba(0, 0, 0, 0.9)`;
   }
 
-  /**
-   * 速度(0〜1)・ブースト(0〜1)を伝える: 画面の縁が光り、バンドがブースト表示になる。
-   */
+  /** speed・boost は 0〜1 の正規化値 */
   public setFx(speed: number, boost: number): void {
     const edgeAlpha = Math.min(1, speed * 0.35 + boost * 0.9);
     const qAlpha = Math.round(edgeAlpha * 20) / 20;
@@ -511,10 +477,6 @@ export class DriveHUD {
     }
     this.bandEl.classList.toggle('boosting', boosting);
   }
-
-  // ==========================================
-  // Time Attack UI Methods
-  // ==========================================
 
   public updateTimer(formatted: string): void {
     setText(this.timerEl, formatted);
@@ -551,13 +513,10 @@ export class DriveHUD {
     this.countdownEl.classList.remove('go');
   }
 
-  // ---- 区間タイム(タイマーの下に常時表示): 通過した区間は確定タイムと基準との差、今の区間は経過時間 ----
-
   private static fmtSec(ms: number): string {
     return (ms / 1000).toFixed(2);
   }
 
-  /** レースの開始前: すべて未通過に戻し、最初の区間を「今の区間」にする。 */
   public resetSectors(): void {
     this.sectorRows.forEach((r, i) => {
       r.time.textContent = '--.--';
@@ -566,13 +525,11 @@ export class DriveHUD {
     });
   }
 
-  /** 今の区間の経過時間(毎フレーム) */
   public updateSectorLive(ms: number): void {
     const r = this.sectorRows.find((x) => x.row.classList.contains('active'));
     if (r && ms > 0) setText(r.time, DriveHUD.fmtSec(ms));
   }
 
-  /** 区間を通過した: 確定タイムと、基準(ゴースト・ベストタイム)との差を出し、次の区間を「今の区間」にする。 */
   public setSector(sector: SectorInfo): void {
     const i = sector.index - 1;
     const r = this.sectorRows[i];
@@ -583,7 +540,7 @@ export class DriveHUD {
     this.sectorRows.forEach((x, k) => { if (k === i + 1) x.row.classList.add('active'); });
   }
 
-  /** ゴール: すべての区間のタイムを確定させる(最後の区間は、ここで初めて分かる)。 */
+  /** 最終区間はゴール時に確定するため、全区間をまとめて確定表示する */
   public finishSectors(sectors: SectorInfo[]): void {
     sectors.forEach((s) => {
       const r = this.sectorRows[s.index - 1];
@@ -598,7 +555,6 @@ export class DriveHUD {
     r.row.className = 'sec-row done' + (hasRef ? (sector.deltaMs < 0 ? ' fast' : ' slow') : '');
   }
 
-  /** Shows / hides the widgets of competitive courses (time limit, ghost gap, drift score and boost meter). */
   public setRaceMode(on: boolean): void {
     if (this.raceTopEl) this.raceTopEl.style.display = on ? 'flex' : 'none';
     this.driftEl.style.display = on ? 'flex' : 'none';
@@ -607,7 +563,7 @@ export class DriveHUD {
     this.updateDrift(0, 0, 0, 0, 1);
   }
 
-  /** `ms` null hides the time-limit readout (no rules on this course). */
+  /** ms が null の場合は制限時間なしのコースとして非表示にする */
   public updateRemaining(ms: number | null): void {
     if (!this.remainingEl) return;
     setDisplay(this.remainingEl, ms === null ? 'none' : 'flex');
@@ -627,7 +583,7 @@ export class DriveHUD {
     this.gateTimeout = window.setTimeout(() => { if (this.gateBonusEl) this.gateBonusEl.style.display = 'none'; }, 2200);
   }
 
-  /** gapMs: race time minus the rival's time at the same spot (negative = ahead). null = unknown. */
+  /** gapMs は同地点でのライバルとの時間差（負なら先行、null は計測不可） */
   public updateGhostGap(gapMs: number | null, label: string): void {
     if (!this.ghostGapEl) return;
     if (gapMs === null) { setText(this.ghostGapEl, ''); return; }
@@ -637,10 +593,6 @@ export class DriveHUD {
     if (this.ghostGapEl.className !== cls) this.ghostGapEl.className = cls;
   }
 
-  /**
-   * ドリフト / ブーストのバー(文字は出さない)。ドリフトを始めると出て(打ち込まれるように)、溜まるほど車の色の波模様が伸び、
-   * 満タンで明滅する。ブースト中は減っていき、使い切ると消える。
-   */
   public updateDrift(_score: number, chain: number, chainTime: number, boostLeft: number, boostMax: number): void {
     const isMax = chainTime >= 3.6 || boostLeft >= 4.4;
     let state: 'idle' | 'charge' | 'ready' | 'boost';
@@ -675,10 +627,6 @@ export class DriveHUD {
     this.driftState = state;
   }
 
-  /**
-   * リザルトを出す: タイム(太い字で、打ち込まれて光が流れる)・ベストタイムとの差・(上位なら)順位・区間ごとのライバルとの差。
-   * 見出しはタイムアップのときだけ出し、区間の代わりに到達地点を出す。
-   */
   public showResultModal(result: TimeAttackResult): void {
     const timedOut = !!result.timedOut;
     const isRecord = !timedOut && result.isNewRecord && result.prevBestMs !== undefined;
@@ -697,7 +645,6 @@ export class DriveHUD {
     this.stopCountUp?.();
     this.stopCountUp = countUpText(timeEl, result.formattedTime);
 
-    // ベストタイムとの差: 太い時計アイコン + 差分の秒数(初回完走で記録がない時は点線アイコン + ---)
     if (timedOut) {
       this.resSubEl.innerHTML = '';
       this.resSubEl.className = 'res-sub';
@@ -724,7 +671,6 @@ export class DriveHUD {
       this.resProgressEl.innerHTML = `${FLAG_SVG}<span class="ri-txt">${Math.round((result.progress ?? 0) * 100)}%</span>`;
     }
 
-    // 区間: ライバルとの差(速ければ緑、遅ければ赤)。番号チップ(1/2/3) + 数値のみ
     this.resSectorsEl.style.display = timedOut ? 'none' : '';
     this.resSecEls.forEach((el, i) => {
       const sec = result.sectors[i];
@@ -734,12 +680,12 @@ export class DriveHUD {
     });
 
     this.resultModalEl.style.display = 'flex';
-    this.container.classList.add('result-open');    // the result sits beside the car (winning run): clear the other widgets
+    this.container.classList.add('result-open');    // リザルトを自車の横へ並べるため他の HUD 要素を隠す
     this.modalArmTime = performance.now() + 600; // 走行中の連打で誤決定しない
-    this.syncPadMenu(0); // 再挑戦がデフォルト
+    this.syncPadMenu(0);
   }
 
-  /** ランキングの順位が分かった(1位=金、2位=銀、3位=銅、4位〜=水色のトロフィー。null=圏外は点線トロフィー) */
+  /** null はランキング圏外を意味し、点線トロフィー表示にする */
   public setResultRank(rank: number | null): void {
     if (rank === null) {
       this.resRankEl.innerHTML = `${TROPHY_EMPTY_SVG}<span class="ri-txt">--位</span>`;
@@ -756,10 +702,7 @@ export class DriveHUD {
     this.resRankEl.classList.add('pop');
   }
 
-  /**
-   * オンライン対戦のゴール: 画面の中央に自分のタイムを打ち込み、しばらくして消す(結果はサーバーの順位表で出る)。
-   * tag は「NEW RECORD」など(無ければ null)
-   */
+  /** オンライン対戦ゴール時に中央へタイムを一時表示する（最終順位はサーバー通知で別表示） */
   public showFinishStamp(time: string, tag: string | null): void {
     this.fsTimeEl.getAnimations().forEach((a) => a.cancel());
     this.fsTimeEl.textContent = time;
@@ -808,10 +751,6 @@ export class DriveHUD {
     return this.resultModalEl.style.display === 'flex';
   }
 
-  // ==========================================
-  // Pause Modal
-  // ==========================================
-
   public togglePause(open?: boolean): void {
     const shouldOpen = open !== undefined ? open : !this.isPauseOpen;
     if (shouldOpen) {
@@ -841,7 +780,7 @@ export class DriveHUD {
     }
   }
 
-  /** True while the pause or result menu is up (the arcade pad then drives the menu instead of the car). */
+  /** ポーズまたはリザルト画面の表示中は true（パッド入力を運転ではなくメニュー操作へ回す判定に使う） */
   public isMenuOpen(): boolean {
     return this.isPauseOpen || this.isResultModalOpen();
   }
@@ -863,14 +802,12 @@ export class DriveHUD {
     const buttons = this.menuButtons(modal);
     this.padFocus = (index + buttons.length) % buttons.length;
     buttons.forEach((b, i) => b.classList.toggle('pad-focus', i === this.padFocus));
-    // 選択中のボタンだけ色とAボタンのガイドを出し、それ以外はグレーにする
     const colors = modal === this.resultModalEl ? ['#e2b05e', '#8fd3a6', this.accent] : [this.accent];
     const items = buttons.map((button, i) => ({ button, color: modal === this.resultModalEl ? (colors[i] ?? colors[0]) : colors[0] }));
     setupResultMenu(buttons[0]?.parentElement ?? null, items);
     applyResultMenuFocus(items, this.padFocus);
   }
 
-  /** Starts/stops the pad loop to match whether a menu is open; a newly opened menu focuses its first button. */
   private syncPadMenu(initialFocus = 0): void {
     const open = this.openModal() !== null;
     if (open && !this.stopPad) {
@@ -885,7 +822,7 @@ export class DriveHUD {
     }
   }
 
-  // Lever: move focus / A: confirm / B: resume (pause) or exit (result)
+  // パッド操作: A(0) で決定、B(1) でポーズ解除またはゲーム終了
   private handleMenuPad(p: PadPress): void {
     if (this.isNameEntryOpen) return;
     const modal = this.openModal();
@@ -900,7 +837,6 @@ export class DriveHUD {
     }
   }
 
-  // Keyboard: move focus (WASD) / confirm (Enter) / cancel (Backspace)
   private handleMenuKey(e: KeyboardEvent): void {
     if (!this.isMenuOpen() || this.isNameEntryOpen) return;
     const modal = this.openModal();
@@ -927,7 +863,7 @@ export class DriveHUD {
         e.preventDefault();
         e.stopImmediatePropagation();
         this.hidePauseModal();
-      } else if (modal === this.resultModalEl) {  // 結果画面の Backspace は、タイトルへ戻る
+      } else if (modal === this.resultModalEl) {
         e.preventDefault();
         e.stopImmediatePropagation();
         document.getElementById('res-btn-title')?.click();
@@ -935,15 +871,10 @@ export class DriveHUD {
     }
   }
 
-  // ==========================================
-  // Minimap Rendering (Transparent Vector Overlay)
-  // ==========================================
-
   public setRemoteMarkers(markers: { x: number; z: number; color: number }[]): void {
     this.remoteMarkers = markers;
   }
 
-  /** オンライン対戦中は、リトライ・コース変更・車変更をポーズメニューから外し、「タイトルへ」を退出にする。 */
   public setOnlineMode(on: boolean): void {
     for (const id of ['pause-btn-retry', 'pause-btn-map', 'pause-btn-car', 'res-btn-retry']) {
       const el = document.getElementById(id);
@@ -981,7 +912,7 @@ export class DriveHUD {
     ctx.translate(w / 2, h * MINIMAP_CAR_Y);
     ctx.rotate(carRotY - Math.PI);
 
-    // 1. Blocked / non-drivable side routes (subtle drop shadow for transparent visibility)
+    // 透過背景で視認できるようドロップシャドウ付きで分岐路を描く
     ctx.save();
     ctx.shadowColor = 'rgba(0, 0, 0, 0.9)';
     ctx.shadowBlur = 5;
@@ -994,7 +925,7 @@ export class DriveHUD {
     }
     ctx.restore();
 
-    // 2. Main course drivable loop (実際の道幅 + 自車アイコンの半径ぶんで描き、壁際を走っても道からはみ出さないようにする)
+    // 実際の道幅に自車アイコンの半径分を足し、壁際走行時も道からはみ出さないようにする
     const roadWidthPx = this.minimapRoadWidth * scale + 10;
     ctx.save();
     ctx.lineJoin = 'round';
@@ -1012,7 +943,7 @@ export class DriveHUD {
     ctx.stroke();
     ctx.restore();
 
-    // 3. Start / Finish Line (道幅いっぱいに横断するゴールドのライン)
+    // スタート/ゴール地点の横断ライン
     const [sx, sy] = toCanvas(this.minimapPoints[0].x, this.minimapPoints[0].y);
     const p1 = this.minimapPoints[1] ?? this.minimapPoints[0];
     const [s1x, s1y] = toCanvas(p1.x, p1.y);
@@ -1025,7 +956,6 @@ export class DriveHUD {
     ctx.fillRect(-2.5, -roadWidthPx / 2, 5, roadWidthPx);
     ctx.restore();
 
-    // 4. Other players (online): coloured dots with a white ring
     for (const m of this.remoteMarkers) {
       const [mx, my] = toCanvas(m.x, m.z);
       ctx.save();
@@ -1043,7 +973,7 @@ export class DriveHUD {
 
     ctx.restore();
 
-    // 5. Player Car (Glowing Cyan Arrow): いつも画面の同じ場所で、上(進行方向)を向く
+    // 自車マーカーは画面上の固定位置で常に上（進行方向）を向く
     ctx.save();
     ctx.translate(w / 2, h * MINIMAP_CAR_Y);
     ctx.fillStyle = this.accent;

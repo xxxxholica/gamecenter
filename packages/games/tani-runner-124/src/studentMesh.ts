@@ -1,21 +1,13 @@
-// ============================================================
-// Student Crowd System: InstancedMesh Humanoids
-// Organic non-trypophobic scatter: natural marathon crowd spread
-// Eliminates grid/honeycomb regularity. Each student has unique pace
-// ============================================================
-
 import * as THREE from 'three';
 import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
 
 export interface StudentInstance {
-  // Local slot coordinates relative to group center
   localX: number;
   localZ: number;
   slotOffsetX: number;
   slotOffsetZ: number;
-  popY: number; // Pop-up bounce height on spawn
+  popY: number; // 出現時の飛び出し演出用オフセット
 
-  // World coordinates (for collision & flight)
   worldX: number;
   worldY: number;
   worldZ: number;
@@ -30,11 +22,10 @@ export interface StudentInstance {
   rotVz: number;
 
   phase: number;
-  strideSpeed: number; // Individual running rhythm
-  swayOffset: number;   // Slight personal lateral offset
+  strideSpeed: number;
+  swayOffset: number;
   active: boolean;
 
-  // Flight / Sliding state
   isFlying: boolean;
   bounces: number;
   stopped: boolean;
@@ -43,20 +34,18 @@ export interface StudentInstance {
 export class StudentCrowd {
   public scene: THREE.Scene;
   public maxCount: number = 600;
-  public count: number = 4; // Start with 4
+  public count: number = 4;
   public students: StudentInstance[] = [];
 
-  // Three InstancedMeshes for Humanoid (Total 3 draw calls for 500+ students!)
+  // 人型を 3 つの InstancedMesh で描画し、大量の生徒でもドローコールを 3 回に抑える
   private bodyMesh: THREE.InstancedMesh;
   private leftLegMesh: THREE.InstancedMesh;
   private rightLegMesh: THREE.InstancedMesh;
 
-  // Swarm center in world space
   public groupX: number = 0;
   public groupZ: number = 0;
   private animTime: number = 0;
 
-  // Dummies for matrix computation
   private dummyBody: THREE.Object3D = new THREE.Object3D();
   private dummyLeftLeg: THREE.Object3D = new THREE.Object3D();
   private dummyRightLeg: THREE.Object3D = new THREE.Object3D();
@@ -64,19 +53,17 @@ export class StudentCrowd {
   constructor(scene: THREE.Scene) {
     this.scene = scene;
 
-    // 1. Torso + Head Compound Geometry (with Vertex Colors)
     const bodyGeo = this.createBodyWithHeadGeometry();
     const bodyMat = new THREE.MeshLambertMaterial({ vertexColors: true });
     this.bodyMesh = new THREE.InstancedMesh(bodyGeo, bodyMat, this.maxCount);
     this.bodyMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.bodyMesh.castShadow = true;
     this.bodyMesh.receiveShadow = true;
-    this.bodyMesh.frustumCulled = false; // Never cull active crowd
+    this.bodyMesh.frustumCulled = false; // インスタンス移動でバウンディング球がずれるためカリング無効
     this.scene.add(this.bodyMesh);
 
-    // 2. Leg Geometry (Pivot at hip joint top)
     const legGeo = new THREE.BoxGeometry(0.12, 0.32, 0.13);
-    legGeo.translate(0, -0.16, 0); // Move pivot to top of leg
+    legGeo.translate(0, -0.16, 0); // 脚の回転軸を付け根（上端）に合わせる
     const legMat = new THREE.MeshLambertMaterial({ color: 0x111622 });
 
     this.leftLegMesh = new THREE.InstancedMesh(legGeo, legMat, this.maxCount);
@@ -91,8 +78,6 @@ export class StudentCrowd {
     this.rightLegMesh.frustumCulled = false;
     this.scene.add(this.rightLegMesh);
 
-    // Generate organic, non-geometric slots (Poisson-disc inspired distribution)
-    // Completely eliminates grid/honeycomb patterns to prevent trypophobia
     const slots = this.generateOrganicSlots(this.maxCount);
 
     for (let i = 0; i < this.maxCount; i++) {
@@ -115,7 +100,7 @@ export class StudentCrowd {
         rotVx: 0,
         rotVz: 0,
         phase: Math.random() * Math.PI * 2,
-        strideSpeed: 28.0 + (Math.random() - 0.5) * 5.0, // High-speed running frequency
+        strideSpeed: 28.0 + (Math.random() - 0.5) * 5.0,
         swayOffset: (Math.random() - 0.5) * 0.08,
         active: i < this.count,
         isFlying: false,
@@ -128,29 +113,25 @@ export class StudentCrowd {
     this.updateInstancedMeshes();
   }
 
-  // Generate organic, naturally scattered crowd positions
-  // Replaces geometric grids with natural randomized human spacing
+  // 格子・ハニカム状の規則的配置による集合体恐怖を避け、自然な間隔で隊列スロットを生成する
   private generateOrganicSlots(count: number): { x: number; z: number }[] {
     const slots: { x: number; z: number; distSq: number }[] = [];
-    const minDistance = 0.52; // Natural personal space between runners
+    const minDistance = 0.52;
     const minDistanceSq = minDistance * minDistance;
 
     const goldenAngle = 2.399963;
     let seed = 1;
 
     for (let i = 0; slots.length < count; i++) {
-      // Pseudo-random jitter with golden spiral expansion
       const angle = i * goldenAngle + Math.sin(i * 3.7) * 0.45;
       const r = Math.sqrt(i + 1) * 0.32 + Math.cos(i * 5.1) * 0.12;
 
-      // Elliptical crowd pack fitting track width
+      // コース幅に収まるよう縦長の楕円分布にする
       const x = Math.cos(angle) * r * 0.74 + (Math.sin(i * 11.3) * 0.08);
       const z = Math.sin(angle) * r * 1.30 + (Math.cos(i * 7.7) * 0.12);
 
-      // Keep within track bounds [-3.6, 3.6]
       if (Math.abs(x) > 3.6) continue;
 
-      // Spacing check to avoid overlap while remaining thoroughly randomized
       let tooClose = false;
       for (let j = 0; j < slots.length; j++) {
         const dx = slots[j].x - x;
@@ -166,31 +147,27 @@ export class StudentCrowd {
       }
 
       seed++;
-      if (seed > 15000) break; // Safety fallback
+      if (seed > 15000) break; // 無限ループ防止の上限
     }
 
-    // Sort from center outward so initial students stay close to group center
+    // 少人数時に中央へ集まるよう中心から近い順に並べる
     slots.sort((a, b) => a.distSq - b.distSq);
     return slots;
   }
 
-  // Combine Head Sphere + Torso Box into single geometry with vertex colors
   private createBodyWithHeadGeometry(): THREE.BufferGeometry {
     const geometries: THREE.BufferGeometry[] = [];
 
-    // 1. Torso: Navy Recruit Uniform Box
     const torsoGeo = new THREE.BoxGeometry(0.36, 0.46, 0.22);
     torsoGeo.translate(0, 0.55, 0);
     this.applyVertexColor(torsoGeo, new THREE.Color(0.11, 0.16, 0.29));
     geometries.push(torsoGeo);
 
-    // 2. Head: Flesh-tone Sphere
     const headGeo = new THREE.SphereGeometry(0.16, 12, 12);
     headGeo.translate(0, 0.94, 0);
     this.applyVertexColor(headGeo, new THREE.Color(0.98, 0.82, 0.72));
     geometries.push(headGeo);
 
-    // 3. Hair: Black cap Box
     const hairGeo = new THREE.BoxGeometry(0.32, 0.10, 0.32);
     hairGeo.translate(0, 1.05, 0);
     this.applyVertexColor(hairGeo, new THREE.Color(0.08, 0.08, 0.08));
@@ -210,7 +187,7 @@ export class StudentCrowd {
     geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   }
 
-  // Full Reset for Start / Restart (Fixes disappeared students on retry)
+  // リトライ時に前回の飛行・脱落状態が残って消えるのを防ぐため全状態を初期化する
   public reset(initialCount: number = 4): void {
     this.groupX = 0;
     this.groupZ = 0;
@@ -246,7 +223,6 @@ export class StudentCrowd {
     this.updateInstancedMeshes();
   }
 
-  // Set student count (credits) with instant pop-spread
   public setCount(newCount: number): void {
     const prevCount = this.count;
     this.count = Math.max(0, Math.min(this.maxCount, Math.floor(newCount)));
@@ -276,16 +252,13 @@ export class StudentCrowd {
     }
   }
 
-  // Running swarm update
   public updateRunning(dt: number, moveXInput: number): void {
     this.animTime += dt;
 
-    // Steer group center (responsive at high speed)
     const steerSpeed = 16.5;
     this.groupX += moveXInput * steerSpeed * dt;
     this.groupX = Math.max(-3.6, Math.min(3.6, this.groupX));
 
-    // Update pop bounce decay
     for (let i = 0; i < this.count; i++) {
       const s = this.students[i];
       if (s.popY > 0) {
@@ -296,9 +269,8 @@ export class StudentCrowd {
     this.updateInstancedMeshes();
   }
 
-  // Update matrix positions and individual running animations
   private updateInstancedMeshes(): void {
-    const maxSwingAngle = 0.85; // Power sprint leg angle
+    const maxSwingAngle = 0.85;
     const bounceAmp = 0.08;
 
     for (let i = 0; i < this.count; i++) {
@@ -306,11 +278,10 @@ export class StudentCrowd {
       if (!s.active) continue;
 
       if (!s.isFlying) {
-        // Organic position: slot offset + subtle individual sway
         const finalX = this.groupX + s.localX + s.swayOffset;
         const finalZ = this.groupZ + s.localZ;
 
-        // Individual stride timing prevents robotic synchronicity
+        // 個別の位相と歩幅速度で機械的な同期を避ける
         const phase = this.animTime * s.strideSpeed + s.phase;
         const bounceY = (Math.abs(Math.sin(phase)) * bounceAmp) + s.popY;
         const legSwing = Math.sin(phase) * maxSwingAngle;
@@ -319,28 +290,24 @@ export class StudentCrowd {
         s.worldY = bounceY;
         s.worldZ = finalZ;
 
-        // 1. Torso + Head
         this.dummyBody.position.set(finalX, bounceY, finalZ);
-        this.dummyBody.rotation.set(0.08, 0, Math.sin(phase) * 0.03); // Natural running sway
+        this.dummyBody.rotation.set(0.08, 0, Math.sin(phase) * 0.03);
         this.dummyBody.scale.set(1, 1, 1);
         this.dummyBody.updateMatrix();
         this.bodyMesh.setMatrixAt(i, this.dummyBody.matrix);
 
-        // 2. Left Leg (Hip pivot at Y=0.32, X=-0.09)
         this.dummyLeftLeg.position.set(finalX - 0.09, bounceY + 0.32, finalZ);
         this.dummyLeftLeg.rotation.set(legSwing, 0, 0);
         this.dummyLeftLeg.scale.set(1, 1, 1);
         this.dummyLeftLeg.updateMatrix();
         this.leftLegMesh.setMatrixAt(i, this.dummyLeftLeg.matrix);
 
-        // 3. Right Leg (Opposite swing)
         this.dummyRightLeg.position.set(finalX + 0.09, bounceY + 0.32, finalZ);
         this.dummyRightLeg.rotation.set(-legSwing, 0, 0);
         this.dummyRightLeg.scale.set(1, 1, 1);
         this.dummyRightLeg.updateMatrix();
         this.rightLegMesh.setMatrixAt(i, this.dummyRightLeg.matrix);
       } else {
-        // Flying / Sliding physics (World Coordinates)
         this.dummyBody.position.set(s.worldX, s.worldY, s.worldZ);
         this.dummyBody.rotation.set(s.rotX, s.rotY, s.rotZ);
         this.dummyBody.scale.set(1, 1, 1);
@@ -366,7 +333,6 @@ export class StudentCrowd {
     this.rightLegMesh.instanceMatrix.needsUpdate = true;
   }
 
-  // Launch remaining students into bonus track flight
   public launchFlight(boostFactor: number = 1.0): void {
     const baseForwardSpeed = 52.0 * boostFactor;
     const baseUpwardSpeed = 24.0 * boostFactor;
@@ -402,7 +368,6 @@ export class StudentCrowd {
     }
   }
 
-  // Update flight and bounce physics
   public updateFlight(
     dt: number,
     onStep?: (worldX: number, worldY: number, prevZ: number, worldZ: number) => void
@@ -464,7 +429,7 @@ export class StudentCrowd {
     return { furthestZ, allStopped };
   }
 
-  /** 飛行中の方向操作: 空中の生徒を左右に振る(moveX: -1〜+1) */
+  /** 接地していない空中の生徒のみ左右へ舵を切る */
   public steerFlight(dt: number, moveX: number): void {
     if (moveX === 0) return;
     for (let i = 0; i < this.count; i++) {
@@ -474,7 +439,6 @@ export class StudentCrowd {
     }
   }
 
-  /** 飛行中の加速: 空中の生徒をもう一押し前へ飛ばす */
   public boostFlight(power: number): void {
     for (let i = 0; i < this.count; i++) {
       const s = this.students[i];
@@ -484,7 +448,6 @@ export class StudentCrowd {
     }
   }
 
-  // Kill all students on fail (collapse to floor)
   public killAll(): void {
     this.bodyMesh.count = this.count;
     this.leftLegMesh.count = this.count;

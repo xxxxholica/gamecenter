@@ -27,11 +27,10 @@ import { applyBenchFlagFromUrl } from '../../shared/arcadeBenchCore';
 import { stripDevParamsOnProduction } from '../../shared/devParams';
 import { mountGpuFooter } from './gpuFooter';
 
-// ハブを ?bench=1 で開いたら、その後に開く全ゲームでベンチマーク計測を有効にする(?bench=0 で解除)。本番のドメインでは効かない
+// 本番ドメインでは開発用クエリを先に除去した上で ?bench=1/0 のベンチマーク設定を反映する
 stripDevParamsOnProduction();
 applyBenchFlagFromUrl();
 
-// モバイル端末から /play/ へ直接アクセスされた場合は紹介ページ(/)へ戻す
 const isMobileBlocked = redirectMobileToIntroduce();
 
 // ゲームのiframeの中に読み込まれたハブは、親にゲームを閉じさせるだけで何もしない
@@ -50,18 +49,15 @@ if (isFramedHub) {
 }
 
 
-/** オンラインの状態: closed=開催されていない / open=開催中 / waiting=開催中で、誰かが待機中 */
 function onlineState(status?: PublicStatus | null): 'closed' | 'open' | 'waiting' {
   if (!status || !status.open) return 'closed';
   const waiting = status.phase === 'lobby' && status.players >= 1 && status.players < status.max;
   return waiting ? 'waiting' : 'open';
 }
 
-// ===== ランキングHTML生成 =====
 const CLEAR_STAR_DESC = 'クリアスター';
 const PINK_DIAMOND_STAR_DESC = '完全制覇スター';
 
-/** クリアした記録は、名前のすぐ右に ★ (ノーデス＋無敵アイテム未使用なら完全制覇スター) を付けて表示する */
 function renderRowsHtml(entries: LeaderboardEntry[]): string {
   const top5 = entries.slice(0, 5);
   const posLabels = ['1ST', '2ND', '3RD', '4TH', '5TH'];
@@ -88,7 +84,6 @@ function renderRowsHtml(entries: LeaderboardEntry[]): string {
     .join('');
 }
 
-// クリアスターのホバー説明ツールチップ
 const starTooltip = document.createElement('div');
 starTooltip.className = 'rank-star-tooltip';
 
@@ -132,13 +127,10 @@ function entriesFor(slug: string, variantId?: string): LeaderboardEntry[] {
   return padEmptyEntries(GAME_LEADERBOARD_DEFS[slug], boards[getLeaderboardKey(slug, variantId)] ?? [], 5);
 }
 
-// ===== グループ(遊び方のスタイル)の並びとスクリーンセーバー管理 =====
 const hubContainer = document.querySelector<HTMLElement>('#hub-container')!;
 const screensaverEl = document.querySelector<HTMLElement>('#screensaver')!;
 
-/** 何も操作しないままこの時間がたつと、1ゲームずつ解説するスクリーンセーバーを表示する */
 const SCREENSAVER_IDLE_MS = 60_000;
-/** スクリーンセーバーで1ゲームあたりを表示する時間 */
 const SCREENSAVER_SLIDE_MS = 10_000;
 
 let lastActivityAt = Date.now();
@@ -157,7 +149,6 @@ function markActive(): void {
   }
 }
 
-// コース/難易度バリアントを持つカードのローテーション管理
 interface VariantRotator {
   slug: string;
   variantIndex: number;
@@ -166,7 +157,6 @@ interface VariantRotator {
 }
 const rotators: VariantRotator[] = [];
 
-// 全カード一覧（DOM順）
 let cards: HTMLDivElement[] = [];
 
 function buildRankingHtml(game: GameEntry, tagId: string, rowsId: string): string {
@@ -199,12 +189,10 @@ function buildRankingHtml(game: GameEntry, tagId: string, rowsId: string): strin
 }
 
 function buildBadgesHtml(game: GameEntry, status?: PublicStatus | null, onlinePillId?: string): string {
-  // オンライン対戦に対応したゲームの印(開放中のみ表示。誰かが待機中なら点が点滅)
   const idAttr = onlinePillId ? ` id="${onlinePillId}"` : '';
   const onlineBadgeHtml = game.online
     ? `<div class="card-online-pill"${idAttr} data-state="${onlineState(status)}">オンライン対戦</div>`
     : '';
-  // スターシステムに対応したゲームの印(オンラインがあればその右隣に出す)
   const starBadgeHtml = game.star
     ? `<div class="card-star-pill">完全制覇に挑戦</div>`
     : '';
@@ -292,7 +280,6 @@ function createCard(game: GameEntry, onlineStatus?: PublicStatus | null): HTMLDi
     }
   });
 
-  // バリアント切り替え対象ならローテーターに登録
   if (def && def.variants && def.variants.length > 1) {
     const tagEl = card.querySelector<HTMLElement>(`#tag-${game.slug}`);
     const rowsEl = card.querySelector<HTMLElement>(`#rows-${game.slug}`);
@@ -309,7 +296,7 @@ function createCard(game: GameEntry, onlineStatus?: PublicStatus | null): HTMLDi
   return card;
 }
 
-/** 高難易度セクションの空き枠(4枠目)に出す、クリアスター＆完全制覇ピンクスターの解説 */
+// 高難易度セクション(3タイトル)の2列グリッドの空き枠にスター解放条件の解説カードを配置する
 function createStarGuideCard(): HTMLDivElement {
   const iconFlag = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>`;
   const iconTrophy = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>`;
@@ -352,7 +339,6 @@ function createStarGuideCard(): HTMLDivElement {
   return box;
 }
 
-// 取得したランキングで、全カードおよびスクリーンセーバーの表示を更新する
 async function refreshBoards() {
   const next = await loadAllLeaderboards();
   // 通信に失敗した時は空で返ってくる。表示中のランキングを、空で消さない
@@ -378,7 +364,6 @@ async function refreshBoards() {
   }
 }
 
-// ===== セクション描画 =====
 let isRendering = false;
 async function renderSections(targetSlug?: string | null, shouldScroll = false) {
   if (isRendering) return;
@@ -388,10 +373,9 @@ async function renderSections(targetSlug?: string | null, shouldScroll = false) 
     const statuses = await fetchAllOnlineStatuses();
     latestStatuses = statuses;
 
-    // 再描画前の選択中ゲームのslugを保持（再描画後に選択位置を確実に復元するため）
+    // 再描画後に選択位置を復元するため選択中の slug を控える
     const prevSelectedSlug = cards[current]?.dataset.slug;
 
-    // ローテーターを初期化して、グループごとの見出しとカードを作り直す
     rotators.length = 0;
     hubContainer.innerHTML = '';
     GROUPS.forEach((group) => {
@@ -419,7 +403,6 @@ async function renderSections(targetSlug?: string | null, shouldScroll = false) 
     cards = Array.from(document.querySelectorAll<HTMLDivElement>('.card'));
     await refreshBoards();
 
-    // 選択位置の復元 (明示的な targetSlug または既存選択を維持。初回・リロード時は先頭カード)
     const preferredSlug = targetSlug ?? prevSelectedSlug;
     let preferredIndex = preferredSlug ? cards.findIndex((c) => c.dataset.slug === preferredSlug) : 0;
     if (preferredIndex < 0) preferredIndex = 0;
@@ -433,7 +416,6 @@ async function renderSections(targetSlug?: string | null, shouldScroll = false) 
   }
 }
 
-// ===== 時間経過でコース/難易度ランキングをローテーション切替 =====
 const ROTATION_INTERVAL_MS = 4000;
 let rotationTimer: number | null = null;
 
@@ -496,7 +478,6 @@ function stopRotation() {
   }
 }
 
-// ===== 選択状態管理 =====
 let current = 0;
 
 function startCardPreview(video: HTMLVideoElement | null | undefined) {
@@ -575,7 +556,6 @@ function goTo(index: number) {
   }
 }
 
-// ===== アケコン / キーボード操作 =====
 function setPadMode(on: boolean) {
   const wasPadMode = document.body.classList.contains('pad-mode');
   document.body.classList.toggle('pad-mode', on);
@@ -599,7 +579,7 @@ if (!isFramedHub && !isMobileBlocked) {
   });
 }
 
-// セクション分割後も自然に移動できる幾何ナビゲーション
+// セクション分割で列数が不揃いでも上下移動できるよう画面座標で近傍カードを選ぶ
 function moveSelection(dx: number, dy: number) {
   if (cards.length === 0) return;
   setPadMode(true);
@@ -613,7 +593,6 @@ function moveSelection(dx: number, dy: number) {
     const curCenterX = curRect.left + curRect.width / 2;
 
     if (dy > 0) {
-      // 下へ移動: 現在のカードの下端より下にあるカード群
       const belowCards = cards
         .map((c, i) => ({ card: c, index: i, rect: c.getBoundingClientRect() }))
         .filter((item) => item.rect.top > curRect.top + 20);
@@ -629,7 +608,6 @@ function moveSelection(dx: number, dy: number) {
         goTo(nextRowCards[0].index);
       }
     } else {
-      // 上へ移動: 現在のカードの上端より上にあるカード群
       const aboveCards = cards
         .map((c, i) => ({ card: c, index: i, rect: c.getBoundingClientRect() }))
         .filter((item) => item.rect.bottom < curRect.bottom - 20);
@@ -689,7 +667,6 @@ function launchSelected(slug?: string) {
   }
 }
 
-// ゲームをiframeで開いている間はハブ側入力を抑制
 if (!isFramedHub && !isMobileBlocked) {
   createArcadeInput({
     onActivate() {
@@ -727,7 +704,6 @@ if (!isFramedHub && !isMobileBlocked) {
   }, isGameFrameOpen);
 }
 
-// ===== スクリーンセーバー (無操作待機時に1ゲームずつ解説表示) =====
 function applyScreensaverGameContent(game: GameEntry): void {
   screensaverVariantIndex = 0;
 
@@ -798,12 +774,10 @@ function openScreensaver(): void {
   if (screensaverOpen || !isFullscreen() || games.length === 0 || document.hidden || isGameFrameOpen()) return;
   screensaverOpen = true;
 
-  // 現在選択中のカードのゲームから紹介を開始する
   const curSlug = cards[current]?.dataset.slug;
   const idx = curSlug ? games.findIndex((g) => g.slug === curSlug) : -1;
   if (idx >= 0) screensaverIndex = idx;
 
-  // 背面の一覧カードのプレビュー動画を停止
   document.querySelectorAll<HTMLVideoElement>('.card-preview').forEach((v) => {
     stopCardPreview(v);
   });
@@ -871,7 +845,7 @@ function checkScreensaverIdle(): void {
   openScreensaver();
 }
 
-// オンライン開催状況の定期更新: 印の状態(点灯・点滅)だけを書き換える。セクションは作り直さないので、並びもスクロール位置も動かない
+// 並びやスクロール位置を崩さないよう、セクション再描画ではなくバッジの data-state のみ更新する
 async function updateOnlineStatuses() {
   try {
     const statuses = await fetchAllOnlineStatuses();
@@ -898,14 +872,11 @@ if (!isFramedHub && !isMobileBlocked) {
   }
   window.scrollTo(0, 0);
 
-  // 初回描画とローテーション開始（リロード・初期表示時は常に最上部・先頭カードから表示）
   void renderSections(null, false).then(() => {
     window.scrollTo(0, 0);
     startRotation();
   });
 
-  // オンライン開催状況の定期ポーリング (5秒毎・オンライン機能が有効なときのみ)
-  // 定期更新時はインプレース更新を行い、メニュー上部への自動スクロールを根絶
   if (isOnlineFeaturesEnabled()) {
     setInterval(() => {
       if (!document.hidden && !isGameFrameOpen()) {
@@ -914,7 +885,6 @@ if (!isFramedHub && !isMobileBlocked) {
     }, 5000);
   }
 
-  // 操作がないまま60秒たったかを、1秒ごとに見る(フルスクリーン時のみ)
   setInterval(checkScreensaverIdle, 1000);
 
   const onFullscreenChange = () => {
@@ -926,7 +896,6 @@ if (!isFramedHub && !isMobileBlocked) {
   document.addEventListener('fullscreenchange', onFullscreenChange);
   document.addEventListener('webkitfullscreenchange', onFullscreenChange);
 
-  // プレイヤーの操作があればスクリーンセーバーを閉じ、待機タイマーを数え直す
   for (const type of ['mousedown', 'wheel', 'keydown', 'touchstart', 'touchmove', 'pointerdown']) {
     window.addEventListener(type, markActive, { passive: true });
   }
@@ -934,7 +903,6 @@ if (!isFramedHub && !isMobileBlocked) {
     if (e.movementX !== 0 || e.movementY !== 0) markActive();
   }, { passive: true });
 
-  // ウィンドウフォーカス復帰時にも即座にステータスをチェック
   window.addEventListener('focus', () => {
     if (!isGameFrameOpen()) {
       if (isOnlineFeaturesEnabled()) void updateOnlineStatuses();

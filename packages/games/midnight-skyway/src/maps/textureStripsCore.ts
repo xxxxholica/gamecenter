@@ -1,4 +1,4 @@
-// 画像の大きさの計算など、ブラウザや three.js に依存しない部分(textureStrips.ts から使う。単体でテストできるよう分けている)。
+// 単体テストできるようブラウザや three.js 非依存の計算だけを分離している
 
 /** この大きさ(幅)以上のテクスチャだけ、帯に分ける。小さいものは、そのまま転送しても止まらない。 */
 export const STRIP_MIN_WIDTH = 2048;
@@ -10,21 +10,19 @@ export const STRIP_MIN_WIDTH = 2048;
  */
 export const STRIP_MAX_SIDE = 2048;
 
-/** 画像の大きさ → 実際に転送するテクスチャの大きさと、縮小の倍率(整数)。 */
 export function stripTargetSize(w: number, h: number): { w: number; h: number; down: number } {
   const down = Math.max(1, Math.ceil(Math.max(w, h) / STRIP_MAX_SIDE));
   return { w: Math.floor(w / down), h: Math.floor(h / down), down };
 }
 export const STRIP_ROWS = 128;
 
-/** 高さ height の画像を、rows 行ずつの帯 [y, 行数] に分ける。 */
 export function stripRanges(height: number, rows: number): [number, number][] {
   const out: [number, number][] = [];
   for (let y = 0; y < height; y += rows) out.push([y, Math.min(rows, height - y)]);
   return out;
 }
 
-/** JPEG / PNG のバイト列の先頭から、画像の [幅, 高さ] を読む(デコードせずに、大きさだけ知るため)。読めなければ null。 */
+/** デコードせずに JPEG/PNG ヘッダから [幅, 高さ] を取得する（不明時は null） */
 export function imageSize(b: Uint8Array): [number, number] | null {
   if (b.length > 24 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) {
     const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);

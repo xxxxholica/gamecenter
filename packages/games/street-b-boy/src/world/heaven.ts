@@ -1,8 +1,5 @@
-// FINAL STAGE の「天国のような輝かしい空間」: 空のグラデーション・雲海・光の筋・大理石の柱・金色の光の輪。
-// ステージの足場やギミックはそのままに、背景と空気だけを差し替える。
 import * as THREE from 'three';
 
-/** ふわっとした雲のひとかたまり(白い丸をいくつか重ねて、縁をぼかす) */
 function createCloudTexture(): THREE.CanvasTexture {
   const W = 256, H = 128;
   const canvas = document.createElement('canvas');
@@ -25,7 +22,6 @@ function createCloudTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-/** 空から斜めに差す光の筋(上が明るく、下へ薄れ、左右の縁もぼかす) */
 function createRayTexture(): THREE.CanvasTexture {
   const W = 64, H = 256;
   const canvas = document.createElement('canvas');
@@ -52,20 +48,16 @@ function createRayTexture(): THREE.CanvasTexture {
 }
 
 export interface HeavenBackdrop {
-  /** ゆっくり回す金色の光の輪 */
   halos: THREE.Mesh[];
 }
 
-/**
- * 天国の背景を group に組み立てる。levelEndX までの全長に、雲海・光の筋・大理石の柱・光の輪を置く。
- * 配置は固定の疑似乱数で決めるので、毎回同じ景色になる。
- */
+/** 固定シードの疑似乱数で天国背景を組み立て、毎回同じ景観を再現する */
 export function buildHeavenBackdrop(group: THREE.Group, levelEndX: number): HeavenBackdrop {
   let seed = 20260711;
   const rand = (): number => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   const between = (a: number, b: number): number => a + (b - a) * rand();
 
-  // 1. 雲: 空に浮かぶ雲と、足場の下に広がる雲海(穴の底が真っ暗にならず、雲の上を駆けている感じにする)
+  // 穴の底が暗くならないよう足場下にも雲海を敷く
   const cloudTex = createCloudTexture();
   const makeCloud = (x: number, y: number, z: number, w: number, h: number, opacity: number): void => {
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTex, transparent: true, depthWrite: false, opacity }));
@@ -76,7 +68,6 @@ export function buildHeavenBackdrop(group: THREE.Group, levelEndX: number): Heav
   for (let i = 0; i < 70; i++) makeCloud(between(-30, levelEndX + 30), between(6, 30), between(-48, -16), between(18, 40), between(8, 16), between(0.5, 0.9));
   for (let i = 0; i < 46; i++) makeCloud(between(-30, levelEndX + 30), between(-9, -3), between(-30, -6), between(20, 44), between(8, 16), between(0.75, 1));
 
-  // 2. 光の筋(加算合成で、雲の向こうから斜めに差し込む)
   const rayTex = createRayTexture();
   for (let x = -20; x < levelEndX + 30; x += 22) {
     const mat = new THREE.MeshBasicMaterial({
@@ -88,7 +79,6 @@ export function buildHeavenBackdrop(group: THREE.Group, levelEndX: number): Heav
     group.add(ray);
   }
 
-  // 3. 大理石の柱(上に金の柱頭)。ところどころ折れた柱も混ぜる
   const marble = new THREE.MeshStandardMaterial({ color: 0xfaf5ea, roughness: 0.35, metalness: 0.05, emissive: 0x6a6048, emissiveIntensity: 0.6 });
   const gold = new THREE.MeshStandardMaterial({ color: 0xffd45a, roughness: 0.25, metalness: 0.9, emissive: 0x6a4a10, emissiveIntensity: 0.5 });
   for (let x = -10; x < levelEndX + 20; x += 16) {
@@ -113,7 +103,6 @@ export function buildHeavenBackdrop(group: THREE.Group, levelEndX: number): Heav
     }
   }
 
-  // 4. 金色の光の輪(天使の輪)。空に浮かんでゆっくり回る
   const halos: THREE.Mesh[] = [];
   const haloMat = new THREE.MeshBasicMaterial({ color: 0xffe27a });
   for (let x = 6; x < levelEndX + 20; x += 34) {

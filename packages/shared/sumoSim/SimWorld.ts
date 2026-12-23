@@ -56,7 +56,6 @@ export interface FighterInput {
 export interface SimOptions {
   /** 力士の人数(2〜4) */
   count: number;
-  /** 何点先取で試合に勝つか */
   winsToMatch: number;
   /** 1ラウンドの最長(秒)。超えたら無得点で取り直し。省略=無制限 */
   roundTimeLimitSec?: number;
@@ -132,7 +131,6 @@ export class SimWorld {
     this.world.addContactMaterial(new C.ContactMaterial(fighterMaterial, fighterMaterial, { friction: 0.2, restitution: 0.35 }));
     this.world.defaultContactMaterial = new C.ContactMaterial(defaultMaterial, defaultMaterial, { friction: 0.3, restitution: 0.1 });
 
-    // 土俵の剛体(静的な円柱)
     const dohyo = new C.Body({ mass: 0, material: dohyoMaterial, position: new C.Vec3(0, -DOHYO_HEIGHT / 2, 0) });
     dohyo.addShape(new C.Cylinder(DOHYO_RADIUS, DOHYO_RADIUS + 0.9, DOHYO_HEIGHT, 32));
     this.world.addBody(dohyo);
@@ -158,7 +156,6 @@ export class SimWorld {
     }
   }
 
-  /** 百人組手用: 指定スロットの敵を上空から降下させる */
   public spawnEnemySlotFromSky(
     slot: number,
     x: number,
@@ -187,7 +184,6 @@ export class SimWorld {
     });
   }
 
-  /** 上空から降ってきた力士が土俵に着地した際の衝撃波 */
   private triggerLandingShockwave(landed: SimFighter): void {
     const lx = landed.body.position.x;
     const lz = landed.body.position.z;
@@ -240,7 +236,6 @@ export class SimWorld {
     }
   }
 
-  /** 最初の仕切りから始める。 */
   public start(): void {
     const rest = this.fighters.filter((f) => !f.gone);
     if (rest.length <= 1) {
@@ -300,10 +295,6 @@ export class SimWorld {
     return this.fighters.map((f) => f.toSnap(false));
   }
 
-  // ---------------------------------------------------------------
-  // ラウンドの進行
-  // ---------------------------------------------------------------
-
   /** 立ち合いシーケンス開始。「見合って」の構え待機のあと、「はっけよい」で操作可能になる。 */
   private startRound(isFirst: boolean): void {
     this.nokottaTimer = null;
@@ -361,7 +352,6 @@ export class SimWorld {
       }
     }
 
-    // 強い当たりの一瞬だけ、力士と物理を止める
     if (this.hitStopRemaining > 0) {
       this.hitStopRemaining -= dt;
       return;
@@ -369,7 +359,6 @@ export class SimWorld {
 
     this.activeTime += dt;
 
-    // 一番近い(まだ落ちていない)相手の位置を渡して、力士を更新する
     for (let i = 0; i < this.fighters.length; i++) {
       const f = this.fighters[i];
       if (f.gone) continue;
@@ -415,7 +404,6 @@ export class SimWorld {
   }
 
   private physicsStep(dt: number): void {
-    // 安定した固定ステップ(60Hz)
     this.world.step(1 / 60, Math.min(dt, 0.1), 3);
   }
 
@@ -487,7 +475,6 @@ export class SimWorld {
       }
       if (!defender) continue;
 
-      // ヒット成立!
       attacker.attackHitRegistered = true;
       if (attacker.currentAttackType === 'grab') {
         // 突進中の相手は掴めない(突進のほうが、つかみを弾き飛ばす)
@@ -598,7 +585,6 @@ export class SimWorld {
     this.nokottaTimer = null;
   }
 
-  /** 相撲の決まり手判定 */
   private determineKimarite(winner: SimFighter, loser: SimFighter | null): string {
     if (winner.state === 'throw') return '上手投げ';
     if (winner.state === 'buchikamashi_rush') return '突き出し';

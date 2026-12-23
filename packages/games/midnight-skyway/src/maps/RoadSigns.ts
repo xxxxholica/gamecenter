@@ -4,25 +4,21 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 export type Arrow = 'up' | 'upleft' | 'upright';
 
 export interface SignRow {
-  /** Main line (large). */
   main: string;
-  /** Second line (smaller): romaji in Japan, Swedish in Finland. */
   sub?: string;
   arrow?: Arrow;
 }
 
 export interface SignSpec {
   kind: 'gantry' | 'side' | 'km';
-  /** Preferred distance along the route in metres; snapped to a nearby straight stretch. */
+  /** ルート上の配置希望距離（m）。付近の直線区間にスナップされる */
   at: number;
   rows?: SignRow[];
-  /** Search range (m) for a straight spot near `at`; default 120 (gantries / boards), 40 (km posts). */
+  /** 直線探索範囲（m）。既定は 120（門型・路側）、40（キロポスト） */
   snap?: number;
-  /** Small route badge at the top-left of a gantry board (e.g. "C1"). */
   badge?: string;
-  /** Text of a kilometre post. */
   text?: string;
-  /** Resolved (snap-collision) before non-priority signs, so it always keeps its spot (e.g. mandatory fork warnings). */
+  /** 重複排除より先に配置確定する優先標識（分岐予告など） */
   priority?: boolean;
 }
 
@@ -40,10 +36,10 @@ export const JP_STYLE: SignStyle = {
 };
 
 const PX_PER_M = 200;
-const ROW_H = 1.25;      // one destination row (main + sub line)
+const ROW_H = 1.25;
 const BOARD_H = ROW_H + 0.5;
-const CORNER = 0.22;     // board corner radius (m)
-const CLEAR_REAL = 4.7;  // free height (m) under any board that hangs over the lanes
+const CORNER = 0.22;
+const CLEAR_REAL = 4.7;  // 車線上の建築限界高さ（m）
 
 // 看板などのテクスチャ用のキャンバスは、CPU 側で描く(willReadFrequently: true)。Firefox は、GPU 側のキャンバスをテクスチャへ上げるときに読み戻しが入り、
 // 256x104 の看板 1 枚で約 7ms かかっていた(東京スカイウェイ 60 秒で 215 回)。CPU 側なら、読み戻しがなく 1ms 未満。
@@ -81,7 +77,6 @@ function measureBoardWidth(row: SignRow, style: SignStyle, badge?: string): numb
   return Math.max(3.0, 0.45 + badgeW + textW / PX_PER_M + 0.3 + arrowW + 0.2);
 }
 
-/** One rounded destination board (its own canvas, sized to the text or `fixedW`) plus its plain back with stiffener ribs. */
 function makeBoard(row: SignRow, style: SignStyle, badge?: string, fixedW?: number): Board {
   const mainPx = (row.sub ? ROW_H * 0.5 : ROW_H * 0.55) * PX_PER_M, subPx = ROW_H * 0.27 * PX_PER_M;
   const badgeW = badge ? 1.35 : 0, arrowW = row.arrow ? 1.05 : 0.2;
@@ -117,7 +112,7 @@ function makeBoard(row: SignRow, style: SignStyle, badge?: string, fixedW?: numb
   const bc = document.createElement('canvas'); bc.width = W; bc.height = H;
   const b = bc.getContext('2d', { willReadFrequently: true })!;
   roundRect(b, 0, 0, W, H, CORNER * PX_PER_M); b.fillStyle = '#7b8189'; b.fill();
-  b.strokeStyle = '#a4aab1'; b.lineWidth = 0.05 * PX_PER_M;                       // rim + horizontal / vertical ribs
+  b.strokeStyle = '#a4aab1'; b.lineWidth = 0.05 * PX_PER_M;
   roundRect(b, 0.08 * PX_PER_M, 0.08 * PX_PER_M, W - 0.16 * PX_PER_M, H - 0.16 * PX_PER_M, 0.15 * PX_PER_M); b.stroke();
   for (const f of [0.28, 0.72]) { b.beginPath(); b.moveTo(0.1 * PX_PER_M, H * f); b.lineTo(W - 0.1 * PX_PER_M, H * f); b.stroke(); }
   for (let k = 1; k < Math.round(w / 1.1); k++) { b.beginPath(); b.moveTo(W * k / Math.round(w / 1.1), 0.1 * PX_PER_M); b.lineTo(W * k / Math.round(w / 1.1), H - 0.1 * PX_PER_M); b.stroke(); }
@@ -141,13 +136,7 @@ function makeKmBoard(text: string, style: SignStyle): Board {
   return { front, back, w: 0.9, h: 0.9 };
 }
 
-/**
- * Expressway signage along a closed elevated route (real-world construction): round steel poles on base plates,
- * overhead truss gantries with separate hanging boards, roadside poles carrying stacked boards on clamped rails,
- * and kilometre posts. Each destination is its own rounded board with a ribbed grey back.
- * `road` = deck surface samples (game coordinates, ~2 m apart, driven in index order); lateral +ve = driver's right.
- * Steel is merged into one mesh; each board is two quads (front texture, back texture).
- */
+/** 周回ルート沿いに高速道路の標識を配置する。road は進行順の路面点列（約2m間隔）、横オフセット正=運転者の右 */
 export function buildRoadSigns(
   road: THREE.Vector3[], roadWidth: number, specs: SignSpec[], style: SignStyle, scale = 1,
   /** 他の路面の中心線(分岐・対向車線など)。支柱がこれらの路面の上に立つ場所には標識を置かず、近くの空いた場所へずらす。 */
@@ -168,7 +157,6 @@ export function buildRoadSigns(
     while (hi - lo > 1) { const m = (lo + hi) >> 1; if (arc[m] <= t) lo = m; else hi = m; }
     return lo;
   };
-  /** Total heading change within ±25 m: small = straight. */
   const bend = (s: number): number => {
     const a = yawAt(indexAt(s - 25)), b = yawAt(indexAt(s + 25));
     return Math.abs(Math.atan2(Math.sin(b - a), Math.cos(b - a)));
@@ -178,10 +166,9 @@ export function buildRoadSigns(
     for (let d = -range; d <= range; d += 5) { const v = bend(s + d) + Math.abs(d) * 1e-5; if (v < bestV) { bestV = v; best = s + d; } }
     return ((best % total) + total) % total;
   };
-  /** 支柱の位置(横方向)。+ が運転者の右。 */
   const postLats = (kind: SignSpec['kind']): number[] =>
     kind === 'gantry' ? [-(half + 0.85) * scale, (half + 0.85) * scale] : kind === 'side' ? [(half + 0.9) * scale] : [(half + 0.25) * scale];
-  /** 点 (x,z) が、高さが近い(4m以内)別の路面の上にあるか。橋で立体交差している道路は除く。 */
+  // 立体交差を除外するため高低差 4m 以内の別路面のみ干渉判定する
   const onOtherDeck = (x: number, y: number, z: number): boolean => {
     for (const pts of avoid) {
       for (let k = 0; k + 1 < pts.length; k++) {
@@ -194,17 +181,16 @@ export function buildRoadSigns(
     }
     return false;
   };
-  /** 前後12mの範囲でも支柱が別の路面に乗らないこと(分岐の鼻先ぎりぎりに立たないよう余裕を持たせる)。 */
+  // 前後12mの範囲でも支柱が別の路面に乗らないこと（分岐の鼻先ぎりぎりに立たないよう余裕を持たせる）
   const postsClear = (kind: SignSpec['kind'], s: number): boolean => {
     if (avoid.length === 0) return true;
     for (const ds of [0, -6, 6, -12, 12]) {
       const i = indexAt(s + ds), r = road[i], yaw = yawAt(i);
-      const nx = -Math.cos(yaw), nz = Math.sin(yaw);   // lateral (+ = driver's right)
+      const nx = -Math.cos(yaw), nz = Math.sin(yaw);
       if (postLats(kind).some((lat) => onOtherDeck(r.x + nx * lat, r.y, r.z + nz * lat))) return false;
     }
     return true;
   };
-  /** 候補位置の支柱が別の路面に乗るなら、前後に少しずつずらして空いた場所を探す。見つからなければ null。 */
   const clearSpot = (kind: SignSpec['kind'], s: number): number | null => {
     for (let d = 0; d <= 90; d += 10) {
       for (const sign of d === 0 ? [1] : [1, -1]) {
@@ -216,12 +202,7 @@ export function buildRoadSigns(
   };
   const arcDist = (a: number, b: number): number => { const d = Math.abs(a - b) % total; return Math.min(d, total - d); };
 
-  // Each sign is independently snapped to the straightest nearby spot, so two signs whose nominal positions are up to
-  // `range` apart can both be pulled onto the very same stretch (this is what happens right after the start: the
-  // spawn point sits on a long straight, so a side board meant to be ~60 m further along gets snapped onto it too).
-  // Resolve every spec's snapped position first and drop any non-priority, non-km spec that lands on top of one
-  // already placed, so two structures never occupy the same stretch of road. Priority specs (fork warnings) resolve
-  // first so they always keep their spot.
+  // 各標識が独立に最寄り直線へスナップされると同一区間に重なるため、優先標識から順に確定し近接配置を間引く
   const MIN_SIGN_CLEAR = 45;
   const claimed: number[] = [];
   const ordered = [...specs].sort((a, b) => (b.priority ? 1 : 0) - (a.priority ? 1 : 0));
@@ -243,29 +224,26 @@ export function buildRoadSigns(
   for (const { spec, at } of resolved) {
     const i = indexAt(at);
     const r = road[i], yaw = yawAt(i);
-    const tx = Math.sin(yaw), tz = Math.cos(yaw);      // direction of travel
-    const nx = -tz, nz = tx;                            // lateral (+ = driver's right)
+    const tx = Math.sin(yaw), tz = Math.cos(yaw);
+    const nx = -tz, nz = tx;
     const qYaw = new THREE.Quaternion().setFromAxisAngle(UP, yaw);
-    // Every sign is modelled in its own units and enlarged by `scale` about the road surface point; positions given to
-    // world() are in those units (so a road-edge position is divided by `scale` by the caller).
+    // 標識ローカル単位を S 倍して配置するため、路肩位置などは呼び出し側で S で割る
     const S = scale;
     const world = (lat: number, y: number, fwd: number): THREE.Vector3 => new THREE.Vector3(r.x + (nx * lat + tx * fwd) * S, r.y + y * S, r.z + (nz * lat + tz * fwd) * S);
     const add = (g: THREE.BufferGeometry, pos: THREE.Vector3, q: THREE.Quaternion = qYaw): void => {
       g.applyMatrix4(new THREE.Matrix4().compose(pos, q, new THREE.Vector3(S, S, S)));
       steelParts.push(g);
     };
-    /** Axis-aligned bar in the road frame: w across the road, h up, d along it. */
     const bar = (w: number, h: number, d: number, lat: number, y: number, fwd: number): void => add(new THREE.BoxGeometry(w, h, d), world(lat, y, fwd));
-    /** Bar between two points of the cross-section plane (lateral, height). */
     const strut = (l0: number, y0: number, l1: number, y1: number, fwd: number, t: number): void => {
-      const dl = -(l1 - l0), dy = y1 - y0;                         // local +x is the driver's left
+      const dl = -(l1 - l0), dy = y1 - y0; // ローカル +X は運転者の左のため符号反転
       const q = qYaw.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.atan2(dy, dl)));
       add(new THREE.BoxGeometry(Math.hypot(dl, dy), t, t), world((l0 + l1) / 2, (y0 + y1) / 2, fwd), q);
     };
     const pole = (lat: number, fwd: number, y0: number, y1: number, rad: number): void => {
       add(new THREE.CylinderGeometry(rad, rad * 1.05, y1 - y0, 14), world(lat, (y0 + y1) / 2, fwd));
-      add(new THREE.BoxGeometry(rad * 4.4, 0.06, rad * 4.4), world(lat, y0 + 0.03, fwd));                 // base plate
-      add(new THREE.CylinderGeometry(rad * 1.5, rad * 1.7, 0.3, 14), world(lat, y0 + 0.21, fwd));         // anchor collar
+      add(new THREE.BoxGeometry(rad * 4.4, 0.06, rad * 4.4), world(lat, y0 + 0.03, fwd));
+      add(new THREE.CylinderGeometry(rad * 1.5, rad * 1.7, 0.3, 14), world(lat, y0 + 0.21, fwd));
     };
     const clamp = (lat: number, y: number, fwd: number, rad: number): void => add(new THREE.CylinderGeometry(rad * 1.45, rad * 1.45, 0.16, 14), world(lat, y, fwd));
     const board = (b: Board, lat: number, y: number): void => {
@@ -278,11 +256,11 @@ export function buildRoadSigns(
 
     if (spec.kind === 'gantry') {
       const boards = spec.rows!.map((row) => makeBoard(row, style, spec.badge));
-      const span = (half + 0.85) / S, rad = 0.17, bh = BOARD_H, clear = CLEAR_REAL / S;   // posts stand at the road edges
+      const span = (half + 0.85) / S, rad = 0.17, bh = BOARD_H, clear = CLEAR_REAL / S;
       const gap = 0.35, totalW = boards.reduce((a, b) => a + b.w, 0) + gap * (boards.length - 1);
-      const yBot = clear + bh + 0.45, yTop = yBot + 0.75;   // truss chords
+      const yBot = clear + bh + 0.45, yTop = yBot + 0.75;
       for (const side of [-1, 1]) pole(side * span, 0, 0, yTop + 0.35, rad);
-      // the truss covers the boards, so it reaches out past the posts when they are wider than the road
+      // 看板群が路幅を超える場合も覆えるようトラス幅を拡張する
       const truss = Math.max(span * 2 + 0.5, totalW + 1.2);
       bar(truss, 0.14, 0.14, 0, yTop, 0);
       bar(truss, 0.14, 0.14, 0, yBot, 0);
@@ -292,7 +270,6 @@ export function buildRoadSigns(
         strut(l0, yBot, l0 + pl / 2, yTop, 0, 0.09);
         strut(l0 + pl / 2, yTop, l0 + pl, yBot, 0, 0.09);
       }
-      // boards side by side under the truss, each hung on two rods
       let l = -totalW / 2;
       for (const b of boards) {
         const lc = l + b.w / 2;
@@ -308,10 +285,10 @@ export function buildRoadSigns(
       pole(postLat, 0, 0, clear + stack + 0.6, rad);
       boards.forEach((b, k) => {
         const yc = clear + bh / 2 + k * (bh + gapV);
-        const lc = postLat - 0.45 - b.w / 2, left = postLat - 0.45 - minW + 0.25;   // same rail length for every board
+        const lc = postLat - 0.45 - b.w / 2, left = postLat - 0.45 - minW + 0.25; // 全看板で支持レール長を揃える
         board(b, lc, yc);
         for (const dy of [-(bh / 2 - 0.32), bh / 2 - 0.32]) {
-          bar(postLat - left, 0.09, 0.1, (postLat + left) / 2, yc + dy, 0);   // rail from the pole across the back of the board
+          bar(postLat - left, 0.09, 0.1, (postLat + left) / 2, yc + dy, 0);
           clamp(postLat, yc + dy, 0, rad);
         }
       });

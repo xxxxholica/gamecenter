@@ -368,7 +368,6 @@ export async function checkHighScore(
   return { isRankIn, rank };
 }
 
-// ===== プレイチケット =====
 // スコアの申告には、サーバーが発行した使い切りの札(チケット)が要る。サーバーは発行からの経過時間を自分の時計で測り、
 // 「起動してすぐ高得点」のような申告を断る。札はラウンド開始時に取り、スコアを送ると使い切る(結果画面の時間を次の計測に含めない)。
 // atLoad: ページを開いた時の札。タイトル画面の時間を経過時間に含めないよう、最初のラウンド開始で取り直す。
@@ -426,7 +425,6 @@ if (typeof window !== 'undefined' && typeof window.location?.pathname === 'strin
   }
 }
 
-// ===== 匿名名の予約 =====
 // 登録ウィンドウを出したときに、サーバーで匿名名(匿名A…)を1つ予約する。使われなければ破棄する。
 // 予約の札は、そのあとの saveLeaderboardScore が自動で添える(各ゲームの呼び出しは変えなくてよい)。
 let anonToken: string | null = null;

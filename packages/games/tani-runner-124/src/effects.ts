@@ -1,8 +1,3 @@
-// ============================================================
-// Visual FX Engine: Camera Shake, Flying Student Projectiles,
-// Particle Debris, and Explosions using Three.js Primitives
-// ============================================================
-
 import * as THREE from 'three';
 
 export interface RocketProjectile {
@@ -29,17 +24,14 @@ export class EffectsManager {
   private scene: THREE.Scene;
   private camera: THREE.PerspectiveCamera;
 
-  // Camera shake state
   private shakeIntensity: number = 0;
   private shakeDuration: number = 0;
   private shakeTimer: number = 0;
   public cameraBaseOffset: THREE.Vector3 = new THREE.Vector3(0, 5.5, 9.5);
   public cameraLookOffset: THREE.Vector3 = new THREE.Vector3(0, 1.2, -6.0);
 
-  // Projectiles (Students launched at boss wall)
   public projectiles: RocketProjectile[] = [];
 
-  // Debris Particles
   public particles: DebrisParticle[] = [];
   private particleGeometry: THREE.BoxGeometry;
   private redParticleMat: THREE.MeshBasicMaterial;
@@ -72,14 +64,12 @@ export class EffectsManager {
     }
   }
 
-  // Trigger screen shake
   public shake(intensity: number = 0.35, duration: number = 0.25): void {
     this.shakeIntensity = Math.max(this.shakeIntensity, intensity);
     this.shakeDuration = duration;
     this.shakeTimer = duration;
   }
 
-  // Spawn scatter debris when students are lost or damaged
   public spawnDispersalDebris(x: number, y: number, z: number, count: number = 10, isNegative: boolean = true): void {
     const mat = isNegative ? this.redParticleMat : this.yellowParticleMat;
     for (let i = 0; i < count; i++) {
@@ -102,7 +92,6 @@ export class EffectsManager {
     }
   }
 
-  // Massive explosion when the graduation wall breaks
   public spawnWallShatter(wallX: number, wallY: number, wallZ: number, width: number, height: number): void {
     const cols = 12;
     const rows = 8;
@@ -125,7 +114,6 @@ export class EffectsManager {
         p.position.set(px, py, wallZ);
         this.scene.add(p);
 
-        // Blasted forward & outward
         const angle = Math.atan2(py - wallY, px - wallX);
         const speed = Math.random() * 18 + 10;
 
@@ -133,7 +121,7 @@ export class EffectsManager {
           mesh: p,
           vx: Math.cos(angle) * speed + (Math.random() - 0.5) * 6,
           vy: Math.random() * 14 + 6,
-          vz: -Math.random() * 25 - 8, // Blasted backward through the wall
+          vz: -Math.random() * 25 - 8,
           rotVx: (Math.random() - 0.5) * 20,
           rotVy: (Math.random() - 0.5) * 20,
           life: 0,
@@ -143,13 +131,11 @@ export class EffectsManager {
     }
   }
 
-  // Update projectiles, particles, and camera shake
   public update(dt: number, targetCamPos: THREE.Vector3, targetLookAt: THREE.Vector3, onProjectileImpact?: (x: number, y: number, z: number) => void): void {
     if (this.warmFrames > 0 && --this.warmFrames === 0) {
       for (const mesh of this.warmMeshes) this.scene.remove(mesh);
       this.warmMeshes = [];
     }
-    // 1. Update Camera Shake
     let shakeOffset = new THREE.Vector3(0, 0, 0);
     if (this.shakeTimer > 0) {
       this.shakeTimer -= dt;
@@ -168,7 +154,6 @@ export class EffectsManager {
     this.camera.position.copy(targetCamPos).add(shakeOffset);
     this.camera.lookAt(targetLookAt);
 
-    // 2. Update Projectiles
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const proj = this.projectiles[i];
       if (!proj.alive) continue;
@@ -177,10 +162,8 @@ export class EffectsManager {
       proj.mesh.position.y += proj.vy * dt;
       proj.mesh.position.z += proj.vz * dt;
 
-      // Projectile rotation towards direction of travel
       proj.mesh.rotation.x = 0.2;
 
-      // Check reached wall
       if (proj.mesh.position.z <= proj.targetZ) {
         const impactX = proj.mesh.position.x;
         const impactY = proj.mesh.position.y;
@@ -196,7 +179,6 @@ export class EffectsManager {
       }
     }
 
-    // 3. Update Debris Particles
     const gravity = -24.0;
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const p = this.particles[i];
@@ -213,7 +195,6 @@ export class EffectsManager {
       p.mesh.position.y += p.vy * dt;
       p.mesh.position.z += p.vz * dt;
 
-      // Ground bounce
       if (p.mesh.position.y < 0.1) {
         p.mesh.position.y = 0.1;
         p.vy = -p.vy * 0.45;
@@ -222,7 +203,6 @@ export class EffectsManager {
       p.mesh.rotation.x += p.rotVx * dt;
       p.mesh.rotation.y += p.rotVy * dt;
 
-      // Fade scale near end of life
       const remaining = 1 - (p.life / p.maxLife);
       if (remaining < 0.3) {
         const s = remaining / 0.3;

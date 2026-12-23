@@ -92,8 +92,8 @@ export class PrizeEntity {
     this.isSpawning = true;
     this.spawnTimer = 0;
     this.currentPos.copy(this.basePos);
-    this.currentPos.y += 0.55; // Drop gently from above
-    // Slow descent speed: rare top-shelf items descend at 0.38 m/s, lower shelves at 0.60 m/s
+    this.currentPos.y += 0.55;
+    // 上段のレア景品は重厚感を出すため降下速度を遅くする
     const descentSpeed = this.config.shelfIndex === 2 ? -0.38 : -0.60;
     this.velocity.set(0, descentSpeed, 0);
     this.pitchAngle = 0;
@@ -485,7 +485,7 @@ export class PrizeEntity {
 
     sounds.playHit(this.config.isMetal || false, impulseMag / (this.config.mass * 2.0));
 
-    // Special tuning for Golden Daruma (heavy 7.5kg tumbler doll - impervious to cork spam)
+    // 金の大ダルマは通常弾連打で倒れないよう専用挙動にする
     if (this.config.type === 'daruma') {
       this.currentPos.z -= 0.00015;
       this.pitchVelocity = Math.min(0.35, this.pitchVelocity + 0.06);
@@ -535,18 +535,15 @@ export class PrizeEntity {
     dir.y = Math.abs(dir.y) + 0.3;
     dir.normalize();
 
-    // 1. Golden Daruma: strictly ~3 direct bomb blasts to knock off!
+    // 金の大ダルマは直撃約3回の爆破で落ちるよう専用制御する
     if (this.config.type === 'daruma') {
       if (factor < 0.40) {
-        // Distant blast: only cosmetic wobble
+        // 遠い爆風では押し出さず揺れのみ
         this.pitchVelocity = Math.min(0.4, this.pitchVelocity + 0.2 * factor);
         sounds.playWobble();
         return;
       }
-      // Direct blast push: 0.0235m per blast. (Gap to rear shelf edge = 0.068m)
-      // Blast 1: 0.0235m (rem: 0.0445m)
-      // Blast 2: 0.0235m (rem: 0.0210m)
-      // Blast 3: 0.0235m (total 0.0705m > 0.068m -> drops off shelf back)
+      // 棚後端までの余白0.068mに対し直撃1回で0.0235m押し出し、約3回の爆破で落下させる
       const blastRatio = Math.min(1.0, factor / 0.7);
       this.currentPos.z -= 0.0235 * blastRatio;
       this.velocity.z = 0;
@@ -556,8 +553,7 @@ export class PrizeEntity {
       return;
     }
 
-    // 2. Top Shelf prizes other than Golden Daruma (千両箱, 特大招き猫, 昭和レトロテレビ):
-    // Moderately easy to fall (ある程度落ちやすく)
+    // 金の大ダルマ以外の上段景品は通常よりやや落ちやすく補正する
     if (this.config.shelfIndex === 2) {
       this.currentPos.z -= 0.048 * factor;
       this.velocity.addScaledVector(dir, impulse * 1.6);
@@ -567,7 +563,6 @@ export class PrizeEntity {
       return;
     }
 
-    // 3. Middle and Bottom shelves (standard physics)
     this.currentPos.z -= 0.06 * factor;
     this.velocity.addScaledVector(dir, impulse * 1.9);
     this.pitchVelocity += (impulse * 3.8);
@@ -627,8 +622,7 @@ export class PrizeEntity {
         }
       }
 
-      // Daruma is a self-righting tumbler doll (okiagari-koboshi) and does not topple on the shelf;
-      // it only falls when pushed off the rear shelf edge.
+      // ダルマは起き上がり小法師のため傾きでは転倒せず、棚後端から押し出された時のみ落下する
       if (this.config.type !== 'daruma' && this.pitchAngle > this.criticalPitch) {
         this.isFalling = true;
         this.velocity.set(0, -0.4, -0.9);
@@ -721,14 +715,9 @@ export class PrizeEntity {
   }
 }
 
-// 17 Packed Prize Slots distributed across 4.3m wide shelves
 export function createAllPrizes(shelves: ShelfInfo[]): PrizeEntity[] {
   const prizes: PrizeEntity[] = [];
 
-  // ==========================================
-  // TOP SHELF (Tier 2): 5 LUXURY GRAND PRIZES
-  // ==========================================
-  // Slot 0: 昭和レトロテレビ (400 pts)
   prizes.push(
     new PrizeEntity(
       {
@@ -749,7 +738,6 @@ export function createAllPrizes(shelves: ShelfInfo[]): PrizeEntity[] {
     )
   );
 
-  // Slot 1: 千両箱 (800 pts)
   prizes.push(
     new PrizeEntity(
       {
@@ -771,7 +759,7 @@ export function createAllPrizes(shelves: ShelfInfo[]): PrizeEntity[] {
     )
   );
 
-  // Slot 2: 金の大ダルマ (1000 pts - 特賞) - 爆破3回で落ちる高耐久仕様
+  // 爆破3回で落ちる特賞の高耐久設定
   prizes.push(
     new PrizeEntity(
       {
@@ -793,7 +781,6 @@ export function createAllPrizes(shelves: ShelfInfo[]): PrizeEntity[] {
     )
   );
 
-  // Slot 3: 特大招き猫 (700 pts)
   prizes.push(
     new PrizeEntity(
       {
@@ -814,7 +801,6 @@ export function createAllPrizes(shelves: ShelfInfo[]): PrizeEntity[] {
     )
   );
 
-  // Slot 4: 昭和レトロテレビ (400 pts)
   prizes.push(
     new PrizeEntity(
       {
@@ -835,10 +821,6 @@ export function createAllPrizes(shelves: ShelfInfo[]): PrizeEntity[] {
     )
   );
 
-  // ==========================================
-  // MIDDLE SHELF (Tier 1): 6 MEDIUM PRIZES
-  // ==========================================
-  // Slot 5: ブリキのロボット (300 pts)
   prizes.push(
     new PrizeEntity(
       {
@@ -860,7 +842,6 @@ export function createAllPrizes(shelves: ShelfInfo[]): PrizeEntity[] {
     )
   );
 
-  // Slot 6: 爆速サイダー缶 (350 pts)
   prizes.push(
     new PrizeEntity(
       {
@@ -882,7 +863,6 @@ export function createAllPrizes(shelves: ShelfInfo[]): PrizeEntity[] {
     )
   );
 
-  // Slot 7: 特選水鉄砲 (300 pts)
   prizes.push(
     new PrizeEntity(
       {
@@ -903,7 +883,6 @@ export function createAllPrizes(shelves: ShelfInfo[]): PrizeEntity[] {
     )
   );
 
-  // Slot 8: 大入り駄菓子箱 (200 pts)
   prizes.push(
     new PrizeEntity(
       {
@@ -924,7 +903,6 @@ export function createAllPrizes(shelves: ShelfInfo[]): PrizeEntity[] {
     )
   );
 
-  // Slot 9: ブリキのロボット (300 pts)
   prizes.push(
     new PrizeEntity(
       {
@@ -946,7 +924,6 @@ export function createAllPrizes(shelves: ShelfInfo[]): PrizeEntity[] {
     )
   );
 
-  // Slot 10: 特選水鉄砲 (300 pts)
   prizes.push(
     new PrizeEntity(
       {
@@ -967,10 +944,6 @@ export function createAllPrizes(shelves: ShelfInfo[]): PrizeEntity[] {
     )
   );
 
-  // ==========================================
-  // BOTTOM SHELF (Tier 0): 6 SMALL / SPEED PRIZES
-  // ==========================================
-  // Slot 11: 元祖ラムネ瓶 (100 pts)
   prizes.push(
     new PrizeEntity(
       {
@@ -991,7 +964,6 @@ export function createAllPrizes(shelves: ShelfInfo[]): PrizeEntity[] {
     )
   );
 
-  // Slot 12: 濃厚キャラメル箱 (100 pts)
   prizes.push(
     new PrizeEntity(
       {
@@ -1012,7 +984,6 @@ export function createAllPrizes(shelves: ShelfInfo[]): PrizeEntity[] {
     )
   );
 
-  // Slot 13: 爆速サイダー缶 (350 pts)
   prizes.push(
     new PrizeEntity(
       {
@@ -1034,7 +1005,6 @@ export function createAllPrizes(shelves: ShelfInfo[]): PrizeEntity[] {
     )
   );
 
-  // Slot 14: 大入り駄菓子箱 (200 pts)
   prizes.push(
     new PrizeEntity(
       {
@@ -1055,7 +1025,6 @@ export function createAllPrizes(shelves: ShelfInfo[]): PrizeEntity[] {
     )
   );
 
-  // Slot 15: 濃厚キャラメル箱 (100 pts)
   prizes.push(
     new PrizeEntity(
       {
@@ -1076,7 +1045,6 @@ export function createAllPrizes(shelves: ShelfInfo[]): PrizeEntity[] {
     )
   );
 
-  // Slot 16: 元祖ラムネ瓶 (100 pts)
   prizes.push(
     new PrizeEntity(
       {
@@ -1101,10 +1069,9 @@ export function createAllPrizes(shelves: ShelfInfo[]): PrizeEntity[] {
 }
 
 /**
- * 同じ段の景品の並びをランダムに入れ替える(段の間は動かさないので、高得点の景品は上段のまま)。
- * 位置(スロット)は変えず、どの景品がどのスロットに載るかだけを変える。
+ * 各段の内部だけで景品スロットの並びをシャッフルする(高得点景品は上段に維持)。
+ * オンライン対戦で全員の初期配置を一致させるため、外部から共有シード乱数 rand を渡せる。
  */
-/** rand を渡すと、同じ乱数の並びなら同じ並びになる(オンライン対戦: 全員が同じ景品の並びで始めるための共有シード)。 */
 export function shuffleShelfLayout(prizes: PrizeEntity[], rand: () => number = Math.random): void {
   const byShelf = new Map<number, PrizeEntity[]>();
   for (const p of prizes) {
@@ -1114,7 +1081,6 @@ export function shuffleShelfLayout(prizes: PrizeEntity[], rand: () => number = M
   }
   for (const list of byShelf.values()) {
     const ratios = list.map((p) => p.config.shelfOffsetRatio).sort((a, b) => a - b);
-    // Fisher-Yates
     for (let i = ratios.length - 1; i > 0; i--) {
       const j = Math.floor(rand() * (i + 1));
       [ratios[i], ratios[j]] = [ratios[j], ratios[i]];

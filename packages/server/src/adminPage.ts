@@ -1,6 +1,4 @@
-// 管理画面の静的ファイル(HTML/CSS/JS)。/admin(末尾スラッシュなし)で開かれても崩れないよう、参照はすべて /admin/ からの絶対パスにする。
-// 一般向け(Hub)の明るい方眼グリッド＋落書き背景と手書き風フォント(Yusei Magic)を取り入れたポップなデザイン。
-// アナリティクスボードは、全収集データを多角的にタブで切り替えて閲覧・JSON出力できる。
+// /admin(末尾スラッシュなし)で開かれても参照が崩れないよう、静的リソースはすべて /admin/ からの絶対パスにする
 import deathMapGeometry from './deathMapGeometry.json' with { type: 'json' };
 
 export const ADMIN_HTML = `<!doctype html>

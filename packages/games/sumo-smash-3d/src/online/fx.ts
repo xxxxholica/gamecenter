@@ -1,5 +1,4 @@
-// 演出の再生。シミュレーション(サーバー、またはCPU対戦ではブラウザ内)が出した演出イベント(shared/sumoSim/fxTable.ts の表の番号+引数)を、
-// 実際の SoundManager・ParticleManager・バナーなどの呼び出しに直す。表にない番号・型の合わない引数は捨てる(任意のメソッド呼び出しは受け付けない)。
+// FX テーブル定義に一致するイベントのみ再生し、未定義番号や型不一致は破棄する（任意メソッド呼び出し防止）
 import * as THREE from 'three';
 import type { SoundManager } from '../audio/SoundManager';
 import type { ParticleManager } from '../effects/ParticleManager';

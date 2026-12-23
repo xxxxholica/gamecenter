@@ -314,7 +314,6 @@ export class ArcadeTitleScreen {
       };
     }
 
-    // 画面全体どこをクリックしてもスタート
     this.overlay.onclick = () => {
       this.triggerStart();
     };
@@ -325,7 +324,6 @@ export class ArcadeTitleScreen {
     this.isStarting = true;
     reportDeepAnalytics('title_start');
 
-    // スタート時のホワイトフラッシュ / フェード演出
     this.overlay.classList.add('ats-hidden');
 
     if (this.startTimerId !== null) {
@@ -346,11 +344,9 @@ export class ArcadeTitleScreen {
     this.overlay.classList.remove('ats-hidden');
     this.overlay.style.display = 'flex';
 
-    // キーボードリスナー
     if (!this.keyHandler) {
       this.keyHandler = (e: KeyboardEvent) => {
         if (!this.isVisible || this.isStarting || performance.now() < this.armAt) return;
-        // Enter or any game key starts
         if ((this.options.startKeys ?? ['Enter']).includes(e.code)) {
           e.preventDefault();
           e.stopImmediatePropagation();
@@ -366,7 +362,6 @@ export class ArcadeTitleScreen {
       window.addEventListener('keydown', this.keyHandler);
     }
 
-    // アケコン Gamepad ループ
     this.startPadLoop();
   }
 

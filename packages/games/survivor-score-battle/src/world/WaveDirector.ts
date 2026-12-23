@@ -81,7 +81,6 @@ export class WaveDirector {
       }
     }
 
-    // 1. Check Scheduled Events (within first 10 minutes)
     let bossToSpawn: Boss | null = null;
 
     for (const ev of this.scheduledEvents) {
@@ -127,7 +126,6 @@ export class WaveDirector {
       }
     }
 
-    // 1.5 Endless Periodic Boss Spawner (After 5 mins, a new boss arrives every 1.5 minutes)
     if (this.gameTime >= this.nextPeriodicBossTime && (!this.activeBoss || !this.activeBoss.alive)) {
       this.nextPeriodicBossTime = this.gameTime + 90;
       const bossTypes: BossType[] = ['TITAN_MECH', 'VOID_WYRM', 'APEX_BEHEMOTH', 'OMEGA_OVERLORD'];
@@ -135,14 +133,13 @@ export class WaveDirector {
       bossToSpawn = this.createBoss(chosenBoss, contenders, soundManager, screenEffects);
     }
 
-    // 2. Continuous Enemy Swarm Spawning (Ultra-fast respawn, dense action, smooth 60FPS)
     const bossAlive = !!(this.activeBoss && this.activeBoss.alive);
     const baseMaxEnemies = Math.min(220, Math.floor(75 + (this.gameTime / 60) * 40 + (this.gameTime / 300) * 75));
     const maxEnemies = bossAlive ? Math.floor(baseMaxEnemies * 0.65) : baseMaxEnemies;
     const difficultyMult = 1.0 + Math.min(1.65, (this.gameTime / 150) * 0.9);
 
     this.spawnTimer += dt;
-    // Rapid spawn interval: slows down slightly while a boss is active so player has room to dodge
+    // ボス戦中は回避スペースを確保するため雑魚の湧き間隔を緩める
     const baseInterval = Math.max(
       0.06,
       0.18 - Math.min(0.10, (this.gameTime / 100) * 0.10) - (this.gameTime / 300) * 0.02
@@ -151,10 +148,9 @@ export class WaveDirector {
 
     if (this.spawnTimer >= spawnInterval && enemies.length < maxEnemies) {
       this.spawnTimer = 0;
-      // Spawn around player and contenders to immediately replenish fallen foes
       this.spawnWaveBatch(enemies, contenders, difficultyMult);
 
-      // If enemy count dropped significantly below cap (e.g. after mass wipe), spawn an extra batch immediately
+      // 大量撃破直後の空白を防ぐため上限を大きく下回ったら追加湧きさせる
       if (!bossAlive && enemies.length < maxEnemies - 20) {
         this.spawnWaveBatch(enemies, contenders, difficultyMult);
       }
@@ -206,42 +202,36 @@ export class WaveDirector {
     const liveContenders = contenders.filter((c) => c.alive);
     if (liveContenders.length === 0) return;
 
-    // Pick a contender to spawn enemies around (35% player, 65% distributed across contenders)
+    // 35%はプレイヤー周辺、残りは生存中の全参加者から選んで湧かせる
     const playerContender = liveContenders.find((c) => (c as any).isPlayer);
     const target = (playerContender && Math.random() < 0.35)
       ? playerContender
       : liveContenders[Math.floor(Math.random() * liveContenders.length)];
 
-    // Determine enemy types based on game time (5-minute match progression)
     const t = this.gameTime;
     let type: EnemyType = 'NORMAL';
     const roll = Math.random();
 
     if (t < 40) {
-      // 0-40s: NORMAL + FAST
       type = roll < 0.58 ? 'NORMAL' : 'FAST';
     } else if (t < 70) {
-      // 40s-1m10s: 突撃兵が参入 (18%)
       if (roll < 0.45) type = 'NORMAL';
       else if (roll < 0.82) type = 'FAST';
       else type = 'BERSERKER';
     } else if (t < 140) {
-      // 1m10s-2m20s: 重火器兵と突撃兵が参入！
       if (roll < 0.28) type = 'NORMAL';
       else if (roll < 0.54) type = 'FAST';
-      else if (roll < 0.72) type = 'BERSERKER'; // 18% 突撃兵
-      else if (roll < 0.86) type = 'WEAPON_MASTER'; // 14% 重火器兵
+      else if (roll < 0.72) type = 'BERSERKER';
+      else if (roll < 0.86) type = 'WEAPON_MASTER';
       else type = 'TANK';
     } else if (t < 230) {
-      // 2m20s-3m50s: 激戦フェーズ (エリート混成)
       if (roll < 0.16) type = 'NORMAL';
       else if (roll < 0.38) type = 'FAST';
-      else if (roll < 0.60) type = 'BERSERKER'; // 22% 突撃兵
-      else if (roll < 0.80) type = 'WEAPON_MASTER'; // 20% 重火器兵
+      else if (roll < 0.60) type = 'BERSERKER';
+      else if (roll < 0.80) type = 'WEAPON_MASTER';
       else if (roll < 0.90) type = 'TANK';
       else type = 'ELITE';
     } else {
-      // 3m50s〜5m+ (クライマックス & エンドレス): 突撃兵・重火器兵・タンク・エリートの混成
       if (roll < 0.14) type = 'NORMAL';
       else if (roll < 0.34) type = 'FAST';
       else if (roll < 0.56) type = 'BERSERKER';
@@ -250,7 +240,7 @@ export class WaveDirector {
       else type = 'ELITE';
     }
 
-    // Spawn mini clusters for immersive horde feel (3~5 enemies simultaneously for normal/fast)
+    // 群れ感を出すため敵種ごとの小集団で同時出現させる
     const clusterCount = type === 'ELITE'
       ? 1
       : type === 'WEAPON_MASTER'
@@ -259,9 +249,9 @@ export class WaveDirector {
       ? (Math.random() < 0.45 ? 2 : 1)
       : type === 'TANK'
       ? (Math.random() < 0.5 ? 3 : 2)
-      : Math.floor(3 + Math.random() * 3); // 3~5体同時スポーン
+      : Math.floor(3 + Math.random() * 3);
     const baseAngle = Math.random() * Math.PI * 2;
-    // Spawn tightly around contenders so enemies engage quickly
+    // 交戦までの間を短くするため参加者の周囲 520〜610px に湧かせる
     const dist = 520 + Math.random() * 90;
 
     for (let i = 0; i < clusterCount; i++) {

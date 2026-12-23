@@ -26,7 +26,6 @@ export function updateTrack(prev: ProgressTrack | null, p: number, at: number): 
   return { progress: p, at, rate };
 }
 
-/** 時刻 now での進行率の推定。 */
 export function estimateProgress(t: ProgressTrack, now: number): number {
   return t.progress + t.rate * Math.min(EXTRAPOLATE_MAX_MS, Math.max(0, now - t.at));
 }

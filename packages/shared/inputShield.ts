@@ -5,7 +5,6 @@
 
 /** シールドの z-index。名前登録のモーダル(99999)のすぐ下 */
 const SHIELD_Z_INDEX = 99998;
-/** シールドを塞ぐ(止める)マウス・タッチの操作 */
 const BLOCKED_EVENTS = ['click', 'dblclick', 'mousedown', 'mouseup', 'pointerdown', 'pointerup', 'touchstart', 'touchend', 'contextmenu'];
 
 export const INPUT_SHIELD_CLASS = 'ane-shield';

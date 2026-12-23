@@ -2,9 +2,6 @@ import { readGamepads } from '../../../../shared/gamepadFrame';
 import { createWhiteNoiseBuffer } from '../../../../shared/audioUtils';
 import { audioRandom } from '../../../../shared/arcadeReplay';   // 音の乱数は、操作の記録・再生で追う乱数と分ける
 
-// Web Audio の土台: AudioContext、BGM/SEのバス、自動再生制限の解除、タブ非表示時の停止。
-// 効果音はすべて合成。BGMだけは public/bgm の音源ファイルを使う(music.ts)。
-
 const MASTER_VOLUME = 0.8;
 
 export class AudioEngine {
@@ -60,7 +57,6 @@ export class AudioEngine {
     return this.ctx.state === 'running';
   }
 
-  /** 音が出せる状態になったら(最初の入力後)実行する。すでに出せるなら即実行 */
   public whenRunning(cb: () => void): void {
     if (this.running) cb();
     else this.readyCallbacks.push(cb);
@@ -72,7 +68,6 @@ export class AudioEngine {
     list.forEach((cb) => cb());
   }
 
-  /** ホワイトノイズの再生元。start位置をずらして毎回違う音にする */
   public noiseSource(loop = false): AudioBufferSourceNode {
     const src = this.ctx.createBufferSource();
     src.buffer = this.noiseBuf;
@@ -80,12 +75,12 @@ export class AudioEngine {
     return src;
   }
 
+  // 開始位置をずらし毎回同じノイズ波形になるのを防ぐ
   public noiseOffset(): number {
     return audioRandom() * 1.0;
   }
 
-  // ブラウザは最初のキー/ポインタ操作があるまで音を出させない。操作のたびにresumeを試みる。
-  // (ゲームパッドのボタンはブラウザに「操作」と数えられない場合がある。その場合はキーボード/マウスの最初の入力で鳴り始める)
+  // ブラウザの自動再生制限を解除するため入力時に resume する（ゲームパッド入力は対象外の場合あり）
   private installUnlock(): void {
     const events = ['keydown', 'pointerdown', 'touchstart', 'mousedown'];
     const unlock = () => {

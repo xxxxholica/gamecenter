@@ -1,8 +1,3 @@
-/* ============================================================
-   ARCADE MINIMAL UI: NO GLASS, NO PASTEL, NO ROUNDED CORNERS,
-   NO LONG TEXT. ULTRA HEAVY STROKE FONTS DIRECTLY ON SCREEN.
-   ============================================================ */
-
 * {
   box-sizing: border-box;
   margin: 0;
@@ -36,7 +31,6 @@ html, body {
   display: block;
 }
 
-/* CRT Scanline Overlay */
 .crt-overlay {
   position: absolute;
   top: 0;
@@ -53,7 +47,6 @@ html, body {
   box-shadow: inset 0 0 80px rgba(0, 0, 0, 0.8);
 }
 
-/* HUD Container */
 .hud-container {
   position: absolute;
   top: 0;
@@ -72,7 +65,6 @@ html, body {
   width: 100%;
 }
 
-/* ラウンド開始前・ステージ突破バナー (極限ギリギリ選手権と同じ構成) */
 .round-intro-banner {
   position: absolute;
   top: 34%;
@@ -134,7 +126,6 @@ html, body {
   display: none !important;
 }
 
-/* 画面中央上: 「単位」 ＋ 数字 */
 .hud-center-box {
   background: #000000;
   border: 6px solid #00f0ff;
@@ -178,7 +169,6 @@ html, body {
   text-shadow: 4px 4px 0 #000, -3px -3px 0 #000, 3px -3px 0 #000, -3px 3px 0 #000;
 }
 
-/* ボーナス測定中倍率HUD */
 .bonus-multiplier-hud {
   position: absolute;
   top: 14%;
@@ -207,7 +197,6 @@ html, body {
   100% { transform: scale(1.0); }
 }
 
-/* OVERLAYS (START, FAIL, SUCCESS) */
 .overlay-screen {
   position: absolute;
   top: 0;
@@ -235,7 +224,6 @@ html, body {
   max-width: 520px;
 }
 
-/* タイトル画面 */
 .game-title {
   font-size: 80px;
   font-weight: 900;
@@ -329,7 +317,6 @@ html, body {
   text-shadow: 1px 1px 0 #000;
 }
 
-/* ボーナス飛行の操作ヒント(加速の残り・リング成功数) */
 .bonus-hint {
   margin-top: 6px;
   font-size: 22px;
@@ -339,7 +326,6 @@ html, body {
   text-shadow: 2px 2px 0 #000, -1px -1px 0 #000;
 }
 
-/* 取得単位: 数字と「単位」を同じ行に並べ、補足(難易度・倍率・リング)は1行にまとめて小さく添える */
 .final-score-row {
   display: flex;
   align-items: baseline;
@@ -409,7 +395,6 @@ html, body {
   text-shadow: 2px 2px 0 #000;
 }
 
-/* 開始ボタンの下に置くランキング */
 .ranking-below {
   margin: 6px auto 0;
 }
@@ -436,7 +421,6 @@ html, body {
   background: rgba(0, 255, 102, 0.12);
 }
 
-/* ボタン: 「開始」 / 「再挑戦」 */
 .arcade-btn {
   display: flex;
   align-items: center;
@@ -493,7 +477,6 @@ html, body {
   background: #33ff99;
 }
 
-/* Responsive */
 @media (max-width: 600px) {
   .game-title {
     font-size: 52px;
@@ -523,14 +506,12 @@ html, body {
   -webkit-text-stroke: 0 !important;
 }
 
-/* 結果画面のアケコン/キーボードのフォーカス */
 .pad-focus {
   outline: 4px solid #00e676;
   outline-offset: 4px;
   box-shadow: 0 0 26px rgba(0, 230, 118, 0.7);
 }
 
-/* 最後のジャンプのタイミングゲージ */
 .launch-timing {
   position: absolute;
   left: 50%;

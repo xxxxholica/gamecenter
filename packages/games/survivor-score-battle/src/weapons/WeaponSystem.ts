@@ -18,7 +18,6 @@ export class WeaponSystem {
   public isPlayer: boolean;
   public activeWeapons: Map<WeaponType, ActiveWeapon> = new Map();
 
-  // Stat multipliers
   public attackPowerMult: number = 1.0;
   public attackSpeedMult: number = 1.0;
   public critChance: number = 0.05;
@@ -27,7 +26,6 @@ export class WeaponSystem {
     this.ownerId = ownerId;
     this.isPlayer = isPlayer;
 
-    // Start with default weapon
     this.addOrUpgradeWeapon('ENERGY_BLASTER');
   }
 
@@ -70,7 +68,6 @@ export class WeaponSystem {
 
       weapon.timer += dt;
 
-      // Continuous weapons like Orbit Blade
       if (type === 'ORBIT_BLADE') {
         weapon.orbitAngle += config.speed * dt;
       }

@@ -1,15 +1,13 @@
-// 最高到達の高さを示す「点線 + 黒いブロック」。ひとりで遊ぶとき・対戦の自分と相手のステージで共通。
-// 点線は高さに合わせて引き、ブロック(高さの数字)は線の中心に重ねて、他のブロックより手前に出す。
+// 最高到達高さを示す点線とラベル（ソロ・オンライン対戦共通）
 import * as THREE from 'three';
 
 export interface BestMarkerOptions {
-  /** 線とブロックの色の味付け(線の色)。自分は黒、相手は参加者の色 */
+  /** 点線の色（ソロは黒、対戦時は参加者の色） */
   color: string;
-  /** 点線の幅(m) */
   width: number;
-  /** ブロックの中心のX(m)。ステージの左端あたり */
+  /** ラベル中心の X 座標(m) */
   tagX: number;
-  /** ブロックの色(誰の記録か)。省略すると黒いブロック */
+  /** ラベル背景色（省略時は黒） */
   stripe?: string;
   /** 奥行き。透視で縦がずれないよう、線とブロックは同じ奥行きに置く */
   z?: number;
@@ -29,7 +27,7 @@ export class BestMarker {
 
   constructor(private readonly opts: BestMarkerOptions) {
     const z = opts.z ?? -0.7;
-    // 点線の模様(白の点線を、線の色で塗る)
+    // 白テクスチャをマテリアル色乗算で着色して点線の色を切り替える
     const dash = document.createElement('canvas');
     dash.width = 32;
     dash.height = 4;
@@ -61,21 +59,18 @@ export class BestMarker {
     this.group.visible = false;
   }
 
-  /** 線の色とブロックの帯の色を変える(対戦では自分の色、ひとりのときは黒)。変わらなければ何もしない */
   setColor(color: string, stripe?: string): void {
     if (color === this.opts.color && stripe === this.opts.stripe) return;
     this.opts.color = color;
     this.opts.stripe = stripe;
     (this.line.material as THREE.MeshBasicMaterial).color.set(color);
-    this.text = ''; // ブロックを描き直す
+    this.text = ''; // 次回 update 時にラベルを再描画させる
   }
 
-  /** ブロックの左右の位置を変える(対戦では、右に表示されるステージは右、左は左に出す) */
   setTagX(x: number): void {
     this.tag.position.x = x;
   }
 
-  /** 点線の幅を変える(対戦ではステージの幅に合わせる) */
   setWidth(width: number): void {
     this.line.geometry.dispose();
     this.line.geometry = new THREE.PlaneGeometry(width, 0.1);
@@ -87,7 +82,7 @@ export class BestMarker {
     this.shown = 0;
   }
 
-  /** 記録(m)に向かって線とブロックをなめらかに動かす。0 以下なら隠す。出てきた瞬間はその位置に置く */
+  /** 記録(m)へ補間移動する（0 以下で非表示、初回表示は即時配置） */
   update(best: number, dt: number): void {
     if (best <= 0) {
       this.hide();
@@ -97,7 +92,7 @@ export class BestMarker {
     else this.shown += (best - this.shown) * Math.min(1, dt * 8);
     this.group.visible = true;
     this.line.position.y = this.shown;
-    this.tag.position.y = this.shown; // 線の中心に合わせる
+    this.tag.position.y = this.shown;
     const text = `${best.toFixed(1)}m`;
     if (text !== this.text) this.drawTag(text);
   }
@@ -105,7 +100,6 @@ export class BestMarker {
   private drawTag(text: string): void {
     this.text = text;
     const g = this.tagCanvas.getContext('2d')!;
-    // 対戦では、線につながるブロックをプレイヤーの色にする(白い文字)。ひとりのときは黒いブロックに白文字
     const color = this.opts.stripe;
     g.fillStyle = color ?? '#000';
     g.fillRect(0, 0, 160, 56);

@@ -46,49 +46,41 @@ const mountPlayGuide = () => mountArcadeGuide({
 mountArcadeGuide({ buttons: [{ indices: [0, 1, 2, 3, 9], label: 'スタート' }], showHomeHint: true, backLabel: 'ホームへ戻る' });
 
 class Game {
-  // Three.js
   private renderer!: THREE.WebGLRenderer;
   private scene!: THREE.Scene;
   private camera!: THREE.PerspectiveCamera;
   private clock!: THREE.Clock;
 
-  // システム
   private inputManager!: InputManager;
   private soundSystem!: SoundSystem;
   private particleSystem!: ParticleSystem;
   private uiManager!: UIManager;
   private fpArms!: FirstPersonArms;
 
-  // 一人称クラッシュ（床倒れ込み）演出
   private isFallingDeath: boolean = false;
   private deathFallTimer: number = 0;
   private isNameEntryOpen: boolean = false;
-  private resultFocus: number = 0; // 0: メニューに戻る, 1: もう一度走る
+  private resultFocus: number = 0;
   private resultArmTime: number = 0;
 
-  // ゲーム世界
   private corridor!: Corridor;
   private obstacleManager!: ObstacleManager;
   private player!: Player;
 
-  // 投擲武器リスト
   private wordCards: WordCard[] = [];
   private dictionaryBombs: DictionaryBomb[] = [];
   private teacherProjectiles: TeacherProjectile[] = [];
 
-  // 無敵パワーアップ（1回のゲームで2回だけ出現）
   private powerUps: PowerUp[] = [];
-  private readonly POWERUP_SPAWN_TIMES: readonly number[] = [28.0, 58.0]; // 経過秒数
+  private readonly POWERUP_SPAWN_TIMES: readonly number[] = [28.0, 58.0]; // 出現タイミング（経過秒）
   private powerUpSpawnIndex: number = 0;
   private powerUpClock: number = 0;
   private invincibleLight: THREE.PointLight | null = null;
   private wasInvincible: boolean = false;
-  // 無限無敵モード(ベンチの scene=clear で、最後まで走りきるために使う)
+  // ベンチの scene=clear で最後まで走りきるための無限無敵モード
   private godMode: boolean = false;
 
-  // ゲームステート
   private state: GameState = GameState.TITLE;
-  /** ポーズ(Backspace / SELECT): 走行中に止めて、やり直せる */
   private readonly pause = new ArcadePause({
     accent: '#ffd23f',
     isPlaying: () => this.state === GameState.PLAYING,
@@ -99,7 +91,7 @@ class Game {
       this.startWithCountdown();
     },
   });
-  private lastDeathCause = ''; // 分析用: 直近の死因(ぶつかった障害物の種類)
+  private lastDeathCause = '';
   private arcadeTitleScreen!: ArcadeTitleScreen;
   private scoreData: GameScore = {
     score: 0,
@@ -112,31 +104,24 @@ class Game {
     grade: 'C',
   };
 
-  // 連続加速パラメータ（初速から大幅に急加速）
-  private readonly START_SPEED: number = 25.0;  // 初速: 25 m/s (約 90 km/h)
-  private readonly MAX_SPEED: number = 55.6;    // 最高速: 55.6 m/s (約 200 km/h)
+  private readonly START_SPEED: number = 25.0; // m/s（約 90 km/h）
+  private readonly MAX_SPEED: number = 55.6;   // m/s（約 200 km/h）
   private currentSpeed: number = 25.0;
 
-  // 速度大台到達（マイルストーン）演出用
-  private speedMilestone150: boolean = false; // 150 km/h
-  private speedMilestone200: boolean = false; // 200 km/h
+  private speedMilestone150: boolean = false;
+  private speedMilestone200: boolean = false;
 
-  // 辞書ボムのストック管理
   private bombStock: number = 3;
   private bombReloadTimer: number = 0;
-  private readonly BOMB_RELOAD_INTERVAL = 3.0; // 3秒で1冊リロード
+  private readonly BOMB_RELOAD_INTERVAL = 3.0;
 
-  // カメラ追従とスクリーンシェイク
   private shakeIntensity: number = 0;
   private shakeDuration: number = 0;
 
-  // スローモーション演出用
   private timeScale: number = 1.0;
-  /** 無敵パワーアップを1度でも取ったか(ノーデス＋無敵アイテム未使用クリア判定用) */
+  // 無敵アイテム未使用のパーフェクトクリア判定用
   private usedInvincibleItem: boolean = false;
 
-  // カウントダウン演出用
-  /** ゲーム開始前のアクティブチュートリアル中は true(時間は進まず、その場で基本操作を試せる) */
   private inTutorial: boolean = false;
   private tutorialLastStep: number = -1;
   private tutorialActionDone: boolean = false;
@@ -148,37 +133,29 @@ class Game {
   private countdownTimer: number = 0;
   private countdownStep: number = 0;
 
-  // カウントダウン前「追われる」導入演出用
   private isPreChase: boolean = false;
   private preChaseTimer: number = 0;
   private chaseTeacherAnim: number = 0;
   private chaseTeacher: { group: THREE.Group; leftLeg: THREE.Mesh; rightLeg: THREE.Mesh; crossArm: THREE.Mesh } | null = null;
   private readonly PRECHASE_DURATION = 2.0;
-  private readonly PRECHASE_START_Z = -62; // 進行方向の廊下の奥（突き当たり側）
+  private readonly PRECHASE_START_Z = -62;
   private readonly PRECHASE_END_Z = -4.5;
-  // ※ 廊下ジオメトリは z=0 より手前(正のZ)には存在しないため、カメラをこれ以上
-  //   後方へ下げると視界端に廊下の外側（黒い余白）が見えてしまう。ごく僅かに留める。
-  private readonly PRECHASE_CAM_START_Z = 1.6; // ワイドショット用にカメラを少し後方へ
-  private readonly PRECHASE_FOV_START = 82; // 広角スタート（天井/床の外が見切れない安全範囲）→ 通常FOV(78)へズームイン
+  // 廊下ジオメトリは z=0 より手前（+Z）に存在しないため、視界端に外側が見切れない安全範囲に留める
+  private readonly PRECHASE_CAM_START_Z = 1.6;
+  private readonly PRECHASE_FOV_START = 82;
 
-  // クリア（校門突破）演出用
   private isClearOutro: boolean = false;
   private clearOutroTimer: number = 0;
   private clearGate: THREE.Group | null = null;
   private clearGatePassed: boolean = false;
-  private clearExit: THREE.Group | null = null; // 廊下の出口(玄関)とその先の校庭
+  private clearExit: THREE.Group | null = null;
   private readonly CLEAR_OUTRO_DURATION = 4.2;
-  private readonly CLEAR_EXIT_DISTANCE = 32; // 廊下の出口までの距離
-  private readonly CLEAR_GATE_DISTANCE = 75; // 校門までの距離(出口より先の校庭に置く)
+  private readonly CLEAR_EXIT_DISTANCE = 32;
+  private readonly CLEAR_GATE_DISTANCE = 75;
 
-  // デモAI攻撃クールダウン
   private demoAttackTimer: number = 0;
 
-  // デモ走行（アトラクトモード）の最大継続時間
-  // ※ デモは死亡もタイムアップ判定も行わないため、上限がないと放置時に
-  //   スコア・コンボが際限なく増加し続け、障害物のZ座標も無限にドリフトして
-  //   長時間放置後に処理が重くなる原因になっていた。定期的に区切って
-  //   startGame(true) でクリーンに再スタートさせることで解消する。
+  // デモは死亡・時間切れが無いため、放置時の Z 座標ドリフトや状態蓄積を防ぐ上限時間
   private readonly DEMO_DURATION = 60.0;
   private demoElapsedTime: number = 0;
 
@@ -199,20 +176,17 @@ class Game {
     this.uiManager.setGameState(GameState.TITLE);
     this.arcadeTitleScreen.show();
     this.warmupShaders();
-    if (import.meta.env.DEV) Object.assign(window, { __scene: this.scene, __renderer: this.renderer });   // 動作確認用(光源の数・シェーダの数の確認など)
+    if (import.meta.env.DEV) Object.assign(window, { __scene: this.scene, __renderer: this.renderer }); // 開発時の光源・シェーダ数確認用
     this.loop();
 
-    // ベンチマーク(?bench=1): タイトル / デモ走行(障害物を完璧によける自動操縦) / ふつうのプレイ(ランダム入力でやられては再挑戦) / 無敵でクリアまで
     declareBenchTargets([
       { id: 'title', label: 'タイトル', kind: 'title', params: { scene: 'title' }, input: 'idle', seconds: 20 },
       { id: 'demo', label: 'デモ走行(自動操縦)', kind: 'run', params: { scene: 'demo' }, input: 'self', seconds: 60 },
       { id: 'play', label: 'プレイ(ランダム入力・やられたら再挑戦)', kind: 'run', params: { scene: 'play' }, input: 'random', seconds: 90 },
-      // 無敵(GODモード)で90秒を走りきる: 最高速・パワーアップ・校門を抜けて校庭へ出るクリア演出まで
       { id: 'clear', label: '90秒を走りきってクリア(無敵・ランダム入力)', kind: 'run', params: { scene: 'clear' }, input: 'random', seconds: 130 },
     ]);
     const benchScene = benchParam('scene');
-    // タイトル・デモで着いたと知らせるのは、ページの立ち上がりが済み、フレームが落ち着いてから(どちらもすぐ始まる。計測を始める所だけ遅らせる)。
-    // 計測(Windows, Firefox): すぐに知らせると、最初の 0.2 秒に 33〜83ms のフレームが 2 回ほど入っていた
+    // 起動直後の 0.2 秒は 33〜83ms の重いフレームが混ざるため、安定後にベンチ計測開始を通知する
     if (benchScene === 'demo') {
       this.arcadeTitleScreen.hide();
       this.startGame(true);
@@ -226,10 +200,8 @@ class Game {
   }
 
   /**
-   * 遊んでいる最中に初めて使われるシェーダ(障害物の全種類・コイン・パワーアップ・手裏剣・辞書ボム・先生の弾・各種の破壊/爆発の演出・クリア演出の校庭と校門)を、
-   * 画面用とドアガラスの反射用の両方で、タイトルが出る前にまとめてコンパイルする。やらないと、それぞれが初めて視界に入った瞬間に、60〜400ms 画面が止まる
-   * (計測: タイトルの障害物の入れ替わり、プレイ中の障害物・演出の初登場)。
-   * 視界の外(はるか下)に全部並べて compile し、終わったら片付ける。
+   * 障害物・飛び道具・パーティクル・校門の全シェーダを画面用とガラス反射用の両方で事前コンパイルする。
+   * 実行中の初登場時に 60〜400ms 画面が止まるのを防ぐため、視界外（y=-300）に一時配置して温める。
    */
   private warmupShaders(): void {
     const holder = new THREE.Group();
@@ -243,7 +215,7 @@ class Game {
     attempt(() => holder.add(new WordCard(far, 10).mesh));
     attempt(() => holder.add(new DictionaryBomb(far, 10).mesh));
     attempt(() => holder.add(new TeacherProjectile(far).mesh));
-    // 演出は、実際に発生させてシーンに出す(素材は ParticleSystem が先に作っているものと、その場で作るものがある)
+    // パーティクル演出はその場で生成されるマテリアルも含めて実際に発生させて温める
     const ps = this.particleSystem;
     attempt(() => ps.spawnBombTrail(far));
     attempt(() => ps.spawnBombExplosion(far, new THREE.Vector3(0, -300, 0)));
@@ -256,20 +228,19 @@ class Game {
     attempt(() => ps.spawnInvincibleTrail(far));
     attempt(() => { const g = new THREE.Group(); g.position.copy(far); g.add(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial())); this.scene.add(g); ps.spawnObstacleCrumble(g); ps.spawnObstacleCrumble(g, true); this.scene.remove(g); });
     attempt(() => ps.spawnPlayerShatter(far));
-    // クリア演出の校庭・校門(演出の始まりに作るので、ここで同じ素材のシェーダを先に作っておく)
+    // クリア演出開始時に生成する校庭・校門のシェーダも事前に温めておく
     attempt(() => holder.add(this.createClearExit(), this.createSchoolGate()));
     attempt(() => {
       this.balancePointLights();
       this.renderer.compile(this.scene, this.camera);
       this.corridor.compileGlassReflection(this.renderer, this.scene, this.camera);
-      // テクスチャも送っておく(障害物の看板・跳び箱の数字などのキャンバスのテクスチャは、初めて視界に入った瞬間に送られて遅れていた)
+      // キャンバス製テクスチャの初回 GPU 転送による引っかかりを防ぐ
       uploadTextures(this.renderer, this.scene);
-      // 作ったシェーダは、初めて使う時の確認(エラーの記録・uniform の一覧)まで、リンクが終わったものから済ませておく
-      // (片付けた物のシェーダは、タイトルの障害物の入れ替わりや、プレイ中の初登場で初めて使われ、そこで GPU を待っていた)
+      // リンク済みシェーダの初回利用時セットアップまで先に済ませておく
       finishPrograms(this.renderer);
     });
     ps.clearAll();
-    // holder の中身は dispose しない: 素材・ジオメトリを実物と共有していることがあり、dispose するとシェーダが解放されて、また初回コンパイルになる
+    // 実物と素材・ジオメトリを共有しているため dispose しない（解放すると再コンパイルが発生する）
     this.scene.remove(holder);
   }
 
@@ -309,11 +280,9 @@ class Game {
 
     this.corridor = new Corridor(this.scene);
     this.obstacleManager = new ObstacleManager(this.scene);
-    // 先生の出席簿投擲コールバック登録
     this.obstacleManager.onTeacherAttack = (pos: THREE.Vector3) => {
       this.spawnTeacherProjectile(pos);
     };
-    // 動的ギミック効果音コールバック登録
     this.obstacleManager.onPlaySound = (sound: 'cartRush' | 'lockerFall' | 'ballBounce' | 'polisherHum') => {
       switch (sound) {
         case 'cartRush':
@@ -485,7 +454,6 @@ class Game {
     }
   }
 
-  /** 右のドアガラスの反射を描いてから、本番の画面を描く */
   private renderFrame(): void {
     this.balancePointLights();
     this.corridor.renderGlassReflection(this.renderer, this.scene, this.camera);
@@ -500,17 +468,11 @@ class Game {
     this.renderer.setSize(w, h);
   };
 
-  /**
-   * ゲーム開始エントリポイント。
-   * ワールド・プレイヤー・スコアを完全リセットした上で、まず「先生に見つかって追われる」導入演出を再生し、
-   * その演出が終わり次第カウントダウン（3, 2, 1, GO）へと繋げる。
-   */
   private startWithCountdown(): void {
     if (this.isCountingDown || this.isPreChase || this.inTutorial) return;
     this.arcadeTitleScreen?.hide();
     this.soundSystem.unlock();
 
-    // 1. ゲームステートを即時PLAYINGに設定
     this.state = GameState.PLAYING;
     reportRoundStart();
     mountPlayGuide();
@@ -521,9 +483,7 @@ class Game {
     this.shakeIntensity = 0;
     this.shakeDuration = 0;
 
-    // 2. プレイヤー・ワールド・障害物の初期位置を完全ロード
-    // ※ 障害物・コインの事前スポーンはここでは行わない（カウントダウン直前のbeginCountdownSequence内で行う）。
-    //   「追われる」導入演出中の廊下は先生が走り抜けるため、先に障害物を置くと先生が貫通してしまう。
+    // 導入演出で先生が廊下を走るため、障害物貫通を防ぐ目的で事前スポーンはカウントダウン開始時まで遅らせる
     this.clearProjectiles();
     this.particleSystem.clearAll();
     this.corridor.reset();
@@ -533,10 +493,8 @@ class Game {
 
     this.fpArms.group.visible = false;
 
-    // 3. タイトルカードの四散フェードアウト
     this.uiManager.triggerTitleShatter();
 
-    // 4. スコア・パラメータ初期化
     this.scoreData = {
       score: 0,
       combo: 0,
@@ -554,17 +512,12 @@ class Game {
     this.bombStock = 3;
     this.bombReloadTimer = 0;
 
-    // 5. HUDと入力のリセット
     this.uiManager.setGameState(GameState.PLAYING);
     this.soundSystem.stopBgm();
 
-    // 6. ゲーム開始前のアクティブチュートリアルを開始（完了・スキップ後に「追われる」導入演出→カウントダウンへ）
     this.beginTutorial();
   }
 
-  /**
-   * ゲーム開始前: 時間とタイマーを止めたまま、廊下で実際にギミックや無敵アイテムを体験するアクティブチュートリアル
-   */
   private beginTutorial(): void {
     this.uiManager.setHUDVisible(false);
     this.inTutorial = true;
@@ -661,10 +614,6 @@ class Game {
     }
   }
 
-  /**
-   * チュートリアル専用の自機＆ギミック更新。
-   * 実際に廊下を走りながらジャンプ・スライディング・攻撃破壊・無敵アイテムでの先生粉砕を体験させる。
-   */
   private updateTutorial(dt: number, input: GameInputState): void {
     const started = this.tutorialHandle?.isStarted() ?? false;
     const stepIdx = this.tutorialHandle?.currentStepIndex() ?? -1;
@@ -749,7 +698,7 @@ class Game {
       this.performRandomAttack();
     }
 
-    // ステップ2以降は前方の障害物・アイテムへ向かって走る（各ギミックの手前で止まって入力待ちできるようにする）
+    // 各ギミックの直前で停止して入力待ちできるようにする
     let moveSpeed = started && stepIdx >= 2 ? 15.0 : 0;
     if (stepIdx === 2 && this.tutorialTargetObs && !this.tutorialActionDone && !this.player.isJumping) {
       if (this.player.group.position.z - this.tutorialTargetObs.z <= 5.8) {
@@ -779,7 +728,6 @@ class Game {
     const pz = this.player.group.position.z;
     this.corridor.update(pz, dt);
 
-    // パワーアップ更新＆回収
     this.powerUpClock += dt;
     const playerBox = this.player.getBoundingBox();
     for (const p of this.powerUps) {
@@ -794,7 +742,6 @@ class Game {
     }
     this.updateInvincibleEffects();
 
-    // 投擲物と障害物の衝突判定
     this.updateProjectiles(dt);
     const target = this.tutorialTargetObs;
     if (target && !target.isDestroyed) {
@@ -914,24 +861,17 @@ class Game {
     }
   }
 
-  /**
-   * カウントダウン前の「先生に見つかって追われる」導入演出を開始。
-   * カメラは通常通り進行方向（廊下の奥＝実際に描画されている側）を向いたまま、
-   * その廊下の突き当たりから先生が走ってくる姿を、ワイドショット→ドリーズームのカメラワークで捉える。
-   */
   private beginPreChase(): void {
     this.isPreChase = true;
     this.preChaseTimer = 0;
     this.chaseTeacherAnim = 0;
 
-    // 少し後方・広角のワイドショットから開始し、廊下の奥に小さく見える先生を捉える
     this.camera.position.set(0, 1.55, this.PRECHASE_CAM_START_Z);
     this.camera.rotation.set(0, 0, 0);
     this.camera.lookAt(0, 1.51, this.PRECHASE_CAM_START_Z - 25);
     this.camera.fov = this.PRECHASE_FOV_START;
     this.camera.updateProjectionMatrix();
 
-    // 先生は進行方向の廊下の奥（反対側の突き当たり）から登場し、こちらへ向かって疾走してくる
     const teacher = this.obstacleManager.createChaseTeacherPreview();
     teacher.group.position.set(0, 0, this.PRECHASE_START_Z);
     this.scene.add(teacher.group);
@@ -942,28 +882,21 @@ class Game {
     this.triggerScreenShake(0.4, 0.25);
   }
 
-  /**
-   * 「追われる」導入演出の毎フレーム更新（先生が接近するアニメーションとカメラワーク）
-   */
   private updatePreChase(dt: number): void {
     this.preChaseTimer += dt;
     const t = Math.min(1.0, this.preChaseTimer / this.PRECHASE_DURATION);
-    const ease = t * t; // 加速的に接近・押し込む
+    const ease = t * t;
 
     if (this.chaseTeacher) {
-      // 走ってくる脚の振り
       this.chaseTeacherAnim += dt * 12;
       this.chaseTeacher.leftLeg.rotation.x = Math.sin(this.chaseTeacherAnim) * 0.6;
       this.chaseTeacher.rightLeg.rotation.x = -Math.sin(this.chaseTeacherAnim) * 0.6;
 
-      // 竹刀を振りかざす威嚇モーション
       this.chaseTeacher.crossArm.rotation.x = -Math.abs(Math.sin(this.chaseTeacherAnim * 0.5)) * 0.9;
 
-      // 廊下の奥から間近まで加速的に接近
       this.chaseTeacher.group.position.z =
         this.PRECHASE_START_Z + ease * (this.PRECHASE_END_Z - this.PRECHASE_START_Z);
 
-      // 足音に合わせた小刻みなシェイク
       if (Math.floor(this.chaseTeacherAnim / Math.PI) % 2 === 0) {
         this.triggerScreenShake(0.1 + t * 0.3, 0.12);
       }
@@ -972,7 +905,6 @@ class Game {
     this.corridor.update(this.player.group.position.z, dt);
     this.particleSystem.update(dt, this.player.group.position.z, 0);
 
-    // カメラワーク: 広角のワイドショットから、迫る先生へ向かってドリー＆ズームインで押し込む
     const camZ = this.PRECHASE_CAM_START_Z + ease * (0 - this.PRECHASE_CAM_START_Z);
     const fov = this.PRECHASE_FOV_START + ease * (78 - this.PRECHASE_FOV_START);
 
@@ -995,9 +927,6 @@ class Game {
     }
   }
 
-  /**
-   * 追走演出の終了処理。先生のプレビューを片付け、カウントダウンへ切り替える
-   */
   private endPreChase(): void {
     this.isPreChase = false;
 
@@ -1014,48 +943,39 @@ class Game {
     this.beginCountdownSequence();
   }
 
-  /**
-   * カウントダウン開始（最初の位置を完全ロード ＆ 3, 2, 1, GO）
-   */
   private beginCountdownSequence(): void {
     this.isCountingDown = true;
     this.countdownTimer = 0;
     this.countdownStep = 0;
 
-    // ★前方の障害物・コイン・ギミックを即座に事前スポーン＆ロード
-    // （カウントダウン開始時に前方の視界がすでに準備できているようにするため。
-    //   「追われる」導入演出が終わった直後＝先生が廊下からいなくなった後に行うことで貫通を防ぐ）
+    // 導入演出の先生が去った直後に前方障害物を事前配置し、カウントダウン中の視界を整える
     this.obstacleManager.update(0, this.START_SPEED, 0, true);
 
-    // カメラ位置・姿勢を最初のスタート位置（X:0, Y:1.55, Z:0 正面向き）に即座にロード
     this.camera.position.set(0, 1.55, 0);
     this.camera.rotation.set(0, 0, 0);
     this.camera.lookAt(0, 1.51, -25);
     this.camera.fov = 78;
     this.camera.updateProjectionMatrix();
 
-    // 手元アーム初期化・表示（最初の構え位置にセット）
     this.fpArms.reset();
     this.fpArms.group.visible = true;
     this.fpArms.update(0, 0, 0, false, false, this.bombStock);
 
-    // 描画ループ中の初回コンパイル(フリーズ)を避けるため、現在シーンのシェーダーを事前に非同期コンパイルしておく
-    this.balancePointLights();   // 光の数を、描画のときと同じにそろえてからコンパイルする(そろえないと、別の光の数のシェーダが17個作られ、描画のたびに作り直される)
+    // 光源数を描画時と揃えてから非同期コンパイルし、ループ中の初回コンパイル落ちを防ぐ
+    this.balancePointLights();
     this.renderer.compileAsync(this.scene, this.camera).catch(() => {});
 
-    // 最初の位置で初期描画を実行（事前ロードされた障害物・コインが視界に描画される）
     this.renderFrame();
   }
 
   private updateCountdown(dt: number): void {
     this.countdownTimer += dt;
     this.corridor.update(0, dt);
-    this.player.update(dt, 15, false); // その場でスタート構え
+    this.player.update(dt, 15, false);
     this.particleSystem.update(dt, 0, 0);
     this.fpArms.update(dt, 0, 0, false, false, this.bombStock);
     this.updateCamera(dt);
 
-    // ★カウントダウン中も前方の障害物やコインのアニメーション（自転・浮遊・パトロール）をリアルタイム更新！
     this.obstacleManager.update(0, this.START_SPEED, dt, true);
 
     if (this.countdownStep === 0 && this.countdownTimer >= 0.45) {
@@ -1086,9 +1006,6 @@ class Game {
     }
   }
 
-  /**
-   * ゲーム開始（デモ走行または直接開始）
-   */
   private startGame(isDemo: boolean): void {
     this.state = isDemo ? GameState.DEMO : GameState.PLAYING;
     if (!isDemo) { mountPlayGuide(); reportRoundStart(); }
@@ -1124,14 +1041,12 @@ class Game {
     this.player.reset();
     this.obstacleManager.update(0, this.START_SPEED, 0, true);
 
-    // カメラ位置・姿勢を最初のスタート位置に初期化
     this.camera.position.set(0, 1.55, 0);
     this.camera.rotation.set(0, 0, 0);
     this.camera.lookAt(0, 1.51, -25);
     this.camera.fov = 78;
     this.camera.updateProjectionMatrix();
 
-    // 手元アーム初期化・表示
     this.fpArms.reset();
     this.fpArms.group.visible = true;
     this.fpArms.update(0, 0, 0, false, false, 3);
@@ -1177,7 +1092,6 @@ class Game {
     this.removeClearOutroProps();
   }
 
-  /** クリア演出の校門・出口・校庭を片付け、廊下の切り落としを解除する */
   private removeClearOutroProps(): void {
     if (this.clearGate) {
       this.scene.remove(this.clearGate);
@@ -1197,18 +1111,15 @@ class Game {
     this.powerUps = [];
   }
 
-  /**
-   * 指定のレーン・Z座標付近が、既存の障害物やゴールドコインと重なっていないか判定
-   */
   private isPowerUpSpotClear(lane: LaneIndex, z: number): boolean {
-    const clearance = 4.0; // 前後方向の安全マージン
+    const clearance = 4.0;
     const laneX = LANE_COORDINATES[lane];
 
     for (const obs of this.obstacleManager.getObstacles()) {
       if (obs.isDestroyed) continue;
       if (Math.abs(obs.z - z) >= clearance) continue;
 
-      // 全レーン封鎖ギミック（ジャンプ/スライド/爆破強制エリア）はレーンに関係なく常にブロック
+      // 全レーン封鎖ギミックとはレーンを問わず重複させない
       if (
         obs.type === ObstacleType.GIMMICK_JUMP ||
         obs.type === ObstacleType.GIMMICK_SLIDE ||
@@ -1233,10 +1144,6 @@ class Game {
     return true;
   }
 
-  /**
-   * 無敵パワーアップ（青き稲妻オーラ）を前方のスポーン。
-   * 他の障害物・ゴールドコインと重ならない空いたレーン/位置を探して配置する
-   */
   private spawnPowerUp(): void {
     const baseZ = this.player.group.position.z - 85;
 
@@ -1245,7 +1152,7 @@ class Game {
     let found = false;
 
     for (let attempt = 0; attempt < 6 && !found; attempt++) {
-      const z = baseZ - attempt * 6; // 空きが見つからなければ少しずつ奥へずらす
+      const z = baseZ - attempt * 6;
       const laneOrder = ([0, 1, 2] as LaneIndex[]).sort(() => Math.random() - 0.5);
       for (const lane of laneOrder) {
         if (this.isPowerUpSpotClear(lane, z)) {
@@ -1258,7 +1165,6 @@ class Game {
     }
 
     if (!found) {
-      // 万一すべて埋まっていた場合は、十分に距離を離した安全な位置へ配置
       chosenLane = 1;
       chosenZ = baseZ - 40;
     }
@@ -1268,9 +1174,6 @@ class Game {
     this.powerUps.push(powerUp);
   }
 
-  /**
-   * メインループ
-   */
   private loop = (): void => {
     requestAnimationFrame(this.loop);
 
@@ -1279,7 +1182,7 @@ class Game {
 
     const input = this.inputManager.update(rawDelta);
 
-    // ポーズ中は進めない(描画だけ続ける)
+    // ポーズ中は進行を止め、描画だけ維持する
     if (this.pause.isOpen) {
       this.renderFrame();
       return;
@@ -1287,21 +1190,18 @@ class Game {
 
     this.checkAttractMode(input);
 
-    // ゲーム開始前のアクティブチュートリアル中
     if (this.inTutorial) {
       this.updateTutorial(rawDelta, input);
       this.renderFrame();
       return;
     }
 
-    // カウントダウン前「追われる」導入演出の実行中
     if (this.isPreChase) {
       this.updatePreChase(rawDelta);
       this.renderFrame();
       return;
     }
 
-    // カウントダウンシーケンス実行中
     if (this.isCountingDown) {
       this.updateCountdown(rawDelta);
       this.renderFrame();
@@ -1341,7 +1241,6 @@ class Game {
 
   private updateTitle(_dt: number, input: GameInputState): void {
     this.fpArms.group.visible = false;
-    // タイトル画面中も背後の廊下がゆったり奥へとスクロール（夕暮れの廊下ステージを背景に美しく見せる）
     this.titleScrollZ -= 8 * _dt;
     this.corridor.update(this.titleScrollZ, _dt);
     this.obstacleManager.update(this.titleScrollZ, 8, _dt, true);
@@ -1356,13 +1255,12 @@ class Game {
 
   private updateResult(dt: number, input: GameInputState): void {
     this.fpArms.group.visible = false;
-    // リザルト画面中も散乱した破片やパーティクルの物理運動・ステージ光を更新
     this.particleSystem.update(dt, this.player.group.position.z, 0);
     this.corridor.update(this.player.group.position.z, dt);
 
     if (this.isNameEntryOpen) return;
 
-    // 移動は受付待ちの間も効かせる(確定だけ誤爆防止で待たせる)
+    // 移動は受付待ちの間も効かせ、確定のみ誤爆防止で待機する
     for (const dir of input.menuNav) {
       this.resultFocus = (this.resultFocus + dir + 3) % 3;
       this.updateResultFocus();
@@ -1379,27 +1277,22 @@ class Game {
         returnToHub();
       }
     } else if (input.cancel) {
-      this.showTitle(); // 結果画面の Backspace は、タイトルへ
+      this.showTitle();
     }
   }
 
-  /**
-   * 通常プレイ更新
-   */
   private updatePlaying(dt: number, input: GameInputState): void {
-    // クリア（校門突破）演出中: 校門を抜けて走り去るカットシーン
     if (this.isClearOutro) {
       this.updateClearOutro(dt);
       return;
     }
 
-    // GODモード(ベンチのみ): 無敵が切れないよう残り時間を補充し続ける
+    // ベンチマーク用無敵モードでは無敵時間を補充し続ける
     if (this.godMode) {
       if (!this.player.isInvincible) this.uiManager.triggerInvincibleStart();
       if (this.player.getInvincibleRemaining() < 5.0 || !this.player.isInvincible) this.player.triggerInvincible(10.0);
     }
 
-    // 激突・床倒れ込みシーケンス中（カメラが床へ倒れ込み、スローモーションで減速）
     if (this.isFallingDeath) {
       this.deathFallTimer += dt;
       this.currentSpeed = Math.max(0, this.currentSpeed - 60 * dt);
@@ -1420,11 +1313,9 @@ class Game {
       return;
     }
 
-    // 1. タイムカウントダウン (90秒)
     this.scoreData.timeRemaining -= dt;
     const elapsedTime = 90.0 - this.scoreData.timeRemaining;
 
-    // 1.5 無敵パワーアップの出現判定（1回のゲームで必ず2回だけ出現）
     if (
       this.powerUpSpawnIndex < this.POWERUP_SPAWN_TIMES.length &&
       elapsedTime >= this.POWERUP_SPAWN_TIMES[this.powerUpSpawnIndex]
@@ -1433,13 +1324,10 @@ class Game {
       this.powerUpSpawnIndex++;
     }
 
-    // 2. 連続加速計算（初速25.0m/sから最高速55.6m/sまで滑らかに加速）
     const t = Math.min(1.0, Math.max(0.0, elapsedTime / 90.0));
-    // 進行割合カーブ: 前半から小気味よく加速し、後半は加速度的に猛スピード化
     const speedCurve = 0.55 * t + 0.45 * (t * t);
     this.currentSpeed = this.START_SPEED + (this.MAX_SPEED - this.START_SPEED) * speedCurve;
 
-    // 節目（150km/h, 200km/h）での加速警報音 & 画面シェイク
     const speedKmh = this.currentSpeed * 3.6;
     if (!this.speedMilestone150 && speedKmh >= 150) {
       this.speedMilestone150 = true;
@@ -1454,21 +1342,18 @@ class Game {
 
     this.soundSystem.setSpeedFactor(this.currentSpeed / this.START_SPEED);
 
-    // 3. タイムアップ判定 (90秒完走 = 校門突破・脱出成功！)
     if (this.scoreData.timeRemaining <= 0) {
       this.scoreData.timeRemaining = 0;
       this.beginClearOutro();
       return;
     }
 
-    // 3.5 残り3秒を切った時点で、新規障害物のスポーンを止め、その奥に「廊下の出口と校庭・校門」を事前配置する
+    // 残り 3 秒で新規障害物を止め、時間切れ前に出口と校門を視界の奥へ事前配置する
     if (this.scoreData.timeRemaining <= 3.0 && !this.clearExit) {
       const zeroTimeZ = this.player.group.position.z - this.currentSpeed * this.scoreData.timeRemaining;
       this.spawnClearYardAt(zeroTimeZ);
     }
 
-    // 4. プレイヤー入力処理
-    // レーン移動（地上でも空中でも可能）
     if (input.laneLeft) {
       if (this.player.moveLeft()) {
         this.soundSystem.playStep();
@@ -1480,24 +1365,20 @@ class Game {
       }
     }
 
-    // ジャンプアクション
     if (input.jump) {
       if (this.player.jump()) {
         this.soundSystem.playJump();
       }
     }
 
-    // スライディング音
     if (input.slide && !this.player.isSliding && !this.player.isJumping) {
       this.soundSystem.playSlide();
     }
 
-    // 5. 統合投擲攻撃（Enter / ボタン1：手裏剣・辞書ボムをランダム発射）
     if (input.attack || input.shootShuriken || input.throwBomb) {
       this.performRandomAttack();
     }
 
-    // 8. プレイヤー前進 & 走行距離・スコア加算
     const moveZ = -this.currentSpeed * dt;
     this.player.group.position.z += moveZ;
     this.scoreData.distance += Math.abs(moveZ);
@@ -1505,19 +1386,16 @@ class Game {
     const comboMultiplier = 1.0 + Math.min(5.0, this.scoreData.combo * 0.1);
     this.scoreData.score += this.currentSpeed * 4 * comboMultiplier * dt;
 
-    // プレイヤー更新
     this.player.update(dt, this.currentSpeed, input.slide);
 
     if (this.player.isSliding) {
       this.particleSystem.spawnSlideParticles(this.player.group.position);
     }
 
-    // 9. ワールド＆障害物更新
     this.corridor.update(this.player.group.position.z, dt);
     this.obstacleManager.update(this.player.group.position.z, this.currentSpeed, dt, false, this.scoreData.timeRemaining > 3.0);
     this.updateClearYard();
 
-    // 9.5 無敵パワーアップの更新 ＆ 通過済みクリーンアップ
     this.powerUpClock += dt;
     for (let i = this.powerUps.length - 1; i >= 0; i--) {
       const p = this.powerUps[i];
@@ -1528,18 +1406,14 @@ class Game {
       }
     }
 
-    // 10. 武器更新 & 衝突判定
     this.updateProjectiles(dt);
     this.checkCollisions();
 
-    // 10.5 無敵状態の演出更新（青い追従ライト・オーラトレイル・HUDタイマー）
     this.updateInvincibleEffects();
 
-    // 11. パーティクル更新
     const speedRatio = this.currentSpeed / this.START_SPEED;
     this.particleSystem.update(dt, this.player.group.position.z, speedRatio);
 
-    // 12. 手元アーム更新（ハンドボブ、スライディング、ジャンプ浮遊）
     this.fpArms.update(
       dt,
       this.player.runCycle,
@@ -1549,7 +1423,6 @@ class Game {
       this.bombStock
     );
 
-    // 13. HUD更新
     const reloadProgress = this.bombStock < 3 ? this.bombReloadTimer / this.BOMB_RELOAD_INTERVAL : 1.0;
     this.uiManager.updateHUD(
       this.scoreData.score,
@@ -1561,18 +1434,13 @@ class Game {
     );
   }
 
-  /**
-   * デモ走行（アトラクトモード）の更新：極限精度の神AI操縦
-   */
   private updateDemo(dt: number, input: GameInputState): void {
-    // デモ走行中に何らかの入力があった場合は、そのままゲーム開始はせずタイトル画面へ戻す
+    // デモ走行中の入力は直接ゲーム開始せずタイトル画面へ戻す
     if (input.anyKey || input.startOrRetry || input.attack || input.shootShuriken || input.throwBomb || input.jump) {
       this.showTitle();
       return;
     }
 
-    // デモは死亡・タイムアップ判定が無いため、一定時間で必ずクリーンに再スタートする
-    // （放置時のスコア・コンボ無限増加、障害物Zドリフトの蓄積による重量化を防止）
     this.demoElapsedTime += dt;
     if (this.demoElapsedTime >= this.DEMO_DURATION) {
       this.startGame(true);
@@ -1585,7 +1453,6 @@ class Game {
     const playerX = this.player.currentX;
     const currentLane = this.player.lane;
 
-    // 前方 45m 以内の未破壊障害物を Z降順（手前から奥）で取得
     const upcoming = this.obstacleManager.getObstacles()
       .filter(o => !o.isDestroyed && o.z < playerZ && o.z > playerZ - 48)
       .sort((a, b) => b.z - a.z);
@@ -1593,12 +1460,8 @@ class Game {
     let aiSlide = false;
     let needAttack = false;
 
-    // ----------------------------------------------------
-    // 1. 各レーンの危険度 ＆ 魅力度評価（神AIレーンナビゲーション）
-    // ----------------------------------------------------
-    const laneScores = [0, 0, 0]; // 低いほど安全かつ取りたいレーン
+    const laneScores = [0, 0, 0]; // 低い値ほど優先レーン
 
-    // 1-1. 障害物による危険度ペナルティ
     for (const obs of upcoming) {
       const dist = playerZ - obs.z;
       if (dist <= 0 || dist > 42) continue;
@@ -1606,28 +1469,24 @@ class Game {
       const weight = Math.max(1, (42 - dist) / 5);
 
       if (obs.type === ObstacleType.TEACHER) {
-        // 先生は絶対に破壊不可！先生の現在X座標に近いレーンは超危険
         const tX = obs.group.position.x;
         for (let l = 0; l < 3; l++) {
           const lX = (l - 1) * 3;
           const distToTeacher = Math.abs(lX - tX);
           if (distToTeacher < 2.0) {
-            laneScores[l] += 600 * weight; // 先生の真正面は絶対回避
+            laneScores[l] += 600 * weight;
           } else if (distToTeacher < 3.5) {
             laneScores[l] += 200 * weight;
           }
         }
       } else if (obs.type === ObstacleType.FIRE) {
-        // 猛火/火災: 破壊不能・飛び越え不能（完全迂回必須！）
         laneScores[obs.lane] += 550 * weight;
       } else if (
         obs.type === ObstacleType.GIMMICK_JUMP ||
         obs.type === ObstacleType.GIMMICK_SLIDE ||
         obs.type === ObstacleType.GIMMICK_BOMB
       ) {
-        // 全レーン共通ギミック
       } else {
-        // 特定レーンの通常障害物
         const obsLane = obs.lane;
         if (obsLane >= 0 && obsLane < 3) {
           laneScores[obsLane] += 40 * weight;
@@ -1635,30 +1494,26 @@ class Game {
       }
     }
 
-    // 1-2. ゴールドコイン（高得点アイテム）による魅力度ボーナス（マイナス点＝超優先）
     const upcomingCoins = this.obstacleManager.getCoins()
       .filter(c => !c.isCollected && c.mesh.position.z < playerZ && c.mesh.position.z > playerZ - 38);
 
     for (const coin of upcomingCoins) {
       const dist = playerZ - coin.mesh.position.z;
       const coinWeight = Math.max(1, (38 - dist) / 4);
-      laneScores[coin.lane] -= 90 * coinWeight; // コインのあるレーンへ強く引き寄せる！
+      laneScores[coin.lane] -= 90 * coinWeight;
     }
 
-    // ----------------------------------------------------
-    // 2. 最適レーンへのスラローム移動判定（神AI）
-    // ----------------------------------------------------
     let bestLane = currentLane;
     let lowestScore = laneScores[currentLane];
 
     for (let l = 0; l < 3; l++) {
-      if (laneScores[l] < lowestScore - 25) { // 25pt以上の明確なメリット・回避理由があれば即座に移動
+      // チャタリング防止のため 25pt 以上の差がある場合のみレーン変更する
+      if (laneScores[l] < lowestScore - 25) {
         lowestScore = laneScores[l];
         bestLane = l as LaneIndex;
       }
     }
 
-    // 先生が近接している場合の強制退避
     const nearTeacher = upcoming.find(o => o.type === ObstacleType.TEACHER && (playerZ - o.z) < 32);
     if (nearTeacher) {
       const tX = nearTeacher.group.position.x;
@@ -1669,32 +1524,25 @@ class Game {
       }
     }
 
-    // 猛火が近接している場合の強制退避
     const nearFire = upcoming.find(o => o.type === ObstacleType.FIRE && o.lane === currentLane && (playerZ - o.z) < 28);
     if (nearFire) {
       const safeLanes = ([0, 1, 2] as LaneIndex[]).filter(l => l !== currentLane);
       bestLane = safeLanes.sort((a, b) => laneScores[a] - laneScores[b])[0];
     }
 
-    // レーン移動の実行
     if (bestLane < currentLane) {
       this.player.moveLeft();
     } else if (bestLane > currentLane) {
       this.player.moveRight();
     }
 
-    // ----------------------------------------------------
-    // 3. 飛来する出席簿（飛び道具）の確実迎撃 ＆ 回避
-    // ----------------------------------------------------
     for (const proj of this.teacherProjectiles) {
       if (proj.isDead) continue;
       const distZ = playerZ - proj.mesh.position.z;
       if (distZ > 0 && distZ < 30) {
         const diffX = Math.abs(proj.mesh.position.x - playerX);
         if (diffX < 2.0) {
-          // 正面から飛来：即座に迎撃連射！
           needAttack = true;
-          // 至近距離（12m未満）なら緊急サイドステップ
           if (distZ < 12) {
             if (currentLane === 1) {
               if (laneScores[0] <= laneScores[2]) this.player.moveLeft();
@@ -1709,49 +1557,40 @@ class Game {
       }
     }
 
-    // ----------------------------------------------------
-    // 4. 全障害物・ギミックへの精密アクション（ジャンプ・スライド・撃破）
-    // ----------------------------------------------------
     for (const obs of upcoming) {
       const dist = playerZ - obs.z;
       if (dist <= 0) continue;
 
       const isSameLane = obs.lane === currentLane || Math.abs(obs.group.position.x - playerX) < 1.8;
 
-      // 4-1. 看板くぐり抜け（通過完了までスライディングを確実に維持）
       if (obs.type === ObstacleType.HANGING_SIGN && isSameLane) {
         if (dist < 22 && dist > -1.5) {
           aiSlide = true;
         }
       }
 
-      // 4-2. 全レーン封鎖スライディング（低シャッター/横断幕）
       if (obs.type === ObstacleType.GIMMICK_SLIDE) {
         if (dist < 24 && dist > -1.5) {
           aiSlide = true;
         }
       }
 
-      // 4-3. 全レーン封鎖ジャンプ（跳び箱/低障害物）
       if (obs.type === ObstacleType.GIMMICK_JUMP) {
         if (dist < 15 && dist > 3.0 && !this.player.isJumping) {
           this.player.jump();
         }
       }
 
-      // 4-4. 全レーン封鎖バリケード（巨大ダンボール壁）
       if (obs.type === ObstacleType.GIMMICK_BOMB) {
         if (dist < 32 && dist > 1.0) {
           needAttack = true;
         }
       }
 
-      // 4-5. 暴走配膳台（超高速突進）
       if (obs.type === ObstacleType.CHARGING_CART) {
         if (isSameLane) {
           if (dist < 35) {
             needAttack = true;
-            // 接近したら安全な隣レーンへスマートにサイドステップ
             if (dist < 20) {
               if (currentLane === 1) {
                 if (laneScores[0] <= laneScores[2]) this.player.moveLeft();
@@ -1766,35 +1605,30 @@ class Game {
         }
       }
 
-      // 4-6. 倒壊ロッカー
       if (obs.type === ObstacleType.FALLING_LOCKER && isSameLane) {
         if (dist < 28) {
-          needAttack = true; // 倒れる前に攻撃で粉砕
+          needAttack = true;
           if (dist < 16 && !this.player.isJumping) {
-            this.player.jump(); // 倒れた場合は華麗に跳び越える
+            this.player.jump();
           }
         }
       }
 
-      // 4-7. バウンドボール ＆ 清掃ポリッシャー（横移動ギミック）
       if (
         (obs.type === ObstacleType.BOUNCING_BALL || obs.type === ObstacleType.SWEEPING_POLISHER) &&
         dist < 32
       ) {
-        // 自機とのX距離が縮まってきたら積極迎撃
         if (Math.abs(obs.group.position.x - playerX) < 2.4) {
           needAttack = true;
         }
       }
 
-      // 4-8. 机・椅子、ロッカー・跳び箱（通常障害物）
       if (
         (obs.type === ObstacleType.DESK_CHAIR || obs.type === ObstacleType.LOCKER_VAULT) &&
         isSameLane &&
         dist < 30
       ) {
         if (obs.type === ObstacleType.DESK_CHAIR && dist < 14 && dist > 3.0 && !this.player.isJumping) {
-          // 机・椅子は華麗に跳び越えて空中アイテムを回収！
           if (Math.random() < 0.5) {
             this.player.jump();
           } else {
@@ -1806,12 +1640,9 @@ class Game {
       }
     }
 
-    // ----------------------------------------------------
-    // 5. 攻撃の実行（神速テンポ連射）
-    // ----------------------------------------------------
     if (needAttack && this.demoAttackTimer <= 0) {
       this.performRandomAttack();
-      this.demoAttackTimer = 0.14; // クールダウン0.14秒でリズミカルに連射
+      this.demoAttackTimer = 0.14;
     }
 
     this.currentSpeed = 32.0;
@@ -1829,7 +1660,6 @@ class Game {
     this.checkCollisions();
     this.particleSystem.update(dt, this.player.group.position.z, 1.0);
 
-    // デモ走行中の手元アーム更新
     this.fpArms.update(
       dt,
       this.player.runCycle,
@@ -1857,9 +1687,6 @@ class Game {
     );
   }
 
-  /**
-   * 統合投擲攻撃：手裏剣または辞書ボムをランダムで射出
-   */
   private performRandomAttack(): void {
     if (Math.random() < 0.5) {
       this.spawnShuriken();
@@ -1925,7 +1752,6 @@ class Game {
       }
     }
 
-    // 先生の出席簿（飛び道具）
     const playerZ = this.player.group.position.z;
     for (let i = this.teacherProjectiles.length - 1; i >= 0; i--) {
       const proj = this.teacherProjectiles[i];
@@ -1938,9 +1764,6 @@ class Game {
     }
   }
 
-  /**
-   * 百科事典ボム爆発（画面フラッシュではなく、着弾地点を大爆発させる）
-   */
   private triggerBombExplosion(blastCenter: THREE.Vector3, radius: number): void {
     this.triggerScreenShake(1.25, 0.55);
     this.soundSystem.playHugeExplosion();
@@ -1955,7 +1778,6 @@ class Game {
       const obsPos = obs.group.position;
       const dist = obsPos.distanceTo(blastCenter);
 
-      // 強制バリケードまたは通常障害物
       if (dist <= radius || (obs.type === ObstacleType.GIMMICK_BOMB && Math.abs(obs.z - blastCenter.z) < 5.0)) {
         if (
           obs.type === ObstacleType.TEACHER ||
@@ -1964,7 +1786,7 @@ class Game {
           obs.type === ObstacleType.GIMMICK_JUMP ||
           obs.type === ObstacleType.HANGING_SIGN
         ) {
-          continue; // 先生、猛火、スライディング強制、看板、ジャンプ強制は爆風で破壊不可！
+          continue;
         }
 
         this.destroyObstacle(obs, true);
@@ -1972,7 +1794,6 @@ class Game {
       }
     }
 
-    // 先生の出席簿も爆風で吹き飛ばす
     for (let i = this.teacherProjectiles.length - 1; i >= 0; i--) {
       const proj = this.teacherProjectiles[i];
       if (proj.mesh.position.distanceTo(blastCenter) <= radius) {
@@ -1992,8 +1813,7 @@ class Game {
   private destroyObstacle(obs: Obstacle, isBomb: boolean, forced: boolean = false): void {
     if (obs.isDestroyed) return;
 
-    // スライディング強制エリアや先生は通常時は破壊不可
-    // （無敵パワーアップ中の forced=true の場合は例外なく破壊できる）
+    // 通常破壊不可の障害物も無敵突撃（forced=true）時のみ破壊を許可する
     if (
       !forced &&
       (
@@ -2006,11 +1826,9 @@ class Game {
       return;
     }
 
-    // 物理崩壊エフェクト（全構成パーツが分解して床にガラガラと崩れ落ちる！）
     this.particleSystem.spawnObstacleCrumble(obs.group, isBomb || forced);
 
     if (forced && obs.type === ObstacleType.TEACHER) {
-      // 無敵状態でのみ許される、生活指導の先生への突撃粉砕（爽快な特大ボーナス！）
       this.soundSystem.playLockerBreak();
       this.particleSystem.spawnLockerBreak(obs.group.position);
       this.scoreData.score += 1500 * (1 + Math.min(5.0, this.scoreData.combo * 0.1));
@@ -2041,7 +1859,6 @@ class Game {
       this.scoreData.score += 800 * (1 + Math.min(5.0, this.scoreData.combo * 0.1));
       this.scoreData.destroyedCount++;
     } else if (obs.type === ObstacleType.CHARGING_CART) {
-      // 暴走配膳台をボムで粉砕（高得点！）
       this.soundSystem.playLockerBreak();
       this.particleSystem.spawnBombExplosion(obs.group.position, this.camera.position);
       this.scoreData.score += 1200 * (1 + Math.min(5.0, this.scoreData.combo * 0.1));
@@ -2066,14 +1883,9 @@ class Game {
     this.obstacleManager.removeObstacle(obs);
   }
 
-  /**
-   * 衝突判定システム
-   * 【一撃死の厳格化】接触した瞬間に即座にゲーム終了
-   */
   private checkCollisions(): void {
     const playerBox = this.player.getBoundingBox();
 
-    // 0. ゴールドコイン（高得点アイテム）の回収判定
     const coins = this.obstacleManager.getCoins();
     for (const coin of coins) {
       if (coin.isCollected) continue;
@@ -2096,7 +1908,6 @@ class Game {
 
       const obsBox = obs.boundingBox;
 
-      // 1. 単語帳シュリケン vs 障害物
       for (const card of this.wordCards) {
         if (card.isDead) continue;
         if (card.boundingBox.intersectsBox(obsBox)) {
@@ -2114,14 +1925,12 @@ class Game {
             this.destroyObstacle(obs, false);
             this.addCombo();
           } else {
-            // 先生、看板、ジャンプ/スライド専用ギミック等には弾かれる
             this.particleSystem.spawnDeskBreak(card.mesh.position);
           }
           break;
         }
       }
 
-      // 2. 百科事典ボム直撃
       for (const bomb of this.dictionaryBombs) {
         if (bomb.isExploded) continue;
         if (bomb.boundingBox.intersectsBox(obsBox)) {
@@ -2130,7 +1939,6 @@ class Game {
         }
       }
 
-      // 3. 看板くぐり抜け判定
       if (obs.type === ObstacleType.HANGING_SIGN && !obs.hasDodged) {
         if (this.player.group.position.z < obs.z && this.player.lane === obs.lane) {
           if (this.player.isSliding) {
@@ -2143,12 +1951,9 @@ class Game {
         }
       }
 
-      // 4. 強制ギミック通過判定
-      // 4-1. ジャンプ強制エリア: 飛び越えたか？
       if (obs.type === ObstacleType.GIMMICK_JUMP && !obs.hasDodged) {
         if (this.player.group.position.z < obs.z) {
           if (this.player.posY >= 0.95) {
-            // ジャンプで跳び越え成功！
             obs.hasDodged = true;
             this.scoreData.score += 600 * (1 + Math.min(5.0, this.scoreData.combo * 0.1));
             this.soundSystem.playSignDodge();
@@ -2157,7 +1962,6 @@ class Game {
         }
       }
 
-      // 4-2. スライディング強制エリア: 潜り抜けたか？
       if (obs.type === ObstacleType.GIMMICK_SLIDE && !obs.hasDodged) {
         if (this.player.group.position.z < obs.z) {
           if (this.player.isSliding) {
@@ -2169,20 +1973,15 @@ class Game {
         }
       }
 
-      // 5. プレイヤー vs 障害物の衝突（【一撃死】）
-      // ジャンプ強制エリアで十分高く飛んでいる場合は衝突判定をスキップ
       if (obs.type === ObstacleType.GIMMICK_JUMP && this.player.posY >= 0.95) {
         continue;
       }
-      // スライディング強制エリアでスライディングしていれば衝突スキップ
       if (obs.type === ObstacleType.GIMMICK_SLIDE && this.player.isSliding) {
         continue;
       }
-      // 看板でスライディングしていれば衝突スキップ
       if (obs.type === ObstacleType.HANGING_SIGN && this.player.isSliding) {
         continue;
       }
-      // 倒壊ロッカー: 倒れた後はジャンプで跳び越え可能！
       if (obs.type === ObstacleType.FALLING_LOCKER && (obs.isFallen || (obs.fallAngle ?? 0) >= Math.PI / 2)) {
         if (this.player.posY >= 0.75) {
           if (!obs.hasDodged && this.player.group.position.z < obs.z) {
@@ -2194,7 +1993,6 @@ class Game {
           continue;
         }
       }
-      // バウンドボール: ボールが上空に浮いている時はスライディングで下をくぐり抜け可能！
       if (obs.type === ObstacleType.BOUNCING_BALL && (obs.ballY ?? 0) >= 1.2 && this.player.isSliding) {
         if (!obs.hasDodged && this.player.group.position.z < obs.z) {
           obs.hasDodged = true;
@@ -2207,7 +2005,6 @@ class Game {
 
       if (playerBox.intersectsBox(obsBox)) {
         if (this.player.isInvincible) {
-          // 無敵パワーアップ中：例外なく、触れただけで粉砕！
           this.destroyObstacle(obs, false, true);
           this.addCombo();
           continue;
@@ -2217,7 +2014,6 @@ class Game {
       }
     }
 
-    // 6. 単語帳シュリケン vs 先生の出席簿（相殺撃ち落とし）
     for (const card of this.wordCards) {
       if (card.isDead) continue;
       for (const proj of this.teacherProjectiles) {
@@ -2234,7 +2030,6 @@ class Game {
       }
     }
 
-    // 7. 先生の出席簿 vs プレイヤー（直撃・即死）
     for (const proj of this.teacherProjectiles) {
       if (proj.isDead) continue;
       if (playerBox.intersectsBox(proj.boundingBox)) {
@@ -2242,7 +2037,6 @@ class Game {
         this.scene.remove(proj.mesh);
 
         if (this.player.isInvincible) {
-          // 無敵パワーアップ中：出席簿すら触れただけで粉砕！
           this.addCombo();
           this.soundSystem.playDeskBreak();
           this.particleSystem.spawnDeskBreak(proj.mesh.position);
@@ -2254,7 +2048,6 @@ class Game {
       }
     }
 
-    // 8. 無敵パワーアップ（青き稲妻オーラ）の獲得判定
     for (const p of this.powerUps) {
       if (p.isCollected) continue;
       if (playerBox.intersectsBox(p.boundingBox)) {
@@ -2269,10 +2062,6 @@ class Game {
     }
   }
 
-  /**
-   * 【一撃死（即死ゲームオーバー）】
-   * 障害物や敵攻撃に一度でも接触した瞬間、スローモーション爆散＋激しい揺れとともに手元が吹き飛び床へ倒れ込む
-   */
   private triggerFatalDeath(obs?: Obstacle): void {
     if (this.state === GameState.DEMO) {
       this.player.triggerInvincible(1.2);
@@ -2283,26 +2072,20 @@ class Game {
     this.lastDeathCause = obs ? (OBSTACLE_DEATH_LABELS[obs.type] ?? '障害物に激突') : '出席簿(先生の攻撃)';
     reportDeathPoint('corridor', this.scoreData.distance, this.player.currentX, this.lastDeathCause);
 
-    // 1. スローモーション効果
     this.timeScale = 0.25;
     this.isFallingDeath = true;
     this.deathFallTimer = 0;
 
-    // 2. 致命的激突音
     this.soundSystem.playFatalCrash();
 
-    // 3. 画面の激しい揺れ ＆ 赤色フラッシュ
     this.triggerScreenShake(2.5, 0.9);
     this.uiManager.triggerRedFlash();
 
-    // 4. 手元アームが吹き飛ぶ
     this.fpArms.triggerCrash();
 
-    // 5. 主人公の文房具・教科書・ノート激突散乱エフェクト
     this.particleSystem.spawnPlayerShatter(this.camera.position, this.player.group);
     this.player.setVisible(false);
 
-    // 6. 障害物も粉砕（破壊不可な障害物はそのまま）
     if (
       obs &&
       obs.type !== ObstacleType.TEACHER &&
@@ -2315,11 +2098,6 @@ class Game {
     }
   }
 
-  /**
-   * 無敵パワーアップ状態の演出更新
-   * 青い追従ポイントライト・オーラトレイル・HUDカウントダウンを管理し、
-   * 状態終了の瞬間にバナー・ビネットを片付けてパワーダウン音を鳴らす
-   */
   private updateInvincibleEffects(): void {
     const isInvincible = this.player.isInvincible;
 
@@ -2367,11 +2145,7 @@ class Game {
     this.shakeDuration = Math.max(this.shakeDuration, duration);
   }
 
-  /**
-   * 一人称カメラ更新（目線高さ、レーン移動追従、ジャンプ・スライド、ヘッドボブ、バンク角、倒れ込み）
-   */
   private updateCamera(dt: number): void {
-    // 激突床倒れ込み演出（Y: 0.22m付近へ落下、ロール・ピッチが傾いて床に横倒し・仰向けになる）
     if (this.isFallingDeath) {
       this.deathFallTimer += dt;
       const p = Math.min(1.0, this.deathFallTimer / 0.7);
@@ -2383,7 +2157,6 @@ class Game {
       this.camera.position.z = targetZ;
       this.camera.position.y = THREE.MathUtils.lerp(1.55, 0.22, fallEase);
 
-      // 床に頭を打って横倒しになる姿勢（ピッチ上向き + ロール大傾き）
       const fallPitch = THREE.MathUtils.lerp(-0.04, 0.42, fallEase);
       const fallRoll = THREE.MathUtils.lerp(0, 1.15, fallEase);
       const fallYaw = THREE.MathUtils.lerp(0, 0.35, fallEase);
@@ -2402,23 +2175,17 @@ class Game {
 
     const pPos = this.player.group.position;
 
-    // 1. 目線高さ計算:
-    // 通常: 1.55
-    // ジャンプ: 2.5付近 (Player.posYは最大約1.7〜1.8) -> 1.55 + posY * 0.58 ≒ 2.55
-    // スライディング: 0.65付近
     let targetY = 1.55;
     if (this.player.isSliding) {
       targetY = 0.65;
     } else if (this.player.isJumping) {
       targetY = 1.55 + this.player.posY * 0.58;
     } else {
-      // 歩行ヘッドボブ（走行テンポに応じた微小な上下揺れ）
       const bobIntensity = Math.min(1.0, this.currentSpeed / 35.0);
       const headBobY = Math.sin(this.player.runCycle * 2) * 0.03 * bobIntensity;
       targetY = 1.55 + headBobY;
     }
 
-    // 2. レーン移動（X軸）:
     const targetX = pPos.x;
     const targetZ = pPos.z;
 
@@ -2427,22 +2194,18 @@ class Game {
     this.camera.position.y += (targetY - this.camera.position.y) * Math.min(1.0, dt * 18);
     this.camera.position.z = targetZ;
 
-    // 3. 視野角 (FOV): 78〜84度に設定し、廊下の両壁や蛍光灯が後方に流れるスピード感を強調
     const speedRatio = Math.max(0, (this.currentSpeed - this.START_SPEED) / (this.MAX_SPEED - this.START_SPEED));
     const targetFov = 78 + speedRatio * 6.0;
     this.camera.fov += (targetFov - this.camera.fov) * Math.min(1.0, dt * 6);
     this.camera.updateProjectionMatrix();
 
-    // 4. レーン移動時のバンク角（ロール傾き）
     const velX = (this.camera.position.x - prevCamX) / Math.max(0.001, dt);
     const bankRoll = -THREE.MathUtils.clamp(velX * 0.012, -0.1, 0.1);
 
-    // 視線の先（前方の廊下消失点）
     const lookTargetY = this.camera.position.y - 0.04;
     this.camera.lookAt(this.camera.position.x * 0.85, lookTargetY, this.camera.position.z - 25);
     this.camera.rotation.z += bankRoll;
 
-    // 5. スクリーンシェイク（爆発・激突時の揺れ）
     if (this.shakeDuration > 0) {
       this.shakeDuration -= dt;
       const offsetX = (Math.random() - 0.5) * this.shakeIntensity;
@@ -2457,9 +2220,6 @@ class Game {
     }
   }
 
-  /**
-   * クリア演出用の校門オブジェクトを生成（石の門柱・開いた鉄扉・ネームプレート・灯り）
-   */
   private createSchoolGate(): THREE.Group {
     const group = new THREE.Group();
 
@@ -2484,12 +2244,10 @@ class Game {
       cap.position.set(px, 3.72, 0);
       group.add(cap);
 
-      // ネームプレート（正面のみ）
       const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 1.5), nameplateMat);
       plate.position.set(px, 1.9, 0.46);
       group.add(plate);
 
-      // 門灯
       const lampBase = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 0.15, 8), capMat);
       lampBase.position.set(px, 3.95, 0);
       group.add(lampBase);
@@ -2501,7 +2259,6 @@ class Game {
       group.add(lampLight);
     }
 
-    // 左右へ開いた鉄扉（走り抜けやすいよう完全に開いた状態で配置）
     const gateLeafGeo = new THREE.BoxGeometry(1.7, 3.0, 0.06);
     const leftLeaf = new THREE.Mesh(gateLeafGeo, ironMat);
     leftLeaf.position.set(-4.15, 1.6, -1.65);
@@ -2516,14 +2273,11 @@ class Game {
     return group;
   }
 
-  /**
-   * クリア演出用の廊下の出口(玄関)と、その先に広がる校庭を生成（原点=出口の位置、奥がマイナスZ）
-   */
   private createClearExit(): THREE.Group {
     const group = new THREE.Group();
     const lambert = (color: number) => new THREE.MeshLambertMaterial({ color });
 
-    // 玄関の上の壁と柱（切り落とした廊下の断面を隠し、出口に見せる）
+    // クリップで切り落とした廊下断面を隠す玄関フレーム
     const wallMat = lambert(0xcfc3a8);
     const lintel = new THREE.Mesh(new THREE.BoxGeometry(10.4, 3.6, 0.5), wallMat);
     lintel.position.set(0, 5.7, 0);
@@ -2534,7 +2288,6 @@ class Game {
       group.add(post);
     }
 
-    // 校庭: 土のグラウンドを中央に、両脇は芝生
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(60, 260), lambert(0xd9bd8a));
     const grassMeshes: THREE.Mesh[] = [];
     const trees: THREE.Object3D[] = [];
@@ -2550,7 +2303,6 @@ class Game {
       grassMeshes.push(grass);
     }
 
-    // 校庭の両脇に並ぶ木
     const trunkMat = lambert(0x6b4a2e);
     const leafMat = lambert(0x4f9a3a);
     for (let i = 0; i < 12; i++) {
@@ -2570,7 +2322,6 @@ class Game {
     return group;
   }
 
-  /** 基準Z座標の先に廊下の出口・校庭・校門を生成して配置し、廊下を出口位置でクリップする */
   private spawnClearYardAt(baseZ: number): void {
     const exitZ = baseZ - this.CLEAR_EXIT_DISTANCE;
     this.clearExit = this.createClearExit();
@@ -2584,20 +2335,14 @@ class Game {
     this.scene.add(this.clearGate);
   }
 
-  /**
-   * クリア（校門突破）演出の開始。
-   * 残存する障害物を一掃して安全なまっすぐな廊下を作り、少し先に校門を配置。
-   * プレイヤーはラストスパートでそのまま校門を駆け抜け、演出後にリザルト画面へ。
-   */
   private beginClearOutro(): void {
-    // 残り3秒時点で事前生成済みの出口・校門があれば、位置ジャンプが起きないようそのまま引き継ぐ
+    // 残り 3 秒時点で事前生成済みの出口・校門があれば、位置ジャンプが起きないようそのまま引き継ぐ
     const preSpawnedExit = this.clearExit;
     const preSpawnedGate = this.clearGate;
     this.clearExit = null;
     this.clearGate = null;
 
-    // 残っている障害物・コイン・飛び道具を一掃し、安全に校門まで走り抜けられるようにする
-    // ※ clearProjectiles() は isClearOutro フラグ自体もリセットしてしまうため、必ず先に呼ぶこと
+    // clearProjectiles() が isClearOutro をリセットするため、フラグ設定より先に呼ぶ
     this.obstacleManager.reset();
     this.clearProjectiles();
 
@@ -2616,13 +2361,13 @@ class Game {
     this.soundSystem.playClearFanfare();
   }
 
-  /** 校庭がどこまで走っても続くように、地面をプレイヤーに追従させ、後ろへ抜けた木を前方へ送る */
+  /** 校庭が途切れないよう地面を追従させ、後方へ抜けた木を前方へ再利用する。 */
   private updateClearYard(): void {
     if (!this.clearExit) return;
     const { ground, grass, trees, treeSpan } = this.clearExit.userData as {
       ground: THREE.Mesh; grass: THREE.Mesh[]; trees: THREE.Object3D[]; treeSpan: number;
     };
-    const localZ = this.player.group.position.z - this.clearExit.position.z; // 出口からの位置(奥がマイナス)
+    const localZ = this.player.group.position.z - this.clearExit.position.z;
     const centerZ = Math.min(-130, localZ - 130);
     ground.position.z = centerZ;
     for (const g of grass) g.position.z = centerZ;
@@ -2631,13 +2376,9 @@ class Game {
     }
   }
 
-  /**
-   * クリア演出の毎フレーム更新（ラストスパートで校門を駆け抜け、外の光へ抜け出る）
-   */
   private updateClearOutro(dt: number): void {
     this.clearOutroTimer += dt;
 
-    // 最後の力を振り絞ってのラストスプリント
     this.currentSpeed = Math.min(this.MAX_SPEED * 1.15, this.currentSpeed + 30 * dt);
     const moveZ = -this.currentSpeed * dt;
     this.player.group.position.z += moveZ;
@@ -2649,8 +2390,6 @@ class Game {
     this.particleSystem.update(dt, this.player.group.position.z, this.currentSpeed / this.START_SPEED);
     this.fpArms.update(dt, this.player.runCycle, this.currentSpeed, false, false, this.bombStock);
 
-    // 校門を通過した瞬間、閉塞した廊下の夕焼けフォグから、抜け出た先の眩しい光へ切り替える
-    // 廊下の出口を抜けて外へ飛び出した瞬間
     if (this.clearExit && !this.clearGatePassed && this.player.group.position.z < this.clearExit.position.z) {
       this.clearGatePassed = true;
       this.uiManager.triggerWhiteFlash();
@@ -2671,15 +2410,12 @@ class Game {
     );
 
     if (this.clearOutroTimer >= this.CLEAR_OUTRO_DURATION) {
-      // 校庭と校門はそのまま残す(リザルトの背後で廊下に戻らないように)。片付けは再挑戦・タイトルに戻るとき
+      // リザルト背景で廊下へ戻らないよう校庭と校門は残し、再挑戦・タイトル遷移時に片付ける
       this.isClearOutro = false;
       this.finishGame(GameState.CLEARED);
     }
   }
 
-  /**
-   * ゲーム終了（即死 / クリア）
-   */
   private finishGame(state: GameState): void {
     if (benchParam('scene') === 'clear') benchDone(state === GameState.CLEARED ? 'clear' : 'game-over');
     this.state = state;
@@ -2716,7 +2452,7 @@ class Game {
     });
 
     this.uiManager.setGameState(state, this.scoreData);
-    this.resultFocus = 0; // デフォルトは「再挑戦」
+    this.resultFocus = 0;
     this.resultArmTime = performance.now() + 600;
     this.updateResultFocus();
 
@@ -2743,7 +2479,6 @@ class Game {
   }
 }
 
-// 起動
 window.addEventListener('DOMContentLoaded', () => {
   new Game();
 });

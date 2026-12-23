@@ -1,6 +1,5 @@
 import { readGamepads } from '../../shared/gamepadFrame';
-// ハブ用のアケコン(Gamepad API 標準マッピング) + キーボード入力。
-// アーケード筐体のキーボードエンコーダ(レバー→矢印キー、ボタン→Enter等)でもそのまま操作できるよう両対応にしている。
+// Gamepad API とキーボードエンコーダ経由のアケコン双方に対応させる
 
 // 決定に使うボタン: 攻撃ボタン(0〜7)と START(9)。SELECT(8) は各ゲームの「戻る」(Backspace 相当)専用なので含めない。
 const CONFIRM_BUTTONS = [0, 1, 2, 3, 4, 5, 6, 7, 9];
@@ -12,8 +11,7 @@ export interface ArcadeInputHandlers {
   onMove(dx: number, dy: number): void;
   // 決定ボタンを押した瞬間(押下演出用)
   onConfirmDown(): void;
-  // 決定ボタンを離した瞬間。ボタンを押したまま遷移すると、遷移先のゲームがその押下を拾って
-  // タイトルを即スキップしてしまうため、実際の決定は離したときに行う。
+  // 押下中のまま遷移すると遷移先のタイトルを即スキップしてしまうため、決定は離した瞬間に発火する
   onConfirmUp(): void;
 }
 
@@ -41,8 +39,7 @@ function isConfirmHeld(pad: Gamepad): boolean {
 }
 
 export function createArcadeInput(handlers: ArcadeInputHandlers, isSuspended: () => boolean = () => false): void {
-  // 前のページ(ゲーム)から押しっぱなしのボタン・レバーを新しい操作と誤認しないよう、
-  // パッドを初めて認識したフレームの状態は「押されたまま」として扱い、一度離すまで無視する。
+  // 前画面からの押しっぱなしを誤認しないよう、初認識フレームの状態は一度離すまで無視する
   const seenPads = new Set<number>();
   let prevDir: Direction = { dx: 0, dy: 0 };
   let confirmHeld = false;
@@ -58,8 +55,7 @@ export function createArcadeInput(handlers: ArcadeInputHandlers, isSuspended: ()
     prevDir = { dx: 0, dy: 0 };
   });
 
-  // ゲームを開いている間(ハブは iframe の下に隠れている)は、毎フレームのポーリングをやめて、ゆっくり見張るだけにする。
-  // ゲームと同じスレッドで動くので、見えない画面のために毎フレーム使うのは無駄。戻ってきた時は、残っていた押下を新しい操作と誤認しない。
+  // iframe のゲームと同一スレッドのため、背面に隠れている間は低頻度監視へ落とし、復帰時の残留押下もリセットする
   const SUSPENDED_CHECK_MS = 250;
   let wasSuspended = false;
 
@@ -94,17 +90,13 @@ export function createArcadeInput(handlers: ArcadeInputHandlers, isSuspended: ()
 
     if (newlySeen) {
       handlers.onActivate();
-      // 接続を検知した瞬間にすでに倒れている/押されているのは前ページからの残留入力の
-      // 可能性があるため、この1フレームだけは反応せず捨てる(prevDirはニュートラルのままにする)。
-      // 実際に倒し続けていれば、次のフレームで「ニュートラル→方向」の変化として拾える。
+      // 初認識時の入力は前画面からの残留の可能性があるため1フレーム捨てる(押し続けなら次フレームで拾えるよう prevDir は中立のまま)
       confirmHeld = held;
       requestAnimationFrame(poll);
       return;
     }
 
-    // レバーは「倒した瞬間」に1回だけ反応させる。倒し続けている間ずっと連続で送ると、
-    // 少し長めに倒しただけで何コマも選択が進んでしまうため、次に動かすには
-    // 一度ニュートラルへ戻す必要がある(押しっぱなしでの連続送りはしない)。
+    // 押しっぱなしでの連続送りを防ぎ、ニュートラルから倒した瞬間だけ1回反応させる
     const neutral = dir.dx === 0 && dir.dy === 0;
     if (!neutral && (dir.dx !== prevDir.dx || dir.dy !== prevDir.dy)) {
       handlers.onMove(dir.dx, dir.dy);
@@ -124,7 +116,6 @@ export function createArcadeInput(handlers: ArcadeInputHandlers, isSuspended: ()
   };
   requestAnimationFrame(poll);
 
-  // ===== キーボード(キーボードエンコーダ経由のアケコンを含む) =====
   const KEY_DIRECTIONS: Record<string, Direction> = {
     KeyA: { dx: -1, dy: 0 },
     KeyD: { dx: 1, dy: 0 },

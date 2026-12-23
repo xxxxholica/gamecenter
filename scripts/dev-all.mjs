@@ -1,11 +1,6 @@
-// hub + 全ゲームのdevサーバーを単一プロセス・単一ポートで起動する。
-// 各ゲームは独立したVite devサーバーインスタンス(middlewareMode)として生成し、
-// connect側の app.use('/games/<slug>', vite.middlewares) でパスプレフィックスルーティングする。
-// vite自身のbase一致判定(baseMiddleware)には頼らない: base不一致のリクエストでも
-// 最終的に各インスタンス内のvite404Middlewareがそのまま404を確定させてしまい、
-// 他インスタンスへフォールスルーしないため。base設定自体は生成されるHTML/アセットURLに
-// /games/<slug>/ を付与する目的だけに使う(connectが同じプレフィックスをリクエスト側で剥がす)。
-// hubはプレフィックスなしで最後にマウントし、games以下にマッチしない残りを引き受ける。
+// hub と全ゲームの Vite dev サーバーを単一ポートで動かし、自前ルーターで /games/<slug> ごとに振り分ける。
+// Vite の baseMiddleware に任せると不一致時でも内部の 404 ミドルウェアで確定して他インスタンスへフォールスルーしないため、
+// ルーター側でプレフィックスを剥がし、Vite の base は生成 HTML/アセット URL の付与専用に使う。
 import { readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -65,8 +60,7 @@ function createPrefixRouter() {
 const app = createPrefixRouter();
 const httpServer = http.createServer(app);
 
-// 開発用: 管理画面 /admin/ を、ここで中継する。ブラウザで http://localhost:5173/admin/ を開く。
-// ログインの既定は admin / admin。DEV_HOST で外部に開く時は、ONLINE_ADMIN_USER と ONLINE_ADMIN_PASS で変えること。
+// 開発用 /admin プロキシ(既定は admin/admin。DEV_HOST で外部公開する際は環境変数で変更すること)
 const DEV_PROXY_SECRET = 'dev-only-proxy-secret-0123456789';
 const ONLINE_ADMIN_PORT = 8788;
 app.use('/admin', (req, res) => {
@@ -81,8 +75,7 @@ app.use('/admin', (req, res) => {
   req.pipe(upstream);
 });
 
-// 開発用: 本番ではリバースプロキシが担う /api/(ランキングの保存)を、ここで同じサーバー(8787)へ中継する。
-// connect はマウント先のプレフィックスを req.url から外すので、元のパスは originalUrl から取る。
+// ルーターがプレフィックスを剥がすため、本番リバースプロキシ相当の /api 中継では req.originalUrl を使う
 const ONLINE_PORT = 8787;
 app.use('/api', (req, res) => {
   const upstream = http.request(
@@ -146,8 +139,7 @@ httpServer.listen(PORT, process.env.DEV_HOST, () => {
   console.log(`  Hub       -> http://localhost:${PORT}/play/\n`);
 });
 
-// オンライン対戦サーバー(開発用: 全ゲームを起動時から開放)。
-// 試す時は http://localhost:5173/games/<ゲーム>/ を複数タブで開き、START後のモード選択から「オンライン対戦」を選ぶ。管理画面は http://localhost:5173/admin/
+// 開発用の対戦サーバーを起動時から全ゲーム開放で同時起動する
 const onlineServer = spawn(process.execPath, ['--watch', 'src/index.ts'], {
   cwd: path.join(root, 'packages/server'),
   env: {

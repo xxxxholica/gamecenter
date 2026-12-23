@@ -1,6 +1,4 @@
-// sumo-smash-3d(2〜4人の乱戦)の対戦ルール。物理・当たり判定・ラウンド進行は、サーバーが shared/sumoSim で持つ(サーバー権威)。
-// クライアントは操作(input)だけを送り、サーバーは約60Hzでシミュレーションを進めて、約20Hzで全力士の状態と演出(snap)を全員へ送る。
-// 土俵から押し出されたら脱落、最後に残った人が1点、先に2点取った人の勝ち。途中で抜けた人は脱落扱いで、試合は続く(残りが1人になったらその人の勝ち)。
+// サーバー権威の物理対戦(shared/sumoSim を 60Hz で進め、約 20Hz でスナップショットを配信)
 import * as CANNON from 'cannon-es';
 import { MAX_MATCH_MS, MAX_PLAYERS, ROUND_TIME_LIMIT_SEC, SNAP_INTERVAL_MS, WINS_TO_MATCH } from '../../../shared/sumoProtocol.ts';
 import type { InputTuple } from '../../../shared/sumoProtocol.ts';
@@ -11,14 +9,12 @@ import type { ConfigField, GameModule, Member, Msg, Room } from '../engine.ts';
 import { log } from '../log.ts';
 import { isNum } from '../../../shared/online/validate.ts';
 
-/** シミュレーションの刻み(秒)。60Hz */
 const STEP = 1 / 60;
 /** 遅れた分を一度に取り戻す上限(ステップ数)。サーバーが詰まっても、まとめて何秒も進めない */
 const MAX_CATCHUP_STEPS = 6;
 /** この時間、操作が届かなかったら、押しっぱなしを止める(ms) */
 const INPUT_STALE_MS = 1000;
 
-/** 操作の検証。不正なら null。 */
 export function cleanInput(v: unknown): InputTuple | null {
   if (!Array.isArray(v) || v.length !== 7) return null;
   const [x, z, mv, sp, st, sr, gp] = v;
@@ -33,7 +29,6 @@ export class SumoGame implements GameModule<null> {
   readonly playerNames: string[] = SUMO_NAMES;
   readonly maxPlayers = MAX_PLAYERS;
   readonly maxPlayMs = MAX_MATCH_MS;
-  /** 管理画面の設定項目: なし */
   readonly config: ConfigField[] = [];
 
   private room!: Room<null>;
@@ -150,7 +145,6 @@ export class SumoGame implements GameModule<null> {
       this.room.broadcast({ t: 'snap', ...body });
     }
 
-    // 試合が決まって、結果表示の間をおいたら、結果を送って場を空に戻す
     if (sim.phase === 'match_over' && sim.phaseTime >= MATCH_OVER_DELAY_SEC && !this.finished) {
       this.finished = true;
       log(`sumo result winner=${sim.winner} wins=${sim.wins.join('-')}`);

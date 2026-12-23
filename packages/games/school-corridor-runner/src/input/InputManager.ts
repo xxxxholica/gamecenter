@@ -5,34 +5,26 @@ import { readGamepads } from '../../../../shared/gamepadFrame';
 
 export class InputManager {
 
-  // キーボード状態
   private menuNav = new MenuNav();
   private keyboard = new KeyboardTracker({
     trackEdges: true,
-    // スペースキーや矢印キー、Enterキーでのスクロール・既定動作防止
     preventDefaultKeys: ['Space', 'Enter', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyS', 'KeyA', 'KeyD'],
     onKeyDown: (e) => {
       this.menuNav.pushKey(e);
     },
-    // 押下中のキーを全て離した扱いにする(次の keydown / repeat が新規押下として届く)
+    // フォーカス喪失時に押しっぱなし扱いを解除する
     onBlur: () => this.menuNav.clear(),
   });
   private keysDown: Set<string> = this.keyboard.down;
   private keysPressedThisFrame: Set<string> = this.keyboard.pressed;
 
-  // ゲームパッド軸の前回状態（エッジ検出用）
   private lastAxis0: number = 0;
   private lastAxis1: number = 0;
   private lastButtons: boolean[] = [];
 
-  // 投擲攻撃のクールダウンタイマー（手裏剣 / 辞書ボム共通）
   private attackCooldown: number = 0;
-  private readonly ATTACK_INTERVAL: number = 0.16; // 秒
+  private readonly ATTACK_INTERVAL: number = 0.16;
 
-  /**
-   * 毎フレームの更新処理。入力状態をパースして返す。
-   * dt: 前フレームからの経過秒数
-   */
   public update(dt: number): GameInputState {
     this.attackCooldown -= dt;
 
@@ -49,8 +41,6 @@ export class InputManager {
       menuNav: [],
     };
 
-    // 1. キーボード判定
-    // レーン移動（ワンショット）
     if (
       this.keysPressedThisFrame.has('KeyA') ||
       this.keysPressedThisFrame.has('ArrowLeft')
@@ -64,7 +54,6 @@ export class InputManager {
       input.laneRight = true;
     }
 
-    // ジャンプ（ワンショット: W または 矢印上）
     if (
       this.keysPressedThisFrame.has('KeyW') ||
       this.keysPressedThisFrame.has('ArrowUp')
@@ -72,7 +61,6 @@ export class InputManager {
       input.jump = true;
     }
 
-    // スライディング（押下中ホールド: S または 矢印下）
     if (
       this.keysDown.has('KeyS') ||
       this.keysDown.has('ArrowDown')
@@ -80,7 +68,6 @@ export class InputManager {
       input.slide = true;
     }
 
-    // 統合投擲攻撃（Enterキーメイン、および互換キー Space）
     const isAttackJustPressed =
       this.keysPressedThisFrame.has('Enter') ||
       this.keysPressedThisFrame.has('Space');
@@ -96,7 +83,6 @@ export class InputManager {
       this.attackCooldown = this.ATTACK_INTERVAL;
     }
 
-    // スタート / リトライ / 確定
     if (
       this.keysPressedThisFrame.has('Enter') ||
       this.keysPressedThisFrame.has('Space') ||
@@ -113,7 +99,6 @@ export class InputManager {
       input.anyKey = true;
     }
 
-    // 2. HTML5 Gamepad API 優先判定（接続されていればオーバーライド/合成）
     const gamepads = readGamepads();
     let activePad: Gamepad | null = null;
     for (let i = 0; i < gamepads.length; i++) {
@@ -135,7 +120,6 @@ export class InputManager {
       padNavX = axis0;
       padNavY = axis1;
 
-      // 十字キー
       const dpadUp = buttons[12]?.pressed ?? false;
       const dpadDown = buttons[13]?.pressed ?? false;
       const dpadLeft = buttons[14]?.pressed ?? false;
@@ -145,7 +129,6 @@ export class InputManager {
       if (dpadLeft) padNavX = -1;
       if (dpadRight) padNavX = 1;
 
-      // 軸0 (左右レバー) エッジ検出
       const justMovedLeft =
         (axis0 < -threshold && this.lastAxis0 >= -threshold) ||
         (dpadLeft && !(this.lastButtons[14] ?? false));
@@ -164,7 +147,6 @@ export class InputManager {
 
       this.lastAxis0 = axis0;
 
-      // 軸1 (レバー上) または 十字キー上: ジャンプ（ワンショット判定）
       const isUp = axis1 < -threshold || dpadUp;
       const wasUp = this.lastAxis1 < -threshold || (this.lastButtons[12] ?? false);
       if (isUp && !wasUp) {
@@ -172,14 +154,13 @@ export class InputManager {
         input.anyKey = true;
       }
 
-      // 軸1 (レバー下) または 十字キー下: スライディング（ホールド判定）
       if (axis1 > threshold || dpadDown) {
         input.slide = true;
       }
 
       this.lastAxis1 = axis1;
 
-      // ボタン0, 1, 2, 3 (アケコン ボタン1〜4): 統合投擲攻撃（手裏剣・辞書ボムランダム）
+      // アケコンのボタン 1〜4 をすべて統合攻撃に割り当てる
       const btn0Pressed = buttons[0]?.pressed ?? false;
       const btn1Pressed = buttons[1]?.pressed ?? false;
       const btn2Pressed = buttons[2]?.pressed ?? false;
@@ -201,14 +182,12 @@ export class InputManager {
         this.attackCooldown = this.ATTACK_INTERVAL;
       }
 
-      // 確定: ボタン0 (アケコン Aボタン) の新規押下
       const wasBtn0 = this.lastButtons[0] ?? false;
       if (btn0Pressed && !wasBtn0) {
         input.startOrRetry = true;
         input.anyKey = true;
       }
 
-      // 戻る / キャンセル: ボタン1 (アケコン Bボタン) の新規押下
       const wasBtn1 = this.lastButtons[1] ?? false;
       if (btn1Pressed && !wasBtn1) {
         input.cancel = true;
@@ -221,7 +200,6 @@ export class InputManager {
     this.menuNav.updatePad(padNavX, padNavY);
     input.menuNav = this.menuNav.take();
 
-    // 今フレームの押下フラグをクリア
     this.keysPressedThisFrame.clear();
 
     return input;

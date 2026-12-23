@@ -1,7 +1,5 @@
-// プレイチケット: ゲームを開いた時点でサーバーが発行する、署名つき・使い切りの札。
-// スコアの申告にこれを必須にして、「起動してから申告までに実際に経過した時間」をサーバーの時計で測る。
-// これで、DevToolsや curl から「いま」好きな値を送る(経過ゼロで高得点)ことはできなくなる。
-// ただしスコアそのものはクライアントの計算なので、完全な改ざん対策ではない(時間をかければ、上限までは通る)。
+// ゲーム起動時に発行する署名つき使い切りチケット。サーバー時計で実経過時間を測り、経過ゼロの即座スコア申告を防ぐ。
+// スコア計算自体はクライアント側のため、時間をかけて上限内を送る改ざんまでは防げない。
 import crypto from 'node:crypto';
 
 /** チケットの有効期間。これを過ぎた札は受け付けない(開きっぱなしの筐体は、結果を送るたびに取り直す) */
@@ -16,10 +14,7 @@ export class RunTickets {
   private readonly used = new Map<string, number>();
   private readonly now: () => number;
 
-  /**
-   * secret を省略するとプロセスごとにランダム(再起動すると発行済みの札は無効になる)。
-   * 再起動をまたいで札を有効にしたいときは、環境変数 LEADERBOARD_TICKET_SECRET で固定する。
-   */
+  /** secret 未指定時は起動ごとに乱数生成する(再起動をまたぐ場合は LEADERBOARD_TICKET_SECRET で固定) */
   constructor(secret?: string, now: () => number = Date.now) {
     this.secret = secret && secret.length >= 16 ? Buffer.from(secret) : crypto.randomBytes(32);
     this.now = now;
@@ -34,10 +29,6 @@ export class RunTickets {
     return `${payload}.${this.sign(payload)}`;
   }
 
-  /**
-   * 札を検証して使い切りにする。成功したら、発行からの経過時間(ms)を返す。
-   * 失敗(別ゲームの札・期限切れ・再利用・改ざん)は TicketError。
-   */
   redeem(ticket: unknown, slug: string): { ok: true; elapsedMs: number } | { ok: false; error: TicketError } {
     if (typeof ticket !== 'string' || ticket.length > 200) return { ok: false, error: 'bad_ticket' };
     const i = ticket.lastIndexOf('.');
@@ -62,7 +53,6 @@ export class RunTickets {
     return { ok: true, elapsedMs };
   }
 
-  /** 期限が過ぎた使用済みの記録を掃除する */
   sweep(): void {
     const t = this.now();
     for (const [nonce, until] of this.used) if (until < t) this.used.delete(nonce);

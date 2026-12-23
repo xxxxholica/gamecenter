@@ -12,7 +12,6 @@
         font-family: 'Hiragino Kaku Gothic StdN', 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic UI', 'Meiryo', system-ui, sans-serif; }
       canvas { display: block; width: 100vw; height: 100vh; }
 
-      /* ── プレイ中のHUD ── */
       #hud { position: fixed; inset: 0; pointer-events: none; display: none; }
       .panel { position: absolute; padding: 12px 16px; background: rgba(8, 8, 14, 0.82);
         border: 1px solid rgba(255, 255, 255, 0.14); border-left: 4px solid var(--accent);
@@ -47,7 +46,6 @@
       .iname.empty { opacity: 0.55; }
       .iname { margin-top: 2px; min-height: 13px; font-size: 10px; font-weight: 800; letter-spacing: 0; white-space: nowrap; text-align: center; }
       .hi { display: flex; gap: 6px; margin-top: 4px; }
-      /* アイコンだけの四角いスロット */
       .item { display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; }
       .item svg { width: 40px; height: 40px; filter: drop-shadow(0 0 1.5px #fff) drop-shadow(0 2px 3px rgba(0, 0, 0, 0.5)); }
       .item.ready svg { animation: itemPulse 1.2s ease-in-out infinite; }
@@ -55,9 +53,7 @@
       .item.slot { position: relative; color: #fff; font-size: 11px; font-weight: 800; line-height: 1.1; text-align: center; opacity: 0.9; }
       .item.slot span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
       .empty { font-size: 12px; opacity: 0.6; line-height: 1.5; }
-      /* 右下寄りに出す「(ボタン) ツタを使用」 */
-      /* オンライン対戦: HUDは各自のステージの上(横位置と大きさは main.ts が合わせる)。名前はステージの下 */
-      /* ステージの下の名前: プレイヤーの色の色のボックスに、太いゴシック体で白い文字(色は main.ts が付ける) */
+      /* オンライン対戦時のステージ下名札（横位置と背景色は main.ts が設定する） */
       .stage-name { position: absolute; bottom: 16px; transform: translateX(-50%); display: none; white-space: nowrap;
         font-family: inherit; font-size: 22px; font-weight: 900; letter-spacing: 0.06em;
         color: #fff; padding: 5px 20px 6px; border-radius: 10px; border: 3px solid #fff; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4); }
@@ -118,7 +114,6 @@
         font-size: 28px; letter-spacing: 0.06em; white-space: nowrap; text-align: center; overflow: hidden;
         background: rgba(8, 8, 14, 0.88); border-top: 3px solid #8fa3c0; border-bottom: 3px solid #8fa3c0;
         color: #dbe4f0; }
-      /* 種類ごとの色: アイテム獲得=金 / アイテム使用=緑 / 防御=水色 / 邪魔イベント=赤 / レベルアップ=橙 / ほか=灰青 */
       #banner .bn.k-get { border-color: #ffd166; color: #ffd166; }
       #banner .bn.k-use { border-color: #4fd6a0; color: #9af0cf; }
       #banner .bn.k-event { border-color: #e63946; color: #ff8a93; }
@@ -130,11 +125,9 @@
       #match { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); padding: 8px 22px; display: none; white-space: nowrap;
         font-size: 18px; font-weight: 800; letter-spacing: 0.06em; background: rgba(8, 8, 14, 0.82); border: 1px solid var(--accent);
         border-radius: 999px; font-variant-numeric: tabular-nums; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4); }
-      /* オンライン対戦のスタート前カウントダウン(画面中央) */
       #countdown { position: absolute; top: 40%; left: 50%; transform: translate(-50%, -50%); display: none; pointer-events: none;
         font-family: inherit; font-weight: 900; font-size: clamp(80px, 22vh, 180px); color: #ffd166;
         -webkit-text-stroke: 4px #1a1330; paint-order: stroke fill; text-shadow: 0 8px 0 #1a1330; }
-      /* ── リザルト ── */
       #result-modal { position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
         background: rgba(5, 7, 18, 0.72); z-index: 100; }
       #result-modal.show { display: flex; }
@@ -162,7 +155,7 @@
       .rank-row.empty .rank-name { text-align: left; }
       .rank-row.me { background: rgba(255, 209, 102, 0.22); outline: 1px solid var(--accent); }
 
-      /* 日本語の文字を太めのゴシックにそろえる */
+      /* 共通 UI 部品のフォントも日本語の太めゴシックに統一する */
       .agc-root, .agc-label, .ats-tagline, .ap-root, .ap-root *, .msel, .msel * {
         font-family: 'Hiragino Kaku Gothic StdN', 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic UI', 'Meiryo', system-ui, sans-serif !important;
       }

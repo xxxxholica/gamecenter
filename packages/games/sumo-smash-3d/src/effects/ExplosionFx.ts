@@ -1,10 +1,5 @@
 import * as THREE from 'three';
 
-/**
- * 爆発エフェクト。閃光・火球・煙・火花・破片・地面の衝撃波・一瞬の照り返しを重ねて、
- * 1つの爆発に見せる。粒子はスプライトを使い回す(爆発のたびにマテリアルを作らない)。
- */
-
 type Kind = 'flash' | 'fire' | 'smoke' | 'spark' | 'debris' | 'tint';
 type BatchKey = 'smoke' | 'smokeTop' | 'debris' | 'fire' | 'fireTop' | 'glow' | 'glowTop' | 'tint';
 
@@ -20,8 +15,8 @@ interface Fx {
   size1: number;
   rot: number;
   spin: number;
-  alpha: number; // 不透明度の倍率
-  /** 'tint' の粒子だけが使う、開始と終了の色(寿命に沿って変わる) */
+  alpha: number;
+  // tint 粒子専用の開始色・終了色
   c0: THREE.Color;
   c1: THREE.Color;
   noDepth: boolean;
@@ -54,13 +49,13 @@ interface Burn {
 
 // 色はリニア値。足し合わせ(加算合成)で白く飛ばないよう、全体にやや暗めにしてある。
 const FIRE_COLORS = [
-  new THREE.Color(1.0, 0.62, 0.2), // 明るい橙
-  new THREE.Color(0.95, 0.3, 0.05), // 橙赤
-  new THREE.Color(0.5, 0.07, 0.015), // 赤
-  new THREE.Color(0.03, 0.012, 0.008), // 煤
+  new THREE.Color(1.0, 0.62, 0.2),
+  new THREE.Color(0.95, 0.3, 0.05),
+  new THREE.Color(0.5, 0.07, 0.015),
+  new THREE.Color(0.03, 0.012, 0.008),
 ];
 
-const BILLBOARD_VERT = /* glsl */ `
+const BILLBOARD_VERT = `
   attribute vec4 aPosSize;
   attribute vec4 aColorAlpha;
   attribute float aRot;
@@ -81,7 +76,7 @@ const BILLBOARD_VERT = /* glsl */ `
 
 // 粒は半分の解像度の描画先に描いてから画面に重ねる(HalfResFx)。描画先へは three.js のトーンマッピングと sRGB への変換が
 // かからないので、画面に直接描いていた時と同じ色になるよう、ここで同じ計算(ACES Filmic と sRGB)をする
-const BILLBOARD_FRAG = /* glsl */ `
+const BILLBOARD_FRAG = `
   uniform sampler2D uMap;
   uniform float uExposure;
   varying vec2 vUv;
@@ -124,7 +119,6 @@ function makeGlowTexture(inner: string, mid: string, outer: string, size = 128):
   return tex;
 }
 
-/** 縁だけを少しぼかした、ほぼ均一な円(火花・土煙など、単色の粒用) */
 function makeDiscTexture(size = 64): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
@@ -140,7 +134,7 @@ function makeDiscTexture(size = 64): THREE.CanvasTexture {
   return tex;
 }
 
-/** 色の指定(16進)を、リニア値の Color に直したものを使い回す(粒子ごとに Color を作らない) */
+// 粒子ごとの Color 生成を避けるためキャッシュする
 const colorCache = new Map<number, THREE.Color>();
 function cachedColor(hex: number): THREE.Color {
   let c = colorCache.get(hex);
@@ -151,7 +145,7 @@ function cachedColor(hex: number): THREE.Color {
   return c;
 }
 
-/** ふんわりした煙の塊。縁をわずかに不揃いにして、丸い円盤に見えないようにする */
+// 均一な円盤に見えないよう複数の放射グラデーションをずらして重ねる
 function makeSmokeTexture(size = 128): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
@@ -176,7 +170,6 @@ export class ExplosionFx {
   private pool: Fx[] = [];
   /** 使っていない粒(pool の中)。粒を出すたびに pool を端から調べると、爆発で数百個出すときに O(n²) になる(Chrome で約5ms、Firefox で約15ms) */
   private freeList: Fx[] = [];
-  /** 動いている粒の数 */
   private activeN = 0;
   private batches: Record<BatchKey, Batch>;
   private rings: Ring[] = [];
@@ -351,10 +344,7 @@ export class ExplosionFx {
     return fx;
   }
 
-  /**
-   * 単色の小さな粒(火花・土煙・風切り・チャージの光)を1つ出す。寿命に沿って c0 → c1 へ色が変わり、薄れて消える。
-   * radius0 / radius1 は粒の半径(m)。粒ごとの Mesh や Color を作らず、同じ描画呼び出しにまとめる。
-   */
+  /** 単色粒子をバッチ描画へ追加する（radius0 / radius1 は半径 m） */
   public emitTint(
     pos: THREE.Vector3,
     vel: THREE.Vector3,
@@ -386,13 +376,10 @@ export class ExplosionFx {
     const v = new THREE.Vector3();
     const p = new THREE.Vector3();
 
-    // 1. 閃光(一瞬だけ画面を白く焼く)
     this.spawn('flash', pos, v.set(0, 0, 0), 0.08, 1.4 * sz, 3.2 * sz, 1, 0);
 
-    // 2. 火球の芯(大きく膨らみ、すぐ赤くなる)
     this.spawn('fire', pos, v.set(0, 0.8 * s, 0), 0.36, 1.0 * sz, 2.8 * sz, 0.4, 0);
 
-    // 3. 炎の塊(外へ飛び散りながら膨らむ)
     const nFire = Math.round(5 + 11 * c);
     for (let i = 0; i < nFire; i++) {
       const a = Math.random() * Math.PI * 2;
@@ -402,7 +389,6 @@ export class ExplosionFx {
       this.spawn('fire', p, v, R(0.24, 0.48), R(0.45, 0.8) * sz, R(1.1, 1.9) * sz, 0.12, 0);
     }
 
-    // 4. 煙(立ち上り、視界を塞がないよう素早く消える)
     const nSmoke = Math.round((4 + 7 * c) * (s > 3 ? 0.45 : 1));
     for (let i = 0; i < nSmoke; i++) {
       const a = Math.random() * Math.PI * 2;
@@ -424,7 +410,6 @@ export class ExplosionFx {
       );
     }
 
-    // 5. 火花(細かく速く飛び、重力で落ちる)
     const nSpark = Math.round(12 + 24 * c);
     for (let i = 0; i < nSpark; i++) {
       const a = Math.random() * Math.PI * 2;
@@ -434,7 +419,6 @@ export class ExplosionFx {
       this.spawn('spark', pos, v, R(0.24, 0.55), R(0.1, 0.2), 0.03, 0.5, 22);
     }
 
-    // 6. 破片(砂と欠片が弧を描いて落ちる)
     const nDebris = Math.round(3 + 7 * c);
     for (let i = 0; i < nDebris; i++) {
       const a = Math.random() * Math.PI * 2;
@@ -443,10 +427,8 @@ export class ExplosionFx {
       this.spawn('debris', pos, v, R(0.45, 0.85), R(0.12, 0.28), R(0.08, 0.18), 0.7, 24);
     }
 
-    // 7. 地面を走る衝撃波
     this.spawnRing(pos, 1.3 + 2.8 * s, 0.26 + 0.08 * s);
 
-    // 8. 照り返し
     this.flashLight(pos, 3 + 8 * s, 0.16 + 0.06 * s, 12 + 6 * s);
   }
 
@@ -485,7 +467,6 @@ export class ExplosionFx {
     this.light.visible = true;
   }
 
-  /** 爆発の跡が燃え続ける(煙と小さな炎が時間をかけて消える)。客席の爆破跡など */
   public burn(pos: THREE.Vector3, seconds: number, scale: number) {
     this.burns.push({ pos: pos.clone(), time: seconds, scale, accum: 0 });
   }
@@ -507,7 +488,6 @@ export class ExplosionFx {
       }
       const t = fx.life / fx.maxLife;
 
-      // 移動(空気抵抗と重力)
       fx.vel.multiplyScalar(Math.pow(fx.drag, dt));
       fx.vel.y -= fx.gravity * dt;
       fx.pos.addScaledVector(fx.vel, dt);
@@ -530,7 +510,6 @@ export class ExplosionFx {
       let opacity = 1;
 
       if (fx.kind === 'fire') {
-        // 白 → 橙 → 赤 → 煤 の順に色が変わり、後半で薄れる
         const k = t * 3;
         const i = Math.min(2, Math.floor(k));
         tmp.copy(FIRE_COLORS[i]).lerp(FIRE_COLORS[i + 1], k - i);
@@ -544,7 +523,6 @@ export class ExplosionFx {
         b = 0.22;
         opacity = (1 - t) * 0.7;
       } else if (fx.kind === 'smoke') {
-        // 立ち上がりは焼けた色、すぐ灰色になる
         const warm = Math.max(0, 1 - t * 4);
         r = 0.035 + warm * 0.4;
         g = 0.032 + warm * 0.12;
@@ -619,7 +597,6 @@ export class ExplosionFx {
       (ring.mesh.material as THREE.MeshBasicMaterial).opacity = (1 - t) * 0.5;
     }
 
-    // 照り返しの減衰
     if (this.lightLife > 0) {
       this.lightLife = Math.max(0, this.lightLife - dt);
       const k = this.lightLife / this.lightMax;
@@ -630,7 +607,6 @@ export class ExplosionFx {
       }
     }
 
-    // 燃え続ける跡
     for (let i = this.burns.length - 1; i >= 0; i--) {
       const b = this.burns[i];
       b.time -= dt;
@@ -651,7 +627,6 @@ export class ExplosionFx {
     }
   }
 
-  /** すべての爆発粒子・衝撃波・残り火・照り返しを即座に消す */
   public clear() {
     for (const fx of this.pool) {
       if (fx.active) {

@@ -11,13 +11,11 @@ export class CorkRifle {
   private smokeGeo: THREE.SphereGeometry;
   private smokeMat: THREE.MeshBasicMaterial;
 
-  // Recoil kickback state
   private recoilOffset: number = 0;
   private recoilAngle: number = 0;
   private isRecoiling: boolean = false;
   private recoilTimer: number = 0;
 
-  // Cork in muzzle
   private muzzleCork: THREE.Mesh;
 
   constructor() {
@@ -43,46 +41,39 @@ export class CorkRifle {
       metalness: 0.8,
     });
 
-    // 1. Wooden Buttstock
     const buttGeo = new THREE.BoxGeometry(0.045, 0.11, 0.32);
     const butt = new THREE.Mesh(buttGeo, stockMat);
     butt.position.set(0, -0.05, 0.22);
     butt.rotation.x = 0.12;
     this.group.add(butt);
 
-    // 2. Wooden Grip & Receiver
     const gripGeo = new THREE.BoxGeometry(0.048, 0.08, 0.35);
     const grip = new THREE.Mesh(gripGeo, stockMat);
     grip.position.set(0, -0.02, -0.08);
     this.group.add(grip);
 
-    // 3. Steel Receiver Housing
     const recGeo = new THREE.BoxGeometry(0.046, 0.065, 0.22);
     const rec = new THREE.Mesh(recGeo, steelMat);
     rec.position.set(0, 0.02, -0.06);
     this.group.add(rec);
 
-    // 4. Cocking Bolt
     const boltGeo = new THREE.CylinderGeometry(0.01, 0.01, 0.06, 8);
     const bolt = new THREE.Mesh(boltGeo, brassMat);
     bolt.rotation.z = Math.PI / 2;
     bolt.position.set(0.035, 0.05, 0.0);
     this.group.add(bolt);
 
-    // 5. Metal Barrel
     const barrelGeo = new THREE.CylinderGeometry(0.018, 0.018, 0.65, 16);
     const barrel = new THREE.Mesh(barrelGeo, steelMat);
     barrel.rotation.x = Math.PI / 2;
     barrel.position.set(0, 0.032, -0.52);
     this.group.add(barrel);
 
-    // 6. Fore-end
     const forendGeo = new THREE.BoxGeometry(0.042, 0.045, 0.36);
     const forend = new THREE.Mesh(forendGeo, stockMat);
     forend.position.set(0, 0.005, -0.38);
     this.group.add(forend);
 
-    // 7. Brass Barrel Bands
     const bandGeo = new THREE.CylinderGeometry(0.022, 0.022, 0.025, 16);
     const band1 = new THREE.Mesh(bandGeo, brassMat);
     band1.rotation.x = Math.PI / 2;
@@ -91,19 +82,16 @@ export class CorkRifle {
     band2.position.set(0, 0.032, -0.58);
     this.group.add(band1, band2);
 
-    // 8. Front Sight
     const sightGeo = new THREE.BoxGeometry(0.006, 0.016, 0.01);
     const sight = new THREE.Mesh(sightGeo, brassMat);
     sight.position.set(0, 0.057, -0.82);
     this.group.add(sight);
 
-    // 9. Rear Sight
     const rearSightGeo = new THREE.BoxGeometry(0.02, 0.015, 0.015);
     const rearSight = new THREE.Mesh(rearSightGeo, steelMat);
     rearSight.position.set(0, 0.055, -0.18);
     this.group.add(rearSight);
 
-    // 10. Trigger Guard
     const guardGeo = new THREE.TorusGeometry(0.028, 0.005, 8, 16, Math.PI);
     const guard = new THREE.Mesh(guardGeo, brassMat);
     guard.rotation.y = Math.PI / 2;
@@ -111,7 +99,6 @@ export class CorkRifle {
     guard.position.set(0, -0.06, 0.02);
     this.group.add(guard);
 
-    // 11. Cork in muzzle
     const corkGeo = new THREE.CylinderGeometry(0.014, 0.012, 0.04, 12);
     const corkMat = new THREE.MeshStandardMaterial({
       color: 0xc19a6b,
@@ -122,12 +109,10 @@ export class CorkRifle {
     this.muzzleCork.position.set(0, 0.032, -0.86);
     this.group.add(this.muzzleCork);
 
-    // Muzzle tip marker
     this.muzzleMarker = new THREE.Object3D();
     this.muzzleMarker.position.set(0, 0.032, -0.88);
     this.group.add(this.muzzleMarker);
 
-    // Smoke particle shared geometry & material
     this.smokeGeo = new THREE.SphereGeometry(0.032, 8, 8);
     this.smokeMat = new THREE.MeshBasicMaterial({
       color: 0xeeeeee,
@@ -136,7 +121,6 @@ export class CorkRifle {
     });
   }
 
-  // Trigger recoil kickback & smoke (normal or explosive blast flash)
   public fire(scene: THREE.Scene, isExplosive = false): { origin: THREE.Vector3; direction: THREE.Vector3 } {
     this.isRecoiling = true;
     this.recoilTimer = 0;
@@ -198,11 +182,11 @@ export class CorkRifle {
     }
     this.group.visible = true;
 
-    // Fast snappy recoil recovery (tuned for rapid fire)
+    // 連射に追従できるよう反動を素早く戻す
     if (this.isRecoiling) {
       this.recoilTimer += dt;
       if (this.recoilTimer < 0.03) {
-        // Peak kick
+        // 最大反動の保持区間
       } else {
         const decay = Math.exp(-(this.recoilTimer - 0.03) * 18.0);
         this.recoilOffset *= decay;
@@ -231,7 +215,6 @@ export class CorkRifle {
 
     this.updateMuzzleVectors();
 
-    // Update smoke
     for (let i = this.smokeParticles.length - 1; i >= 0; i--) {
       const p = this.smokeParticles[i];
       p.life += dt;

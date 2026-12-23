@@ -1,11 +1,5 @@
 import { createWhiteNoiseBuffer } from '../../../shared/audioUtils';
 import { audioRandom } from '../../../shared/arcadeReplay';   // 音の乱数は、操作の記録・再生で追う乱数と分ける
-/**
- * Procedural Web Audio API sound synthesizer for arcade festival cork shooting.
- * 100% self-contained, zero external sound files.
- * Includes studio-grade master brickwall limiter, visibility-aware muting,
- * and concurrency throttling to eliminate any explosive audio spikes when switching screens.
- */
 
 class SoundSystem {
   private ctx: AudioContext | null = null;
@@ -26,7 +20,7 @@ class SoundSystem {
         (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       this.ctx = new AudioCtx();
 
-      // Master Brickwall Limiter to prevent clipping and volume spikes
+      // クリップや急激な音量スパイクを防ぐマスターリミッター
       this.limiter = this.ctx.createDynamicsCompressor();
       this.limiter.threshold.setValueAtTime(-14, this.ctx.currentTime);
       this.limiter.knee.setValueAtTime(6, this.ctx.currentTime);
@@ -41,7 +35,6 @@ class SoundSystem {
       this.bgmGain.gain.value = 0.28;
       this.bgmGain.connect(this.masterGain);
 
-      // Audio Chain: Sound Nodes -> MasterGain -> Limiter -> Destination
       this.masterGain.connect(this.limiter);
       this.limiter.connect(this.ctx.destination);
     }
@@ -49,7 +42,6 @@ class SoundSystem {
     if (!this.hasAttachedLifecycle) {
       this.hasAttachedLifecycle = true;
 
-      // Unlock and resume Web Audio immediately on ANY user gesture
       const unlockAndResume = () => {
         this.ensureAudioActive();
       };
@@ -82,7 +74,6 @@ class SoundSystem {
     }
   }
 
-  // Ensure audio is unmuted, active, and resumed whenever document is visible
   public ensureAudioActive() {
     if (document.hidden) return;
     if (!this.ctx) {
@@ -103,7 +94,7 @@ class SoundSystem {
     }
   }
 
-  // Mute audio synthesis when screen is hidden to prevent sound accumulation
+  // 画面非表示中の発音と復帰時の音詰まりを防ぐ
   public pauseAll() {
     this.isMuted = true;
     if (this.masterGain && this.ctx) {
@@ -115,7 +106,6 @@ class SoundSystem {
     }
   }
 
-  // Smoothly restore audio after returning to the screen
   public resumeAll() {
     if (!this.ctx) {
       this.init();
@@ -125,7 +115,7 @@ class SoundSystem {
       this.ctx.resume().catch(() => {});
     }
 
-    // Flush throttle timers so return sounds don't stack
+    // 復帰直後に溜まった効果音が一斉に重なるのを防ぐ
     const now = performance.now();
     for (const k of Object.keys(this.lastSoundTimes)) {
       this.lastSoundTimes[k] = now;
@@ -134,7 +124,7 @@ class SoundSystem {
     this.ensureAudioActive();
   }
 
-  // Prevent multiple identical sounds from stacking and multiplying volume in a single frame
+  // 同一フレームでの多重再生による音量膨張を防ぐ
   private shouldThrottle(key: string, intervalMs: number): boolean {
     const now = performance.now();
     const last = this.lastSoundTimes[key] || 0;
@@ -145,7 +135,6 @@ class SoundSystem {
     return false;
   }
 
-  // Cork rifle pop: "ポンッ"
   public playShoot(isExplosive = false) {
     if (this.isMuted || document.hidden) return;
     this.init();
@@ -171,7 +160,6 @@ class SoundSystem {
       return;
     }
 
-    // High pressure air pop (noise burst)
     const buffer = createWhiteNoiseBuffer(this.ctx, 0.035, (_t, p) => Math.exp(-p / 0.25));
     const noise = this.ctx.createBufferSource();
     noise.buffer = buffer;
@@ -190,7 +178,6 @@ class SoundSystem {
     noiseGain.connect(this.masterGain);
     noise.start(t);
 
-    // Resonant barrel thump
     const osc = this.ctx.createOscillator();
     osc.type = 'triangle';
     osc.frequency.setValueAtTime(340, t);
@@ -206,7 +193,6 @@ class SoundSystem {
     osc.stop(t + 0.10);
   }
 
-  // Explosion sound for explosive bullets: "ドカーン"
   public playExplosion() {
     if (this.isMuted || document.hidden) return;
     this.init();
@@ -215,7 +201,6 @@ class SoundSystem {
 
     const t = this.ctx.currentTime;
 
-    // Sub-bass thump
     const sub = this.ctx.createOscillator();
     sub.type = 'sine';
     sub.frequency.setValueAtTime(160, t);
@@ -230,7 +215,6 @@ class SoundSystem {
     sub.start(t);
     sub.stop(t + 0.6);
 
-    // Fiery noise blast
     const buffer = createWhiteNoiseBuffer(this.ctx, 0.40, (_t, p) => Math.exp(-p / 0.3));
     const noise = this.ctx.createBufferSource();
     noise.buffer = buffer;
@@ -249,7 +233,6 @@ class SoundSystem {
     noiseGain.connect(this.masterGain);
     noise.start(t);
 
-    // Crackle debris
     const crackle = this.ctx.createOscillator();
     crackle.type = 'sawtooth';
     crackle.frequency.setValueAtTime(280, t);
@@ -265,7 +248,6 @@ class SoundSystem {
     crackle.stop(t + 0.28);
   }
 
-  // Combo chime: rises in pitch with combo count
   public playCombo(combo: number) {
     if (this.isMuted || document.hidden) return;
     this.init();
@@ -291,7 +273,6 @@ class SoundSystem {
     osc.stop(t + 0.22);
   }
 
-  // Automatic prize restock sound
   public playRestock() {
     if (this.isMuted || document.hidden) return;
     this.init();
@@ -314,7 +295,6 @@ class SoundSystem {
     osc.stop(t + 0.09);
   }
 
-  // Time extend fanfare
   public playTimeExtend() {
     if (this.isMuted || document.hidden) return;
     this.init();
@@ -340,7 +320,6 @@ class SoundSystem {
     });
   }
 
-  // Hit sound: wood ("コンッ") or metal ("カンッ")
   public playHit(isMetal = false, strength = 1.0) {
     if (this.isMuted || document.hidden) return;
     this.init();
@@ -381,7 +360,6 @@ class SoundSystem {
     }
   }
 
-  // Wobble creak / balance tension sound
   public playWobble() {
     if (this.isMuted || document.hidden) return;
     this.init();
@@ -411,7 +389,6 @@ class SoundSystem {
     osc.stop(t + 0.15);
   }
 
-  // Prize falling off the shelf
   public playTopple(points: number) {
     if (this.isMuted || document.hidden) return;
     this.init();
@@ -456,7 +433,6 @@ class SoundSystem {
     }
   }
 
-  // Grand prize toppled fanfare
   public playGrandPrizeFanfare() {
     if (this.isMuted || document.hidden) return;
     this.init();
@@ -496,7 +472,6 @@ class SoundSystem {
     });
   }
 
-  // Taiko Drum Beat: "ドン"
   public playTaiko() {
     if (this.isMuted || document.hidden) return;
     this.init();
@@ -533,7 +508,6 @@ class SoundSystem {
     rim.stop(t + 0.06);
   }
 
-  // Countdown warning tick
   public playTick() {
     if (this.isMuted || document.hidden) return;
     this.init();
@@ -556,7 +530,6 @@ class SoundSystem {
     osc.stop(t + 0.05);
   }
 
-  // Balloon pop sound
   public playBalloonPop() {
     if (this.isMuted || document.hidden) return;
     this.init();
@@ -595,7 +568,6 @@ class SoundSystem {
     osc.stop(t + 0.06);
   }
 
-  // Duck quack sound
   public playDuckQuack() {
     if (this.isMuted || document.hidden) return;
     this.init();
@@ -625,7 +597,6 @@ class SoundSystem {
     osc.stop(t + 0.16);
   }
 
-  // UFO hit sci-fi warble crash
   public playUFOHit() {
     if (this.isMuted || document.hidden) return;
     this.init();
@@ -664,7 +635,6 @@ class SoundSystem {
     osc.stop(t + 0.45);
   }
 
-  // Time-up buzzer
   public playTimeUp() {
     if (this.isMuted || document.hidden) return;
     this.init();
@@ -686,7 +656,6 @@ class SoundSystem {
     osc.stop(t + 0.65);
   }
 
-  // Clatter thud for prize falling onto results pile
   public playPrizePileDrop(pitchMod = 1.0) {
     if (this.isMuted || document.hidden) return;
     this.init();
@@ -709,7 +678,6 @@ class SoundSystem {
     osc.start(t);
     osc.stop(t + 0.11);
 
-    // Subtle wooden rattle tap
     const clickOsc = this.ctx.createOscillator();
     clickOsc.type = 'sine';
     clickOsc.frequency.setValueAtTime(750 * pitchMod, t);
@@ -723,10 +691,6 @@ class SoundSystem {
     clickOsc.stop(t + 0.045);
   }
 
-  // ==========================================
-  // 祭囃子 (Matsuri Bayashi) Procedural BGM
-  // ==========================================
-
   public startBgm() {
     if (this.isBgmPlaying) return;
     this.ensureAudioActive();
@@ -735,13 +699,13 @@ class SoundSystem {
     this.isBgmPlaying = true;
     this.bgmStep = 0;
 
-    // BPM 132, 16th note step = ~113.6ms
+    // BPM 132 の 16 分音符間隔
     const stepInterval = (60 / 132) / 4;
 
     const schedule = () => {
       if (!this.isBgmPlaying) return;
       this.playFestivalStep();
-      this.bgmStep = (this.bgmStep + 1) % 64; // 4-bar phrase loop
+      this.bgmStep = (this.bgmStep + 1) % 64;
       this.bgmTimer = window.setTimeout(schedule, stepInterval * 1000);
     };
 
@@ -762,8 +726,6 @@ class SoundSystem {
     const step = this.bgmStep;
     const stepInBar = step % 16;
 
-    // 1. 和太鼓 (Taiko Drums)
-    // ドン (Low Taiko: steps 0, 3, 6, 8, 10, 14 etc.)
     const isDon = stepInBar === 0 || stepInBar === 6 || stepInBar === 8 || stepInBar === 10 || (stepInBar === 14 && step % 32 === 30);
     if (isDon) {
       const osc = this.ctx.createOscillator();
@@ -779,7 +741,6 @@ class SoundSystem {
       osc.stop(t + 0.13);
     }
 
-    // カッ (Rim / Edge: steps 4, 12)
     const isKa = stepInBar === 4 || stepInBar === 12;
     if (isKa) {
       const osc = this.ctx.createOscillator();
@@ -795,8 +756,6 @@ class SoundSystem {
       osc.stop(t + 0.055);
     }
 
-    // 2. 鉦 / チャンチキ (Atarigane: 16th notes syncopation)
-    // チャン・チキ・チン・チキ
     const isKane = (step % 2 === 1) || (stepInBar === 0) || (stepInBar === 8);
     if (isKane) {
       const isAccent = stepInBar === 0 || stepInBar === 8;
@@ -805,8 +764,8 @@ class SoundSystem {
       const gain = this.ctx.createGain();
       osc1.type = 'sine';
       osc2.type = 'square';
-      osc1.frequency.setValueAtTime(2637, t); // E7
-      osc2.frequency.setValueAtTime(3520, t); // A7
+      osc1.frequency.setValueAtTime(2637, t);
+      osc2.frequency.setValueAtTime(3520, t);
       gain.gain.setValueAtTime(isAccent ? 0.09 : 0.04, t);
       gain.gain.exponentialRampToValueAtTime(0.001, t + (isAccent ? 0.06 : 0.035));
       osc1.connect(gain);
@@ -818,32 +777,24 @@ class SoundSystem {
       osc2.stop(t + 0.07);
     }
 
-    // 3. 篠笛 (Shinobue Flute melody in Japanese pentatonic scale)
-    // D4=293.66, F4=349.23, G4=392.00, A4=440.00, C5=523.25, D5=587.33, F5=698.46, A5=880.00
     const D4 = 293.66, F4 = 349.23, G4 = 392.00, A4 = 440.00, C5 = 523.25, D5 = 587.33, F5 = 698.46;
     const melody64 = [
-      // Bar 1
       D5, 0, D5, F5,  G5(F5), 0, D5, 0,  F5, 0, G4, 0,  A4, 0, C5, 0,
-      // Bar 2
       D5, 0, C5, 0,  A4, G4, F4, 0,  G4, 0, A4, 0,  D4, 0, 0, 0,
-      // Bar 3
       F5, 0, F5, G4,  A4, 0, C5, 0,  D5, 0, F5, 0,  D5, 0, C5, 0,
-      // Bar 4
       A4, 0, G4, F4,  D4, 0, F4, G4,  A4, 0, F4, 0,  D4, 0, 0, 0
     ];
 
-    function G5(f: number) { return f; } // helper
+    function G5(f: number) { return f; }
     const noteFreq = melody64[step];
     if (noteFreq && noteFreq > 0) {
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
       const filter = this.ctx.createBiquadFilter();
 
-      // Warm pure flute tone
       osc.type = 'triangle';
       osc.frequency.setValueAtTime(noteFreq, t);
 
-      // Subtle vibrato
       const vibrato = this.ctx.createOscillator();
       const vibGain = this.ctx.createGain();
       vibrato.frequency.setValueAtTime(5.5, t);

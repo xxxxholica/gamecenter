@@ -58,7 +58,6 @@ export class SoundManager {
 
       this.initialized = true;
 
-      // Resume context if suspended
       if (this.ctx.state === 'suspended') {
         this.ctx.resume();
       }

@@ -1,9 +1,3 @@
-// ============================================================
-// Gate generation: 毎回ランダムな8組のゲートを作る
-//  - 良い側 vs 悪い側だけでなく、「かけ算 vs 足し算」「どちらも減る」組を混ぜて、人数に応じた判断を要求する
-//  - 最善手を選び続けた場合に 124 を超えられる(150〜400)ことを検証してから採用する
-// ============================================================
-
 import type { GateInfo, MathOpType } from './textures.ts';
 import { LEVELS } from './levels.ts';
 import type { LevelId } from './levels.ts';
@@ -80,16 +74,12 @@ export function gateResult(count: number, info: GateInfo): { survivors: number; 
   return { survivors, eliminated: count - survivors };
 }
 
-// ---- ゲートの部品(レベルごとの語彙) ----
-/** ゲートを作る道具一式。レベルごとに、出てくる数式の種類が違う */
 interface GatePool {
   /** 人数を増やす掛け算系。pure は今の人数(x² は少人数のときだけ出す) */
   makeMultiplier(rng: Rng, pure: number): GateInfo;
   /** 足し算系。amount は増やしたい人数の目安、count は今の人数(中学生は「文字式」にするため、人数を見て係数と定数を決める) */
   makeAdder(amount: number, rng: Rng, count: number): GateInfo;
-  /** 割り算系(人数が割合で減る) */
   makeDivision(rng: Rng): GateInfo;
-  /** 引き算系。amount は減らしたい人数の目安、count は今の人数 */
   makeSubtractor(amount: number, rng: Rng, count: number): GateInfo;
 }
 
@@ -101,7 +91,6 @@ function clamp(v: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, v));
 }
 
-// 高専生: 積分・微分・固有値・極限
 const KOSEN_MULT: { type: MathOpType; label: string; factor: number }[] = [
   { type: 'integral_double', label: '∬', factor: 2 },
   { type: 'tensor_prod', label: '⊗2', factor: 2 },
@@ -143,7 +132,6 @@ const KOSEN_POOL: GatePool = {
   }
 };
 
-// 小学生: たし算・ひき算・かけ算・わり算
 const ELEMENTARY_POOL: GatePool = {
   makeMultiplier(rng) {
     return rng() < 0.2
@@ -280,7 +268,6 @@ export function generateGateConfigs(
         a = goodIsMult ? pool.makeMultiplier(rng, pure) : pool.makeAdder(addAmount, rng, pure);
         b = makeBad(pool, pure, rng);
       } else if (roll < cutMultAdd) {
-        // B: かけ算 vs 足し算
         a = pool.makeMultiplier(rng, pure);
         const factor = Math.max(0.5, multFactor(a) - 1);
         const addAmount = isKosen
@@ -288,7 +275,6 @@ export function generateGateConfigs(
           : clamp(Math.round(pure * factor * (0.7 + rng() * 0.7)), 15, 220);
         b = pool.makeAdder(addAmount, rng, pure);
       } else if (roll < cutAddAdd) {
-        // D: 足し算 vs 足し算
         const base = isKosen
           ? clamp(Math.round(pure * (0.3 + rng() * 0.3)), 8, 35)
           : clamp(Math.round(pure * (0.4 + rng() * 0.5)), 12, 120);
@@ -307,7 +293,6 @@ export function generateGateConfigs(
             : clamp(Math.round(pure * (0.3 + rng() * 0.25)), 3, 150);
           b = pool.makeSubtractor(subAmount, rng, pure);
         } else if (variant < 0.8) {
-          // 引き算同士
           const base = isKosen
             ? clamp(Math.round(pure * (0.2 + rng() * 0.2)), 3, 70)
             : clamp(Math.round(pure * (0.25 + rng() * 0.2)), 3, 120);
@@ -317,7 +302,6 @@ export function generateGateConfigs(
             : clamp(Math.round(base * (1.3 + rng() * 0.8)), 4, 180);
           b = pool.makeSubtractor(subAmountB, rng, pure);
         } else {
-          // 割り算同士: ÷2 と ÷3 など
           a = pool.makeDivision(rng);
           b = pool.makeDivision(rng);
           if (a.type === b.type && a.label === b.label) b = { ...b, type: 'diff_2nd', value: 3, label: 'd²/dx²' };
@@ -343,7 +327,6 @@ export function generateGateConfigs(
   return fallbackGateConfigs(zs, level);
 }
 
-/** 生成に失敗したときの保険: 固定コース */
 function fallbackGateConfigs(zs: number[], level: LevelId = 'kosen'): GateConfig[] {
   const T = true;
   const F = false;

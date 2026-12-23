@@ -1,7 +1,5 @@
-// 操作の記録(リプレイ)の保存層。ゲームが10秒ごとに送ってくる小分けの記録を、リプレイごとに1つのファイルへ追記する。
-// メモリ(MemoryMax=256M)に溜めないよう、中身はディスクに置き、メモリには一覧だけを持つ。
-// 件数・合計の大きさの上限を超えたら、ランキングに載っておらず遊び終わって猶予の過ぎたものから消す。それでも足りなければ、新しい記録を断る。
-// 書き足せるのは、最初の小分けを送った端末だけ(小分けごとに書き込みの鍵を付ける。サーバーは鍵のハッシュだけを持つ)。
+// リプレイ保存層。MemoryMax=256M 制約のため本体は JSONL へ追記し、メモリには索引と書き込み鍵ハッシュのみ持つ。
+// 上限超過時はランキング未掲載かつ猶予超過の古い記録から削除し、それでも足りなければ新規記録を拒否する。
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -18,7 +16,6 @@ export interface ReplayInfo {
 }
 
 const ID_RE = /^[\w-]{8,64}$/;
-/** 書き込みの鍵(ゲームが記録を始める時に作る乱数) */
 const KEY_RE = /^[\w-]{16,128}$/;
 const KEY_HASH_RE = /"kh":"([0-9a-f]{64})"/;
 /** 記録中とみなす間(最後の小分けから)。これより新しい記録は、上限を超えても消さない */
@@ -125,10 +122,7 @@ export class ReplayStore {
     }
   }
 
-  /**
-   * 小分けの記録を1つ追記する。owner は送ってきた回線(回数の上限を数える単位)。
-   * 断る理由: bad_* 形が悪い / forbidden 鍵が違う / too_large 1つの記録が大きすぎる / rate 回線ごとの数の上限 / full 全体の上限
-   */
+  /** チャンクを追記する。owner は回線単位の同時記録数制限に使う */
   append(body: Record<string, unknown>, owner?: string, now = Date.now()): { ok: boolean; error?: string } {
     if (!this.dir) return { ok: false, error: 'unavailable' };
     const id = body.id;
@@ -195,7 +189,6 @@ export class ReplayStore {
     return this.totalBytes + addBytes > this.maxTotalBytes * ratio || this.index.size + addCount > this.maxCount * ratio;
   }
 
-  /** その回線が持っている、ランキング未掲載の記録の数 */
   private liveCount(owner: string): number {
     const ids = this.ownerIds.get(owner);
     if (!ids) return 0;
@@ -205,10 +198,7 @@ export class ReplayStore {
     return n;
   }
 
-  /**
-   * これから足す分(addCount 件・addBytes)が上限に収まるまで、ランキング未掲載で遊び終わって猶予の過ぎたものから、古い順に消す。
-   * 記録中のもの(猶予の内)とランキングに載っているものは消さない(大量に送られても、他の人の記録が押し出されないように)
-   */
+  /** 大量送信で他人の記録を押し出さないよう、ランキング未掲載かつ猶予超過の古い記録のみを削除する */
   private prune(now: number, addCount: number, addBytes: number): void {
     // 並べ替えの比較のたびに一覧を作ると、上限を超えたあとの追記1回が数十ms かかり、送り続けられるとサーバーが詰まる
     const refs = this.referencedIds();
@@ -237,10 +227,7 @@ export class ReplayStore {
     }
   }
 
-  /**
-   * keep に無いリプレイを消す。記録中(最後に届いてから grace 以内)のものは残す(遊び終わってからランキングに載るため)。
-   * ランキングに載ったプレイのリプレイだけを残す運用で、定期的に呼ぶ。消した数を返す
-   */
+  /** keep に無く猶予(graceMs)を過ぎたリプレイを削除する(プレイ終了からランキング登録までの猶予を残す) */
   sweepUnreferenced(keep: ReadonlySet<string>, graceMs = REPLAY_LIVE_GRACE_MS, now = Date.now()): number {
     let n = 0;
     for (const r of [...this.index.values()]) {
@@ -262,7 +249,6 @@ export class ReplayStore {
       .slice(0, Math.max(1, Math.min(2000, limit)));
   }
 
-  /** 小分けを順番に並べ直して、1つの記録にする。無ければ null */
   get(id: string): { header: unknown; tokens: unknown[]; final: boolean; gapAt?: number } | null {
     if (!this.dir || !ID_RE.test(id) || !this.index.has(id)) return null;
     let text: string;

@@ -1,4 +1,4 @@
-// 対戦サーバーが扱うゲームの一覧。id は packages/hub/src/games.ts の slug と同じ。ゲームを足す時はここに登録する。
+// キーは packages/hub/src/games.ts の slug と一致させる
 import type { GameModule } from '../engine.ts';
 import { SkywayGame } from './skyway.ts';
 import { SumoGame } from './sumo.ts';

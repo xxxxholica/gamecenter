@@ -1,8 +1,4 @@
 import { createWhiteNoiseBuffer } from '../../../shared/audioUtils';
-// ============================================================
-// Web Audio API Synthesized Arcade Sound Engine
-// Zero external assets needed, pure retro arcade sound effects
-// ============================================================
 
 class SoundEngine {
   private ctx: AudioContext | null = null;
@@ -30,7 +26,6 @@ class SoundEngine {
     }
   }
 
-  // Coin / Credit sound
   public playCoin(): void {
     if (!this.ctx || !this.masterGain) return;
     const now = this.ctx.currentTime;
@@ -76,7 +71,6 @@ class SoundEngine {
     this.playNoise(0.06, 0.35);
   }
 
-  // Game Start Jingle
   public playStartJingle(): void {
     if (!this.ctx || !this.masterGain) return;
     const notes = [440, 554.37, 659.25, 880, 1108.73];
@@ -100,7 +94,6 @@ class SoundEngine {
     });
   }
 
-  // Multiplier / Credit INCREASE (Positive Gate)
   public playCreditUp(isSuper: boolean = false): void {
     if (!this.ctx || !this.masterGain) return;
     const now = this.ctx.currentTime;
@@ -126,12 +119,10 @@ class SoundEngine {
     });
   }
 
-  // Credit DECREASE (Negative Gate)
   public playCreditDown(): void {
     if (!this.ctx || !this.masterGain) return;
     const now = this.ctx.currentTime;
 
-    // Harsh buzzer
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
 
@@ -148,11 +139,9 @@ class SoundEngine {
     osc.start(now);
     osc.stop(now + 0.4);
 
-    // Noise burst
     this.playNoise(0.25, 0.3);
   }
 
-  // Noise generator helper (for explosions, hits, screams)
   private playNoise(duration: number, volume: number): void {
     if (!this.ctx || !this.masterGain) return;
 
@@ -176,7 +165,6 @@ class SoundEngine {
     noise.start(now);
   }
 
-  // Obstacle crash sound
   public playObstacleCrash(): void {
     if (!this.ctx || !this.masterGain) return;
     const now = this.ctx.currentTime;
@@ -199,7 +187,6 @@ class SoundEngine {
     this.playNoise(0.15, 0.35);
   }
 
-  // Rocket Launch (Shoot Student at Boss / Flight Boost)
   public playShootRocket(): void {
     if (!this.ctx || !this.masterGain) return;
     const now = this.ctx.currentTime;
@@ -220,12 +207,11 @@ class SoundEngine {
     osc.stop(now + 0.1);
   }
 
-  // Catapult / Flight Launch Sound
   public playCatapultLaunch(): void {
     if (!this.ctx || !this.masterGain) return;
     const now = this.ctx.currentTime;
 
-    // Sub thump (controlled punch, no clipping)
+    // クリップを避けて低音の衝撃を出す
     const sub = this.ctx.createOscillator();
     const subGain = this.ctx.createGain();
     sub.type = 'sine';
@@ -238,7 +224,6 @@ class SoundEngine {
     sub.start(now);
     sub.stop(now + 0.5);
 
-    // Whistle whoosh (smooth aerodynamic whoosh)
     const whoosh = this.ctx.createOscillator();
     const wGain = this.ctx.createGain();
     whoosh.type = 'triangle';
@@ -251,11 +236,9 @@ class SoundEngine {
     whoosh.start(now);
     whoosh.stop(now + 0.4);
 
-    // Controlled wind noise
     this.playNoise(0.3, 0.14);
   }
 
-  // Multiplier Line Crossing Ping
   public playMultiplierDing(pitchFreq: number = 880): void {
     if (!this.ctx || !this.masterGain) return;
     const now = this.ctx.currentTime;
@@ -271,12 +254,10 @@ class SoundEngine {
     osc.stop(now + 0.2);
   }
 
-  // Boss Wall Destroyed (Epic Explosion)
   public playWallBreak(): void {
     if (!this.ctx || !this.masterGain) return;
     const now = this.ctx.currentTime;
 
-    // Sub-bass thump
     const sub = this.ctx.createOscillator();
     const subGain = this.ctx.createGain();
     sub.type = 'sine';
@@ -289,14 +270,11 @@ class SoundEngine {
     sub.start(now);
     sub.stop(now + 1.0);
 
-    // Big explosion noise
     this.playNoise(1.0, 0.3);
   }
 
-  // Clear Fanfare (卒業確定)
   public playVictoryFanfare(): void {
     if (!this.ctx || !this.masterGain) return;
-    // Triumphant arcade fanfare notes
     const melody = [
       { f: 523.25, t: 0.0, d: 0.15 }, // C5
       { f: 523.25, t: 0.15, d: 0.15 },
@@ -327,14 +305,13 @@ class SoundEngine {
     });
   }
 
-  // Game Over Sad Jingle (留年決定)
   public playGameOverJingle(): void {
     if (!this.ctx || !this.masterGain) return;
     const melody = [
       { f: 440.00, t: 0.0, d: 0.3 }, // A4
       { f: 415.30, t: 0.3, d: 0.3 }, // G#4
       { f: 392.00, t: 0.6, d: 0.3 }, // G4
-      { f: 369.99, t: 0.9, d: 0.8 }, // F#4 (dissonant despair)
+      { f: 369.99, t: 0.9, d: 0.8 }, // F#4（不協和音）
     ];
 
     melody.forEach(m => {
@@ -357,7 +334,6 @@ class SoundEngine {
     });
   }
 
-  // Procedural Arcade Running BGM
   private bgmInterval: number | null = null;
   private bgmStep: number = 0;
   private bgmGain: GainNode | null = null;
@@ -371,7 +347,7 @@ class SoundEngine {
     this.bgmGain.connect(this.masterGain);
 
     this.bgmStep = 0;
-    // 165 BPM (16th notes = ~91ms) High-speed arcade bass riff
+    // 165 BPM の 16 分音符（約 91ms）
     const baseFreqs = [110, 110, 130.81, 110, 146.83, 110, 164.81, 146.83];
 
     this.bgmInterval = window.setInterval(() => {
@@ -384,7 +360,6 @@ class SoundEngine {
       osc.type = 'sawtooth';
       osc.frequency.setValueAtTime(note, t);
 
-      // Bass envelope
       g.gain.setValueAtTime(0.28, t);
       g.gain.exponentialRampToValueAtTime(0.001, t + 0.08);
 
@@ -394,7 +369,6 @@ class SoundEngine {
       osc.start(t);
       osc.stop(t + 0.08);
 
-      // Hi-hat noise on every other 16th note
       if (this.bgmStep % 2 === 1) {
         this.playHiHat(t);
       }

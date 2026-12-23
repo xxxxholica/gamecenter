@@ -56,18 +56,15 @@ export class GarageScene {
   private readonly lightning = new Lightning(6, 9, 23, 8);
 
   constructor(container: HTMLElement) {
-    // 1. Scene setup
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x0b1226);
     this.scene.fog = new THREE.FogExp2(0x101a33, 0.012);
 
-    // 2. Camera setup
     const aspect = container.clientWidth / container.clientHeight;
     this.camera = new THREE.PerspectiveCamera(40, aspect, 0.1, 100);
     this.camera.position.set(4.2, 2.2, 5.0);
     this.liftView(container.clientWidth, container.clientHeight);
 
-    // 3. Renderer setup
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     this.renderer.setSize(container.clientWidth, container.clientHeight);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -78,22 +75,19 @@ export class GarageScene {
     this.renderer.debug.checkShaderErrors = false;
     container.appendChild(this.renderer.domElement);
 
-    // 4. Controls setup
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.05;
-    this.controls.maxPolarAngle = Math.PI / 2 - 0.03; // Don't clip below floor
+    this.controls.maxPolarAngle = Math.PI / 2 - 0.03; // 地面の下に潜り込まないよう仰角を制限
     this.controls.minDistance = 1.2;
     this.controls.maxDistance = 14.0;
     this.controls.target.set(0, 0.9, 0);
     this.controls.autoRotate = true;
     this.controls.autoRotateSpeed = 0.9;
 
-    // 5. Turntable Group (Car sits on this)
     this.turntableGroup = new THREE.Group();
     this.scene.add(this.turntableGroup);
 
-    // 6. Garage environment
     this.setupLighting();
     this.setupEnvironment();
     this.scene.add(this.city.group);
@@ -105,7 +99,6 @@ export class GarageScene {
     this.postFx.setRain(1, 1);
     this.spray.wet = true;
 
-    // 7. Event listeners
     window.addEventListener('resize', this.onWindowResize.bind(this, container));
   }
 
@@ -203,7 +196,7 @@ export class GarageScene {
     this.renderer.setSize(width, height);
   }
 
-  /** Shifts the picture up a little so the car clears the buttons along the bottom of the select screens. */
+  /** 選択画面下部のボタンに車が重ならないよう視界を少し上へずらす。 */
   private liftView(width: number, height: number): void {
     this.camera.setViewOffset(width, height, 0, Math.round(height * 0.13), width, height);
   }
@@ -219,7 +212,7 @@ export class GarageScene {
       this.camera.position.set(4.8, 1.2, 0);
       this.controls.target.set(0, 0.9, 0);
     } else if (view === 'cockpit') {
-      // Zoom right into the driver window to see dashboard, steering wheel & seats!
+      // 運転席の窓越しにダッシュボードとステアリングを見せる位置
       this.camera.position.set(-1.1, 1.45, 0.2);
       this.controls.target.set(-0.2, 1.1, -0.1);
     }
@@ -341,7 +334,6 @@ export class GarageScene {
     this.city.update(dt, CRUISE_SPEED * (1 + rush * 1.6 + lv * 0.6));
     this.rain.update(dt, GarageScene.ORIGIN, 0, GarageScene.CRUISE_VEL);
 
-    // 稲光
     this.lightning.update(dt);
     this.postFx.setLightning(this.lightning.level);
 
@@ -352,7 +344,6 @@ export class GarageScene {
     }
     this.spray.update(dt, this.camera);
 
-    // 「回転」: カメラが車の周りをゆっくり回る
     this.controls.autoRotate = this.isRotating;
     if (this.launchT < 0) this.controls.update();
     // ロード中は、速いほどカメラが震える(メーターが赤くなるにつれて強く)

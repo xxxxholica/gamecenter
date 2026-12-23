@@ -30,13 +30,12 @@ export interface FighterMoveInput {
 
 /** 操作は「打撃」と「つかみ」の2ボタンだけ。打撃はちょん押しで張り手、長押しでぶちかまし。 */
 export interface FighterActions {
-  strikePressed: boolean; // 打撃ボタンを押した瞬間
-  strike: boolean; // 打撃ボタンを押している間
-  strikeReleased: boolean; // 打撃ボタンを離した瞬間
-  grabPressed: boolean; // つかみボタンを押した瞬間
+  strikePressed: boolean;
+  strike: boolean;
+  strikeReleased: boolean;
+  grabPressed: boolean;
 }
 
-/** シミュレーションの外から借りるもの */
 export interface SimEnv {
   C: Cannon;
   world: CANNONNS.World;
@@ -63,7 +62,6 @@ export const WALK_SPEED = 3.1;
 
 /** これより短い押下は張り手(3連バースト)、これ以上押し続けるとぶちかましのタメに入る(秒) */
 const TAP_MAX_SEC = 0.2;
-/** 1回の単押しで繰り出す張り手の連撃数(3連バースト) */
 export const HARITE_BURST_COUNT = 3;
 /** 3連バーストの張り手1発あたりの長さ(秒) */
 export const HARITE_STEP_DURATION = 0.12;
@@ -72,9 +70,9 @@ const CHARGE_MOVE_RATIO = 0.4;
 
 /** 連続で攻撃されている間(ハメ)にボタンを連打すると反撃して抜けられる */
 const COUNTER_PER_PRESS = 34; // 3回押すと反撃
-const COUNTER_DECAY_PER_SEC = 120; // 押さないと、溜まった分が減っていく
-const COUNTER_INVULN_SEC = 0.6; // 反撃のあと、しばらくは連続技を受けない
-const COUNTER_IMPULSE = 650; // 相手を押し返す強さ
+const COUNTER_DECAY_PER_SEC = 120;
+const COUNTER_INVULN_SEC = 0.6;
+const COUNTER_IMPULSE = 650;
 /**
  * 張り手を当てると溜まるゲージ。連続で当てなくても減らない(ラウンドの始めに0へ戻る)。
  * 溜まるほど通常の張り手の吹き飛びが段階的に強くなり、満タンで次の1発が強い張り手になる。
@@ -103,7 +101,6 @@ export const MAX_CHARGE_TIME = 0.55;
 /** 突進の長さ(秒)。フルタメで約 8.4m(土俵の半径ぶん) */
 export const rushDurationFor = (chargeRatio: number) => 0.3 + chargeRatio * 0.3;
 
-/** 強い当たりの一瞬、動きを止める長さ: 0.04 + 0.025 × 威力(秒) */
 const hitStopFor = (power: number) => 0.04 + 0.025 * power;
 
 type AttackType = 'harite' | 'harite_strong' | 'buchikamashi' | 'grab';
@@ -118,59 +115,50 @@ export class SimFighter {
   public walkSpeedMult = 1.0;
   public knockbackTakenMult = 1.0;
   public attackMult = 1.0;
-  /** 空から降下中(着地するまで true) */
   public isSkyDropping = false;
-  /** 空から降下して土俵に着地した瞬間のコールバック(着地衝撃波の発生用) */
+  /** 着地衝撃波の発生用コールバック */
   public onSkyLanded: ((fighter: SimFighter) => void) | null = null;
 
-  // 戦闘ステータス
-  public damagePercent = 0; // 0%〜
+  public damagePercent = 0;
   public hasSuperArmor = false; // ぶちかまし突進中は吹き飛ばない
   /** 試合から外れた(オンラインで退出した)。以降は土俵に出ない */
   public gone = false;
 
-  // ぶちかまし
   public buchikamashiCooldown = 0;
   public readonly buchikamashiMaxCooldown = BUCHIKAMASHI_MAX_COOLDOWN;
 
-  // つかみ
   public grabCooldown = 0;
   public readonly grabMaxCooldown = GRAB_MAX_COOLDOWN;
-  public grabbedOpponent: SimFighter | null = null; // 掴んでいる相手
-  public grabber: SimFighter | null = null; // 自分を掴んでいる相手
+  public grabbedOpponent: SimFighter | null = null;
+  public grabber: SimFighter | null = null;
   public grabHoldTimer = 0;
   public grabEscapeMeter = 0; // 掴まれている間、ボタンを押すたびに溜まる(100で脱出)
-  public readonly grabHoldTime = GRAB_HOLD_TIME; // 掴んでから投げるまで(掴んだらすぐ投げる)
+  public readonly grabHoldTime = GRAB_HOLD_TIME;
 
-  // 張り手ゲージ(当てると溜まり、時間では減らない。段階で吹き飛びが強くなり、満タンで次の張り手が強くなる)
   public hariteGauge = 0; // 0〜100
   private hariteStrong = false;
   public hariteBurstStep = 0; // 0〜2 (3連バーストの何発目か)
   private hariteBurstStage = 0;
   private hariteBurstGaugeGranted = false;
 
-  // 反撃(ハメ抜け)
   public lastAttacker: SimFighter | null = null;
   private counterMeter = 0;
   private invulnTimer = 0;
 
-  // 状態
   public state: FighterActionState = 'idle';
   public stateTimer = 0;
   public chargeTimer = 0;
   public readonly maxChargeTime = MAX_CHARGE_TIME;
 
-  // 向き
   private facingAngle = 0; // ラジアン(Y軸回転)
   private targetFacingAngle = 0;
   private buchikamashiDirX = 1;
   private buchikamashiDirZ = 0;
 
-  // 攻撃判定
   public isAttackActive = false;
   public currentAttackType: AttackType | null = null;
   public attackHitRegistered = false;
-  public hariteArm: 'left' | 'right' = 'right'; // 左右交互
+  public hariteArm: 'left' | 'right' = 'right';
 
   public readonly startX: number;
   public readonly startY: number;
@@ -188,12 +176,11 @@ export class SimFighter {
     this.startZ = cfg.startZ;
     this.startAngle = cfg.startAngle;
 
-    // どっしりとしたシリンダー(半径0.85m、高さ1.8m、質量100kg)
     const C = env.C;
     this.body = new C.Body({
       mass: 100,
       material: env.fighterMaterial,
-      linearDamping: 0.15, // 適度な空気抵抗
+      linearDamping: 0.15,
       angularDamping: 0.9,
       fixedRotation: true, // 転倒防止(常に直立を維持)
     });
@@ -203,7 +190,6 @@ export class SimFighter {
     this.resetPosition();
   }
 
-  /** 初期位置への配置リセット */
   public resetPosition(): void {
     this.body.position.set(this.startX, this.startY, this.startZ);
     this.body.velocity.set(0, 0, 0);
@@ -234,9 +220,7 @@ export class SimFighter {
     this.attackHitRegistered = false;
   }
 
-  /**
-   * 百人組手で次の敵力士を上空から土俵へ降下スポーンさせる。
-   */
+  /** 百人組手で次の敵力士を上空から降下スポーンさせる */
   public spawnFromSky(
     x: number,
     y: number,
@@ -322,9 +306,7 @@ export class SimFighter {
     }
   }
 
-  /**
-   * 毎フレームの更新。oppX/oppZ は一番近い相手の位置(静止時の向き・つかみの補正・突進の向きに使う)。相手がいなければ null。
-   */
+  /** oppX/oppZ は一番近い相手の位置(静止時の向き・つかみ補正・突進向き用)。相手がいなければ null */
   public update(dt: number, moveInput: FighterMoveInput, actions: FighterActions, oppX: number | null, oppZ: number | null): void {
     if (this.gone) return;
     this.stateTimer += dt;
@@ -352,7 +334,6 @@ export class SimFighter {
       return;
     }
 
-    // クールタイムの減少
     if (this.buchikamashiCooldown > 0) {
       this.buchikamashiCooldown = Math.max(0, this.buchikamashiCooldown - dt);
     }
@@ -363,7 +344,6 @@ export class SimFighter {
       this.invulnTimer = Math.max(0, this.invulnTimer - dt);
     }
 
-    // 落下チェック
     if (this.body.position.y < -2.0 && this.state !== 'fall') {
       this.state = 'fall';
       this.env.fx.sound('playRingOut');
@@ -374,7 +354,6 @@ export class SimFighter {
       return;
     }
 
-    // 状態機械
     switch (this.state) {
       case 'idle':
       case 'walk':
@@ -415,7 +394,6 @@ export class SimFighter {
       this.body.velocity.z *= GROUND_DRAG;
     }
 
-    // 向きのスムーズな回転
     this.updateRotation(dt);
   }
 
@@ -443,7 +421,6 @@ export class SimFighter {
     return this.body.position.y <= 1.15;
   }
 
-  /** 移動入力に合わせて歩く。ratio は歩行速度に対する割合 */
   private walk(moveInput: FighterMoveInput, ratio = 1): void {
     const sp = WALK_SPEED * this.walkSpeedMult * ratio;
     this.body.velocity.x = moveInput.x * sp;
@@ -457,17 +434,15 @@ export class SimFighter {
     this.body.velocity.z *= factor;
   }
 
-  /** 通常移動と、打撃・つかみへの遷移 */
   private handleMovementAndTransitions(moveInput: FighterMoveInput, actions: FighterActions, oppX: number | null, oppZ: number | null): void {
     const grounded = this.isGrounded();
 
-    // つかみ
     if (actions.grabPressed && grounded && this.grabCooldown <= 0) {
       this.startGrabAttempt(oppX, oppZ);
       return;
     }
 
-    // 打撃: 押した瞬間に離していれば(または頭突きクールタイム中なら即座に)張り手3連バースト、そのまま押していれば様子を見る
+    // 頭突きクールタイム中は長押し待ちをせず即座に張り手3連バーストへ遷移する
     if (actions.strikePressed && grounded) {
       if (actions.strikeReleased || this.buchikamashiCooldown > 0) {
         this.startHarite();
@@ -531,10 +506,6 @@ export class SimFighter {
     }
   }
 
-  // ---------------------------------------------------------------
-  // つかみ
-  // ---------------------------------------------------------------
-
   /** つかみ開始。出は遅めで、空振りすると隙が長い。相手が近くにいれば、自動でそちらを向く */
   private startGrabAttempt(oppX: number | null, oppZ: number | null): void {
     this.state = 'grab_attempt';
@@ -554,7 +525,6 @@ export class SimFighter {
       }
     }
 
-    // 前方へ踏み込む
     this.body.velocity.x = Math.sin(this.facingAngle) * 6;
     this.body.velocity.z = Math.cos(this.facingAngle) * 6;
 
@@ -562,14 +532,12 @@ export class SimFighter {
   }
 
   private handleGrabAttempt(): void {
-    // 判定は 0.08〜0.30 秒の間有効
     this.isAttackActive = this.stateTimer >= 0.08 && this.stateTimer <= 0.3;
 
     if (this.stateTimer > 0.1) {
       this.brake(0.7);
     }
 
-    // 空振りの隙: 0.5 秒
     if (this.stateTimer > 0.5) {
       this.state = 'idle';
       this.isAttackActive = false;
@@ -596,7 +564,6 @@ export class SimFighter {
     );
   }
 
-  /** 掴まれた側 */
   public onGrabbed(grabber: SimFighter): void {
     // 掴まれている間は体が重なるので、押し返されないよう接触の反発を切る
     this.body.collisionResponse = false;
@@ -620,7 +587,6 @@ export class SimFighter {
 
     this.grabHoldTimer += dt;
 
-    // 相手を自分の正面にがっちり引き寄せて固定
     const forwardX = Math.sin(this.facingAngle);
     const forwardZ = Math.cos(this.facingAngle);
     opp.body.position.x = this.body.position.x + forwardX * 0.9;
@@ -644,7 +610,6 @@ export class SimFighter {
     }
   }
 
-  /** 投げ */
   private executeThrow(dirX: number, dirZ: number): void {
     const opponent = this.grabbedOpponent;
     if (!opponent) return;
@@ -720,10 +685,6 @@ export class SimFighter {
     }
   }
 
-  // ---------------------------------------------------------------
-  // 打撃: 張り手3連バースト(単押し) / ぶちかまし(長押し)
-  // ---------------------------------------------------------------
-
   private startHarite(): void {
     // ゲージが満タンなら、3連バーストの締めが強い張り手になる(ゲージは使い切る)
     this.hariteBurstStage = Math.min(HARITE_STAGE_KB.length - 1, Math.floor(this.hariteGauge / HARITE_GAUGE_STAGE));
@@ -742,7 +703,6 @@ export class SimFighter {
     this.currentAttackType = this.hariteStrong && isFinisher ? 'harite_strong' : 'harite';
     this.attackHitRegistered = false;
 
-    // 左右交互に突っ張りを繰り出す
     this.hariteArm = this.hariteArm === 'right' ? 'left' : 'right';
 
     // 前方へ踏み込む(土俵際で外を向いているときは飛び出さないよう抑える)
@@ -759,14 +719,12 @@ export class SimFighter {
   }
 
   private handleHarite(moveInput: FighterMoveInput, oppX: number | null, oppZ: number | null): void {
-    // 各連撃の判定は 0.02〜0.10 秒
     this.isAttackActive = this.stateTimer >= 0.02 && this.stateTimer <= 0.1;
 
     if (this.stateTimer > 0.07) {
       this.brake(0.75);
     }
 
-    // 1発あたり HARITE_STEP_DURATION 秒で3連バーストを連続発動する
     if (this.stateTimer >= HARITE_STEP_DURATION) {
       if (this.hariteBurstStep + 1 < HARITE_BURST_COUNT) {
         this.hariteBurstStep++;
@@ -821,7 +779,6 @@ export class SimFighter {
   private handleBuchikamashiCharge(dt: number, actions: FighterActions, moveInput: FighterMoveInput): void {
     this.chargeTimer += dt;
 
-    // タメ中も遅く動け、動かした方向が突進方向になる
     if (moveInput.isMoving) {
       this.walk(moveInput, CHARGE_MOVE_RATIO);
       this.setRushDir(moveInput.x, moveInput.z);
@@ -829,13 +786,11 @@ export class SimFighter {
       this.brake();
     }
 
-    // ボタンを離したか、最大までタメたら突進
     if (actions.strikeReleased || !actions.strike || this.chargeTimer >= this.maxChargeTime * 1.15) {
       this.releaseBuchikamashi(moveInput);
     }
   }
 
-  /** 突進の速さ。歩行より速く、タメるほど速く・長く走る */
   private rushSpeed(chargeRatio: number): number {
     return (9 + chargeRatio * 5) * this.walkSpeedMult; // 9〜14 m/s(歩行の3〜4.5倍)
   }
@@ -850,7 +805,7 @@ export class SimFighter {
     this.isAttackActive = true;
     this.currentAttackType = 'buchikamashi';
     this.attackHitRegistered = false;
-    this.hasSuperArmor = true; // 突進中は止まらない
+    this.hasSuperArmor = true;
 
     if (moveInput.isMoving) {
       this.setRushDir(moveInput.x, moveInput.z);
@@ -896,11 +851,6 @@ export class SimFighter {
     }
   }
 
-  // ---------------------------------------------------------------
-  // 被弾
-  // ---------------------------------------------------------------
-
-  /** 被弾硬直 */
   private handleHitStun(dt: number, actions: FighterActions): void {
     this.isAttackActive = false;
 
@@ -917,7 +867,6 @@ export class SimFighter {
       }
     }
 
-    // 接地チェック(剛体重心 Y<=1.05m、かつ下降中)
     const grounded = this.body.position.y <= 1.05 && this.body.velocity.y <= 0.5;
 
     // 通常ヒットは 0.25 秒で復帰。空中に打ち上がっている間は着地まで(最大 1.8 秒)
@@ -952,7 +901,6 @@ export class SimFighter {
       const dz = attacker.body.position.z - this.body.position.z;
       const len = Math.hypot(dx, dz) || 1;
 
-      // 相手が掴んでいたら放す
       if (attacker.state === 'grab_holding' && attacker.grabbedOpponent) {
         attacker.grabbedOpponent.body.collisionResponse = true;
         attacker.grabbedOpponent.grabber = null;
@@ -981,12 +929,10 @@ export class SimFighter {
    *  - つかみは、出の間は張り手を受けても止まらない
    */
   public receiveHit(attackerX: number, attackerZ: number, attackType: 'harite' | 'harite_strong' | 'buchikamashi', attackerChargeProgress = 0, attacker: SimFighter | null = null): void {
-    // 反撃した直後は、連続技を受けない
     if (this.invulnTimer > 0) return;
 
     if (attacker) this.lastAttacker = attacker;
 
-    // 突進中は吹き飛ばない
     if (this.hasSuperArmor) {
       this.damagePercent += 3;
       return;
@@ -999,7 +945,6 @@ export class SimFighter {
       return;
     }
 
-    // 掴んでいる最中に被弾したら、相手を放す
     if (this.state === 'grab_holding' && this.grabbedOpponent) {
       this.grabbedOpponent.state = 'idle';
       this.grabbedOpponent.grabber = null;
@@ -1072,8 +1017,7 @@ export class SimFighter {
       this.body.velocity.z *= 0.2;
     }
 
-    // ノックバック = 基本インパルス × (1 + ダメージ / k)。
-    // 張り手3連バーストの締めは、頭突き(ぶちかまし)の半分程度のノックバックが出るようにする。
+    // 張り手3連バーストの締めは、頭突き(ぶちかまし)の半分程度のノックバックが出るようにする
     const knockbackMultiplier = inBurstLink
       ? 1.0
       : attackType === 'harite'
@@ -1092,7 +1036,6 @@ export class SimFighter {
     this.currentAttackType = null;
   }
 
-  /** 前方ヒットボックスの位置と半径。攻撃中でなければ null。 */
   public getHitbox(): { x: number; y: number; z: number; radius: number } | null {
     if (!this.isAttackActive || !this.currentAttackType) return null;
 
@@ -1118,7 +1061,6 @@ export class SimFighter {
     return null;
   }
 
-  /** 回転の補間 */
   private updateRotation(dt: number): void {
     // 突進中は突進方向に体を完全固定
     if (this.state === 'buchikamashi_rush') {

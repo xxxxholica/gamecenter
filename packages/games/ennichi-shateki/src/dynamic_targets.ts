@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import { createDuckTexture } from './textures';
 import { sounds } from './audio';
 
-// Flying Balloon Entity
 // アケコン(スティック)での照準は、マウスより狙いがブレやすい。風船・アヒル・UFOは見た目を少し大きくし、
 // 当たり判定にも少し余裕(HIT_MARGIN)を持たせる。棚の景品は prizes.ts の判定余裕だけで調整する
 export const TARGET_SCALE = 1.3;
@@ -32,7 +31,6 @@ export class FloatingBalloon {
   private buildMesh(): THREE.Group {
     const group = new THREE.Group();
 
-    // Glossy rubber balloon
     const balloonGeo = new THREE.SphereGeometry(0.12, 16, 16);
     const balloonMat = new THREE.MeshStandardMaterial({
       color: this.colorHex,
@@ -45,7 +43,6 @@ export class FloatingBalloon {
     balloon.castShadow = true;
     group.add(balloon);
 
-    // Balloon knot
     const knotGeo = new THREE.ConeGeometry(0.02, 0.03, 8);
     const knotMat = new THREE.MeshStandardMaterial({ color: this.colorHex });
     const knot = new THREE.Mesh(knotGeo, knotMat);
@@ -53,7 +50,6 @@ export class FloatingBalloon {
     knot.position.y = -0.04;
     group.add(knot);
 
-    // Hanging string
     const stringGeo = new THREE.CylinderGeometry(0.002, 0.002, 0.28, 4);
     const stringMat = new THREE.MeshBasicMaterial({ color: 0xcccccc });
     const stringMesh = new THREE.Mesh(stringGeo, stringMat);
@@ -67,7 +63,6 @@ export class FloatingBalloon {
     if (this.isPopped) {
       this.respawnTimer -= dt;
       if (this.respawnTimer <= 0) {
-        // Respawn balloon: float up smoothly from behind the middle shelf
         this.isPopped = false;
         this.spawnProgress = 0;
         this.mesh.visible = true;
@@ -78,7 +73,6 @@ export class FloatingBalloon {
       }
     }
 
-    // Bobbing and drifting in air
     const swayX = Math.sin(elapsed * 1.2 + this.floatSeed) * 0.35;
     const swayY = Math.cos(elapsed * 1.6 + this.floatSeed) * 0.06;
     const targetX = this.basePos.x + swayX;
@@ -98,7 +92,6 @@ export class FloatingBalloon {
     }
     this.mesh.position.copy(this.pos);
 
-    // Gentle string tilt
     this.mesh.rotation.z = Math.sin(elapsed * 2.0 + this.floatSeed) * 0.12;
   }
 
@@ -120,14 +113,13 @@ export class FloatingBalloon {
   }
 }
 
-// Moving Carnival Target Duck
 export class MovingDuck {
   public mesh: THREE.Group;
   public pos: THREE.Vector3;
   public speed: number = 0.55;
   public minX: number = -1.9;
   public maxX: number = 1.9;
-  public direction: number = -1; // Moving right to left
+  public direction: number = -1;
   public points: number = 250;
   public isDown: boolean = false;
   public flipAngle: number = 0;
@@ -150,28 +142,24 @@ export class MovingDuck {
     });
     const orangeMat = new THREE.MeshStandardMaterial({ color: 0xff7700, roughness: 0.3 });
 
-    // Duck body (rounded disk)
     const bodyGeo = new THREE.CylinderGeometry(0.08, 0.08, 0.03, 16);
     const body = new THREE.Mesh(bodyGeo, duckMat);
     body.rotation.x = Math.PI / 2;
     body.position.y = 0.08;
     group.add(body);
 
-    // Head
     const headGeo = new THREE.SphereGeometry(0.05, 12, 12);
     const headMat = new THREE.MeshStandardMaterial({ color: 0xffcc00, roughness: 0.4 });
     const head = new THREE.Mesh(headGeo, headMat);
     head.position.set(-0.06, 0.14, 0);
     group.add(head);
 
-    // Bill / Beak
     const beakGeo = new THREE.ConeGeometry(0.02, 0.04, 8);
     const beak = new THREE.Mesh(beakGeo, orangeMat);
     beak.rotation.z = Math.PI / 2;
     beak.position.set(-0.11, 0.14, 0);
     group.add(beak);
 
-    // Stand base plate
     const standGeo = new THREE.BoxGeometry(0.12, 0.02, 0.06);
     const standMat = new THREE.MeshStandardMaterial({ color: 0x333333 });
     const stand = new THREE.Mesh(standGeo, standMat);
@@ -198,7 +186,6 @@ export class MovingDuck {
       this.mesh.rotation.x = -this.flipAngle;
     }
 
-    // Move along conveyor track
     this.pos.x += this.direction * this.speed * dt;
     if (this.direction < 0 && this.pos.x < this.minX) {
       this.pos.x = this.maxX;
@@ -226,11 +213,10 @@ export class MovingDuck {
   }
 }
 
-// Flying Golden UFO
 export class FlyingUFO {
   public mesh: THREE.Group;
   public pos: THREE.Vector3;
-  public points: number = 1500; // Special rare target!
+  public points: number = 1500;
   public isHit: boolean = false;
   public fallVelocity: THREE.Vector3 = new THREE.Vector3();
   public respawnTimer: number = 0;
@@ -256,7 +242,6 @@ export class FlyingUFO {
   private buildMesh(): THREE.Group {
     const group = new THREE.Group();
 
-    // Golden saucer disc
     const discGeo = new THREE.CylinderGeometry(0.18, 0.22, 0.05, 24);
     const goldMat = new THREE.MeshStandardMaterial({
       color: 0xffd700,
@@ -267,7 +252,6 @@ export class FlyingUFO {
     disc.castShadow = true;
     group.add(disc);
 
-    // Glass cockpit dome
     const domeGeo = new THREE.SphereGeometry(0.09, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.5);
     const domeMat = new THREE.MeshStandardMaterial({
       color: 0x00ffff,
@@ -280,7 +264,6 @@ export class FlyingUFO {
     dome.position.y = 0.025;
     group.add(dome);
 
-    // Blinking lights around rim
     const lightColors = [0xd91414, 0xffcc00, 0x00ff00, 0x00ffff];
     const bulbGeo = new THREE.SphereGeometry(0.018, 8, 6);
     for (let i = 0; i < 4; i++) {
@@ -305,7 +288,6 @@ export class FlyingUFO {
       return;
     }
     if (this.isHit) {
-      // Crash downward
       this.fallVelocity.y -= 9.8 * dt;
       this.pos.addScaledVector(this.fallVelocity, dt);
       this.mesh.position.copy(this.pos);
@@ -318,7 +300,6 @@ export class FlyingUFO {
 
       this.respawnTimer -= dt;
       if (this.respawnTimer <= 0) {
-        // Respawn UFO: fly in smoothly from outside the stall
         this.isHit = false;
         this.spawnProgress = 0;
         const nextTargetX = Math.sin(elapsed * 0.65) * 1.7;
@@ -334,7 +315,7 @@ export class FlyingUFO {
       }
     }
 
-    // Gentle, relaxed Lissajous flight in canopy space (slowed down for comfortable tracking)
+    // 照準で追いやすい速度に抑えたリサージュ軌道
     const targetX = Math.sin(elapsed * 0.65) * 1.7;
     const targetY = 2.10 + Math.cos(elapsed * 0.95) * 0.06;
     const targetZ = -0.6 + Math.sin(elapsed * 0.4) * 0.12;
@@ -352,7 +333,6 @@ export class FlyingUFO {
     }
     this.mesh.position.copy(this.pos);
 
-    // Saucer tilt
     const flightTilt = -Math.cos(elapsed * 0.65) * 0.14;
     if (this.spawnProgress < 1) {
       const entryTilt = Math.sign(this.spawnStartX - targetX) * 0.28 * (1 - this.spawnProgress);
@@ -362,7 +342,6 @@ export class FlyingUFO {
     }
     this.mesh.rotation.y += 1.3 * dt;
 
-    // Pulse rim lights
     this.lights.forEach((l, idx) => {
       const level = 0.55 + Math.sin(elapsed * 10.0 + idx * 1.5) * 0.45;
       l.mat.color.copy(l.base).multiplyScalar(level);
@@ -393,14 +372,12 @@ export class FlyingUFO {
   }
 }
 
-// Manager holding all moving and flying targets
 export class DynamicTargetsManager {
   public group: THREE.Group;
   public balloons: FloatingBalloon[] = [];
   public ducks: MovingDuck[] = [];
   public ufo: FlyingUFO;
 
-  // Confetti particles on pop/hit
   private confetti: { mesh: THREE.Mesh; vel: THREE.Vector3; life: number; maxLife: number }[] = [];
   private confettiGeo: THREE.BoxGeometry;
 
@@ -408,7 +385,7 @@ export class DynamicTargetsManager {
     this.group = new THREE.Group();
     this.confettiGeo = new THREE.BoxGeometry(0.025, 0.025, 0.005);
 
-    // 1. Floating Balloons (4 balloons floating at different heights, clearly visible below canopy)
+    // 屋根に隠れない高さに風船を配置する
     const balloonConfigs = [
       { pos: new THREE.Vector3(-1.4, 1.90, -0.2), color: 0xd91414, seed: 0 },
       { pos: new THREE.Vector3(-0.5, 1.98, -0.4), color: 0xffcc00, seed: 1.8 },
@@ -422,7 +399,6 @@ export class DynamicTargetsManager {
       this.group.add(b.mesh);
     });
 
-    // 2. Moving Ducks (3 ducks marching along middle track)
     const duckConfigs = [
       { x: -1.0, y: 1.02, z: 0.05, speed: 0.55 },
       { x: 0.2, y: 1.02, z: 0.05, speed: 0.55 },
@@ -435,12 +411,10 @@ export class DynamicTargetsManager {
       this.group.add(d.mesh);
     });
 
-    // 3. Flying Golden UFO
     this.ufo = new FlyingUFO();
     this.group.add(this.ufo.mesh);
   }
 
-  // Spawn confetti shower when target is defeated
   public spawnConfetti(center: THREE.Vector3) {
     const colors = [0xffcc00, 0xd91414, 0x0984e3, 0x00b894, 0xffffff, 0xfd79a8];
     for (let i = 0; i < 24; i++) {
@@ -472,7 +446,6 @@ export class DynamicTargetsManager {
     this.ducks.forEach((d) => d.update(dt));
     this.ufo.update(dt, elapsed);
 
-    // Update confetti
     for (let i = this.confetti.length - 1; i >= 0; i--) {
       const c = this.confetti[i];
       c.life += dt;

@@ -1,9 +1,4 @@
-// 全ゲーム共通: 画面左下にアケコンのボタンガイドを常設表示する。
-// 全ゲームで同じ位置・同じ見た目にする(ゲームごとにデザインや配置を変えない)。
-// レバーのイラスト + 使用するボタンの番号・用途を1枚のカードにまとめる「まとめてガイド」と、
-// 個別のプロンプト(タイトル画面の「スタート」表示など)の横に置く小さいボタンアイコンの
-// 両方をこのモジュールから提供する。見た目はどのゲームのテーマにも馴染むよう、
-// 暗い半透明パネル+白文字のニュートラルな配色にしている。
+// 全ゲーム共通の常設ボタンガイドとインラインアイコン。ゲームごとに配置や配色を変えず、どのテーマにも馴染むニュートラルな見た目で統一する。
 
 import { isMobileDevice } from './mobileBlock';
 import { readGamepads } from './gamepadFrame';
@@ -18,8 +13,7 @@ export interface ArcadeGuideButton {
   keyLabel?: string;
 }
 
-// Windows + このアケコン(XInput, mapping=standard)で実機確認したボタン名称。
-// バッジにはindex番号ではなくこの名称を表示する。
+// Windows + XInput(mapping=standard) のアケコン実機で確認したボタン名称
 const BUTTON_NAMES: Record<number, string> = {
   0: 'A',
   1: 'B',
@@ -88,7 +82,6 @@ let styleInjected = false;
 // 直近に表示したガイドの内容。ポーズなどで一時的に差し替えたあと、元に戻すために覚えておく。
 let lastGuideOptions: ArcadeGuideOptions | null = null;
 
-/** いま表示しているガイドの内容(まだ出していなければ null) */
 export function getArcadeGuideOptions(): ArcadeGuideOptions | null {
   return lastGuideOptions;
 }
@@ -291,28 +284,20 @@ function setMode(mode: InputMode): void {
   }
 }
 
-/**
- * 現在の入力モード（'gamepad' | 'keyboard'）を取得する
- */
 export function getInputMode(): InputMode {
   initInputModeTracker();
   return currentInputMode;
 }
 
-/**
- * ユーザーの直近の入力（キーボード vs コントローラー）を自動検出し、
- * body の data-input-mode 属性およびリスナーを更新する
- */
+/** 直近の入力デバイスを自動検出し、body の data-input-mode 属性とイベントを更新する */
 export function initInputModeTracker(): void {
   if (trackerInitialized || typeof window === 'undefined') return;
   trackerInitialized = true;
 
-  // 初期値の判定 (接続済みゲームパッドがあるか)
   const pads = readGamepads();
   const hasConnectedPad = Array.from(pads).some((p) => p && p.connected);
   setMode(hasConnectedPad ? 'gamepad' : 'keyboard');
 
-  // キーボード入力時
   window.addEventListener(
     'keydown',
     () => {
@@ -321,7 +306,7 @@ export function initInputModeTracker(): void {
     { passive: true },
   );
 
-  // マウス移動時 (PC操作とみなす)
+  // マウス移動もPC操作とみなす
   window.addEventListener(
     'mousemove',
     (e) => {
@@ -332,7 +317,6 @@ export function initInputModeTracker(): void {
     { passive: true },
   );
 
-  // ゲームパッド操作の検知 (ポーリング)
   let lastCheck = 0;
   const checkGamepad = (now: number) => {
     if (now - lastCheck > 60) {
@@ -361,11 +345,7 @@ const STICK_SVG = `
   </svg>
 `;
 
-/**
- * キーボード用のキートップHTMLを生成する。
- * スラッシュ区切り（例: "Enter / Space" や "Shift / X"）がある場合は、
- * 各キーを独立したキートップバッジにし、区切り文字をキートップの外に置く。
- */
+/** スラッシュ区切りのキー表記を独立したキートップバッジ HTML に変換する */
 export function renderKeyboardKeysHtml(keyString: string, _isInline: boolean = false): string {
   const parts = keyString.split(/\s*\/\s*/);
   const badges = parts.map((part) => {
@@ -381,12 +361,10 @@ function buttonBadge(b: ArcadeGuideButton): HTMLDivElement {
   const row = document.createElement('div');
   row.className = 'agc-row';
 
-  // パッド用バッジ
   const padHtml = b.indices.length > 0
     ? b.indices.map((i) => `<span class="agc-btn">${buttonName(i)}</span>`).join('')
     : '<span class="agc-btn"></span>';
 
-  // キーボード用バッジ (キーごとに独立したキートップ)
   const kbdKey = keyboardKeyName(b.indices, b.keyLabel);
   const kbdHtml = renderKeyboardKeysHtml(kbdKey, false);
 
@@ -398,10 +376,7 @@ function buttonBadge(b: ArcadeGuideButton): HTMLDivElement {
   return row;
 }
 
-/**
- * 画面右下に常設のガイドカードを表示する。ホーム画面・各ゲームのタイトル/プレイ中で呼ぶ。
- * 呼び出しは1画面につき1回。すでにカードがあれば入れ替える(ゲームのシーン遷移で再度呼んでも重複しない)。
- */
+/** 常設のガイドカードを表示する。既存カードがあれば差し替えるためシーン遷移で再呼び出ししても重複しない */
 export function mountArcadeGuide(options: ArcadeGuideOptions): HTMLDivElement {
   if (typeof location !== 'undefined' && location.search && new URLSearchParams(location.search).has('noHud')) {
     return document.createElement('div');
@@ -456,11 +431,7 @@ export function mountArcadeGuide(options: ArcadeGuideOptions): HTMLDivElement {
   return root;
 }
 
-/**
- * タイトル画面の「スタート」表示など、特定のプロンプトの隣に置く小さいボタンアイコン。
- * 返り値のHTML文字列をテキストの前後に差し込んで使う。
- * 入力デバイスに応じてコントローラー表示とキーボード表示が自動で切り替わる。
- */
+/** プロンプト脇に差し込むインラインボタンアイコン HTML を返す(入力モードで自動切替) */
 export function buttonIconHtml(indices: number[], keyLabel?: string): string {
   injectStyle();
   initInputModeTracker();

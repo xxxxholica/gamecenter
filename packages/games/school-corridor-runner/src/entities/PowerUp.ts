@@ -6,11 +6,7 @@ import {
   createPowerUpBeamTexture,
 } from '../graphics/Textures';
 
-/**
- * 無敵パワーアップ（青き稲妻オーラ）
- * 1回のゲームで2回だけ出現する超レアアイテム。
- * 取得すると10秒間、あらゆる障害物・攻撃を「触れるだけで破壊」できる無敵状態になる。
- */
+/** 取得で一定時間、障害物・攻撃を接触破壊できる無敵パワーアップ。 */
 export class PowerUp {
   public mesh: THREE.Group;
   public boundingBox: THREE.Box3 = new THREE.Box3();
@@ -32,7 +28,6 @@ export class PowerUp {
   private sparkOrbs: { mesh: THREE.Mesh; radius: number; speed: number; angleOffset: number; heightSpeed: number }[] = [];
   private light: THREE.PointLight;
 
-  // 静的ジオメトリ＆マテリアルキャッシュ
   private static coreGeo: THREE.IcosahedronGeometry | null = null;
   private static coreMat: THREE.MeshStandardMaterial | null = null;
   private static wireGeo: THREE.IcosahedronGeometry | null = null;
@@ -54,7 +49,6 @@ export class PowerUp {
     this.baseHeight = y;
     this.bobOffset = z * 0.3;
 
-    // 1. コア球体（正二十面体・発光ジオメトリ）
     if (!PowerUp.coreGeo) {
       PowerUp.coreGeo = new THREE.IcosahedronGeometry(0.4, 1);
     }
@@ -71,7 +65,6 @@ export class PowerUp {
       });
     }
 
-    // 2. 外周の電光ワイヤーフレーム殻
     if (!PowerUp.wireGeo) {
       PowerUp.wireGeo = new THREE.IcosahedronGeometry(0.52, 0);
     }
@@ -86,7 +79,6 @@ export class PowerUp {
       });
     }
 
-    // 3. 3本のジャイロ回転リング（トーラス）
     if (!PowerUp.ringGeo) {
       PowerUp.ringGeo = new THREE.TorusGeometry(0.68, 0.032, 8, 40);
     }
@@ -118,7 +110,6 @@ export class PowerUp {
       });
     }
 
-    // 4. ソフトブラーハロー（内側・外側の二重発光）
     if (!PowerUp.haloGeo) {
       PowerUp.haloGeo = new THREE.PlaneGeometry(1.1, 1.1);
     }
@@ -145,7 +136,6 @@ export class PowerUp {
       });
     }
 
-    // 5. 天へ伸びる光柱ビーム（クロスプレーン）
     if (!PowerUp.beamGeo) {
       PowerUp.beamGeo = new THREE.PlaneGeometry(0.5, 5.5);
     }
@@ -161,7 +151,6 @@ export class PowerUp {
       });
     }
 
-    // 6. 周回する光の粒子（オービットスパーク）
     if (!PowerUp.sparkGeo) {
       PowerUp.sparkGeo = new THREE.SphereGeometry(0.055, 8, 8);
     }
@@ -178,7 +167,6 @@ export class PowerUp {
     this.mesh = new THREE.Group();
     this.mesh.position.set(x, y, z);
 
-    // コアグループ（自転・パルス対象）
     this.coreGroup = new THREE.Group();
     const coreMesh = new THREE.Mesh(PowerUp.coreGeo, PowerUp.coreMat);
     this.coreGroup.add(coreMesh);
@@ -186,7 +174,6 @@ export class PowerUp {
     this.coreGroup.add(wireMesh);
     this.mesh.add(this.coreGroup);
 
-    // 3本のジャイロリング（それぞれ異なる軸・異なる初期角度）
     this.ring1 = new THREE.Mesh(PowerUp.ringGeo, PowerUp.ringMatCyan.clone());
     this.ring1.rotation.x = Math.PI / 2;
     this.mesh.add(this.ring1);
@@ -200,7 +187,6 @@ export class PowerUp {
     this.ring3.rotation.z = Math.PI / 4;
     this.mesh.add(this.ring3);
 
-    // ハロー（内・外）
     this.haloMesh = new THREE.Mesh(PowerUp.haloGeo, PowerUp.haloMat);
     this.mesh.add(this.haloMesh);
 
@@ -208,7 +194,6 @@ export class PowerUp {
     this.outerHaloMesh.scale.set(1.9, 1.9, 1.9);
     this.mesh.add(this.outerHaloMesh);
 
-    // 光柱ビーム（十字配置の2枚）
     this.beamMesh1 = new THREE.Mesh(PowerUp.beamGeo, PowerUp.beamMat.clone());
     this.beamMesh1.position.y = 2.0;
     this.mesh.add(this.beamMesh1);
@@ -218,7 +203,6 @@ export class PowerUp {
     this.beamMesh2.rotation.y = Math.PI / 2;
     this.mesh.add(this.beamMesh2);
 
-    // 周回スパーク（6個・異なる半径と速度）
     for (let i = 0; i < 6; i++) {
       const sparkMesh = new THREE.Mesh(PowerUp.sparkGeo, PowerUp.sparkMat);
       this.mesh.add(sparkMesh);
@@ -231,7 +215,6 @@ export class PowerUp {
       });
     }
 
-    // 動的ポイントライト（周囲の廊下を青く照らす）
     this.light = new THREE.PointLight(0x2979ff, 3.5, 9, 2);
     this.light.position.set(0, 0, 0);
     this.mesh.add(this.light);
@@ -241,7 +224,6 @@ export class PowerUp {
 
   public update(dt: number, time: number): void {
     if (this.isCollected) {
-      // 獲得演出: 眩い閃光とともに全パーツが爆発的に拡散してフェードアウト
       this.collectTimer += dt;
 
       this.coreGroup.scale.multiplyScalar(1 + 9.0 * dt);
@@ -280,32 +262,26 @@ export class PowerUp {
       return;
     }
 
-    // ふわふわ浮遊運動（コインより速く・大きく）
     this.mesh.position.y = this.baseHeight + Math.sin(time * 2.6 + this.bobOffset) * 0.16;
 
-    // コアの自転 & 呼吸パルス
     this.coreGroup.rotation.y += 2.2 * dt;
     this.coreGroup.rotation.x = Math.sin(time * 1.3) * 0.3;
     const pulse = 1.0 + Math.sin(time * 5.0 + this.bobOffset) * 0.09;
     this.coreGroup.scale.set(pulse, pulse, pulse);
 
-    // 3本のジャイロリングをそれぞれ異なる軸・速度で回転
     this.ring1.rotation.z += dt * 1.8;
     this.ring2.rotation.x += dt * 2.3;
     this.ring3.rotation.y += dt * 1.5;
 
-    // ハローの脈動
     const haloPulse = 1.0 + Math.sin(time * 4.0 + this.bobOffset) * 0.18;
     this.haloMesh.scale.set(haloPulse, haloPulse, haloPulse);
     const outerPulse = 1.9 + Math.sin(time * 1.6 + this.bobOffset) * 0.25;
     this.outerHaloMesh.scale.set(outerPulse, outerPulse, outerPulse);
 
-    // 光柱ビームがゆっくり明滅
     const beamPulse = 0.45 + Math.sin(time * 3.0) * 0.15;
     (this.beamMesh1.material as THREE.MeshBasicMaterial).opacity = beamPulse;
     (this.beamMesh2.material as THREE.MeshBasicMaterial).opacity = beamPulse;
 
-    // 周回スパークの軌道運動
     for (const spark of this.sparkOrbs) {
       const angle = time * spark.speed + spark.angleOffset;
       spark.mesh.position.set(
@@ -315,15 +291,12 @@ export class PowerUp {
       );
     }
 
-    // ポイントライトの明滅
     this.light.intensity = 3.0 + Math.sin(time * 6.0) * 0.8;
 
     this.updateBoundingBox();
   }
 
-  /**
-   * 獲得演出が完了し、シーンから完全に取り除いてよい状態か
-   */
+  /** 獲得後の拡散演出が完了し、シーンから破棄してよいか返す。 */
   public isGone(): boolean {
     return this.isCollected && this.collectTimer > 0.55;
   }

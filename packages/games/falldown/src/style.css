@@ -5,12 +5,11 @@
   --accent: #ff8a3d;
   --font: 'Hiragino Kaku Gothic StdN', 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic UI', 'Meiryo', system-ui, sans-serif;
   --num: var(--font);
-  /* HUDの大きさはここだけで決める(スマホ幅は下の @media で切り替え) */
-  /* 他のゲームのHUD(本文32〜54px・見出し14〜22px)に合わせ、画面幅に応じて大きくする */
-  --hud-label: clamp(14px, 1.3vw, 20px); /* 見出し(エリア・スコアなど) */
-  --hud-value: clamp(30px, 3vw, 44px); /* 本文(エリア名・数字)・深さの表示 */
-  --hud-icon: clamp(30px, 3vw, 44px); /* ハート・酸素ボンベ */
-  --hud-bar: clamp(24px, 2.2vw, 32px); /* 酸素バーの太さ */
+  /* 他ゲームのHUD(本文32〜54px・見出し14〜22px)に合わせ、スマホ幅は下の @media で切り替え */
+  --hud-label: clamp(14px, 1.3vw, 20px);
+  --hud-value: clamp(30px, 3vw, 44px);
+  --hud-icon: clamp(30px, 3vw, 44px);
+  --hud-bar: clamp(24px, 2.2vw, 32px);
   --hud-font: var(--font);
 }
 
@@ -45,7 +44,6 @@ body {
   font-weight: 800;
 }
 
-/* 検証モード(?debug)の目印 */
 .debug-badge {
   position: fixed;
   right: 8px;
@@ -60,7 +58,6 @@ body {
   pointer-events: none;
 }
 
-/* ---------------- HUD ---------------- */
 #hud {
   font-family: var(--hud-font);
   position: fixed;
@@ -150,7 +147,6 @@ body {
   margin-bottom: 8px;
 }
 
-/* 右側の本文(スコア・エリア・次)は、すべて同じ大きさ */
 .value {
   font-family: var(--hud-font);
   font-weight: 800;
@@ -229,8 +225,6 @@ body {
   min-width: 170px;
 }
 
-/* まだ掘っていない部分を暗く、掘った部分を明るく */
-/* ---------------- 演出 ---------------- */
 #popups {
   position: fixed;
   inset: 0;
@@ -426,7 +420,6 @@ body {
   }
 }
 
-/* ---------------- ポーズ・リザルト(他のゲームと共通のモーダル) ---------------- */
 .modal {
   position: fixed;
   inset: 0;
@@ -453,7 +446,6 @@ body {
   animation: resultPop 0.4s cubic-bezier(0.18, 0.89, 0.32, 1.28);
 }
 
-/* 結果画面は、縦に並ぶ要素の間隔をすべてそろえる */
 #result-modal .modal-content {
   display: flex;
   flex-direction: column;
@@ -472,7 +464,6 @@ body {
   }
 }
 
-/* 結果の見出し(理由1つ) */
 .result-badge {
   margin: 0;
   font-family: var(--hud-font);
@@ -511,7 +502,6 @@ body {
 }
 
 #result-record {
-  /* 更新したときだけ文字が入る。空のときは場所を取らない */
   font-family: var(--hud-font);
   font-size: 15px;
   font-weight: 800;

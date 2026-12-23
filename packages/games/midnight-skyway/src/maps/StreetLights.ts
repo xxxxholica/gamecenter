@@ -1,9 +1,8 @@
 import * as THREE from 'three';
 
-/** Brightness of every lamp glow (halos, light pools on the road, uplights): one knob for both stages. */
+// 全ステージ共通のランプ発光強度
 const GLOW_LEVEL = 0.65;
 
-/** Soft round glow for the lamps (one texture for all of them). */
 export function glowTexture(): THREE.CanvasTexture {
   const S = 128, c = document.createElement('canvas');
   c.width = S; c.height = S;

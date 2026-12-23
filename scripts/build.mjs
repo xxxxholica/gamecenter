@@ -1,5 +1,4 @@
-// hub と、非表示(packages/hub/src/games.ts の hidden: true)以外のゲームだけをビルドし、dist/ に集約する。
-// 非表示のゲームはビルドも配置もしないため、公開サーバーからも読み込めなくなる。
+// 非表示ゲーム(hidden: true)は公開サーバーから読めないようビルド・配置対象から除外して dist/ を組み立てる
 import { execFileSync } from 'node:child_process';
 import { readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';

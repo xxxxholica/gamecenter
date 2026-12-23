@@ -53,7 +53,6 @@ export class FestivalStall {
       roughness: 0.8,
     });
 
-    // 4 Main corner pillars across widened span (width 4.6m)
     const pillarPositions = [
       [-2.25, 1.4, 1.45],
       [2.25, 1.4, 1.45],
@@ -69,7 +68,6 @@ export class FestivalStall {
       this.group.add(pillar);
     });
 
-    // Extra center support pillars on back wall
     const midPillarGeo = new THREE.BoxGeometry(0.08, 2.8, 0.08);
     const mid1 = new THREE.Mesh(midPillarGeo, pillarMat);
     mid1.position.set(-0.8, 1.4, -1.35);
@@ -77,7 +75,6 @@ export class FestivalStall {
     mid2.position.set(0.8, 1.4, -1.35);
     this.group.add(mid1, mid2);
 
-    // Front Wooden Counter (4.6m wide)
     const counterGeo = new THREE.BoxGeometry(4.6, 0.1, 0.65);
     const counter = new THREE.Mesh(counterGeo, darkWoodMat);
     counter.position.set(0, 0.82, 1.35);
@@ -85,7 +82,6 @@ export class FestivalStall {
     counter.castShadow = true;
     this.group.add(counter);
 
-    // Counter front apron curtain
     const apronGeo = new THREE.PlaneGeometry(4.6, 0.8);
     const apronMat = new THREE.MeshStandardMaterial({
       color: 0x9b1b1b,
@@ -95,7 +91,6 @@ export class FestivalStall {
     apron.position.set(0, 0.4, 1.67);
     this.group.add(apron);
 
-    // Pitched Striped Canopy Roof (5.0m wide)
     const roofTex = createStripeCanopyTexture();
     roofTex.repeat.set(6, 2);
     const roofMat = new THREE.MeshStandardMaterial({
@@ -104,7 +99,7 @@ export class FestivalStall {
       side: THREE.DoubleSide,
     });
 
-    // Front roof slope (水平基準から手前へ緩やかに下る軒屋根にし、奥の風船やUFOを隠さないようにする)
+    // 水平基準から手前へ緩やかに下る軒屋根にし、奥の風船やUFOを隠さないようにする
     const roofFrontGeo = new THREE.PlaneGeometry(4.9, 1.8);
     const roofFront = new THREE.Mesh(roofFrontGeo, roofMat);
     roofFront.position.set(0, 2.73, 0.6);
@@ -112,7 +107,6 @@ export class FestivalStall {
     roofFront.castShadow = true;
     this.group.add(roofFront);
 
-    // Back roof slope
     const roofBackGeo = new THREE.PlaneGeometry(4.9, 1.5);
     const roofBack = new THREE.Mesh(roofBackGeo, roofMat);
     roofBack.position.set(0, 2.75, -0.82);
@@ -120,7 +114,6 @@ export class FestivalStall {
     roofBack.castShadow = true;
     this.group.add(roofBack);
 
-    // Roof eave crossbeams
     const beamGeo = new THREE.BoxGeometry(4.9, 0.08, 0.08);
     const frontBeam = new THREE.Mesh(beamGeo, pillarMat);
     frontBeam.position.set(0, 2.45, 1.45);
@@ -130,7 +123,6 @@ export class FestivalStall {
     backBeam.position.set(0, 2.45, -1.35);
     this.group.add(backBeam);
 
-    // Traditional festival banner / curtain (暖簾) under front beam
     const bannerTex = createStallBannerTexture();
     const bannerMat = new THREE.MeshStandardMaterial({
       map: bannerTex,
@@ -142,7 +134,6 @@ export class FestivalStall {
     banner.position.set(0, 2.22, 1.42);
     this.group.add(banner);
 
-    // Back wall
     const backWallGeo = new THREE.PlaneGeometry(4.7, 2.4);
     const backWallMat = new THREE.MeshStandardMaterial({
       color: 0x0a1128,
@@ -152,7 +143,6 @@ export class FestivalStall {
     backWall.position.set(0, 1.7, -1.4);
     this.group.add(backWall);
 
-    // Floor of stall
     const floorGeo = new THREE.PlaneGeometry(5.2, 4.0);
     const floorTex = createWoodTexture('#3e210c', '#271407');
     floorTex.repeat.set(4, 3);
@@ -167,7 +157,6 @@ export class FestivalStall {
     this.group.add(floor);
   }
 
-  // 3-Tier Wooden Hinadan (4.3m wide)
   private buildHinadan() {
     const hinadanWoodTex = createWoodTexture('#8b4513', '#502305');
     hinadanWoodTex.repeat.set(5, 1);
@@ -217,7 +206,6 @@ export class FestivalStall {
       riser.receiveShadow = true;
       this.group.add(riser);
 
-      // Red cloth runner strip
       const runnerGeo = new THREE.PlaneGeometry(shelfWidth, 0.04);
       const runnerMat = new THREE.MeshStandardMaterial({ color: 0xd91414, roughness: 0.6 });
       const runner = new THREE.Mesh(runnerGeo, runnerMat);
@@ -226,7 +214,6 @@ export class FestivalStall {
       this.group.add(runner);
     });
 
-    // Side panels
     const sidePanelGeo = new THREE.BoxGeometry(0.05, 1.8, 1.2);
     const leftSide = new THREE.Mesh(sidePanelGeo, shelfMat);
     leftSide.position.set(-shelfWidth / 2 - 0.03, 0.9, -0.55);
@@ -237,7 +224,6 @@ export class FestivalStall {
     this.group.add(rightSide);
   }
 
-  // Red Paper Lanterns across widened span (6 lanterns)
   private buildLanterns() {
     const lanternTexLeft = createLanternTexture('射的');
     const lanternTexRight = createLanternTexture('祭');
@@ -299,7 +285,6 @@ export class FestivalStall {
     });
   }
 
-  // Spinning Festival Pinwheels on corner posts
   private buildPinwheels() {
     const pwTex = createPinwheelTexture();
     const pwMat = new THREE.MeshStandardMaterial({
@@ -324,7 +309,6 @@ export class FestivalStall {
     });
   }
 
-  // Floating particles
   private buildParticles() {
     const count = 180;
     const positions = new Float32Array(count * 3);
@@ -381,7 +365,6 @@ export class FestivalStall {
   }
 
   public update(dt: number, elapsed: number) {
-    // Sway lanterns
     this.lanterns.forEach((lg, idx) => {
       lg.rotation.z = Math.sin(elapsed * 1.5 + idx * 1.2) * 0.04;
       lg.rotation.x = Math.cos(elapsed * 1.2 + idx) * 0.02;
@@ -391,12 +374,10 @@ export class FestivalStall {
       light.intensity = light.userData.baseIntensity * (0.93 + Math.sin(elapsed * 8.0 + idx * 3.7) * 0.18);
     });
 
-    // Spin pinwheels
     this.pinwheels.forEach((pw, idx) => {
       pw.rotation.z += (3.5 + idx * 0.8) * dt;
     });
 
-    // Float particles
     const positions = this.particleGeo.attributes.position.array as Float32Array;
     const count = positions.length / 3;
     for (let i = 0; i < count; i++) {

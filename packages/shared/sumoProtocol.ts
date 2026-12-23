@@ -7,9 +7,7 @@
 // 土俵から押し出されたら脱落。最後に残った人が1点。先に WINS_TO_MATCH 点取った人の勝ち。
 
 export const MAX_PLAYERS = 4;
-/** サーバーがスナップショットを送る間隔(ms)。20Hz。 */
 export const SNAP_INTERVAL_MS = 50;
-/** 二本先取。 */
 export const WINS_TO_MATCH = 2;
 /** 1ラウンドの最長(秒)。超えたら無得点で取り直し(全員が動かない・膠着の安全弁)。 */
 export const ROUND_TIME_LIMIT_SEC = 90;
@@ -24,10 +22,7 @@ export const STATE_NAMES = [
 /** ラウンド進行(スナップショットでは添字で送る)。 */
 export const ROUND_NAMES = ['standby', 'active', 'finished', 'match_over'];
 
-/**
- * 力士1人分の状態。
- * [x, y, z, vx, vy, vz, facing, state, stateTimer, chargeTimer, damage, buchiCd, grabCd, hariteGauge, hariteArm(0=right|1=left), grabHoldTimer, gone(0|1)]
- */
+/** 力士1人分の状態: [x, y, z, vx, vy, vz, facing, state, stateTimer, chargeTimer, damage, buchiCd, grabCd, hariteGauge, hariteArm(0=右|1=左), grabHoldTimer, gone(0|1)] */
 export type FighterSnap = [number, number, number, number, number, number, number, number, number, number, number, number, number, number, number, number, number];
 
 /** 演出イベント [種類, ...引数]。種類は shared/sumoSim/fxTable.ts の FX の添字。 */

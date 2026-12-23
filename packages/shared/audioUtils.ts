@@ -1,7 +1,4 @@
 import { audioRandom } from './arcadeReplay.ts';   // 音の乱数は、操作の記録・再生で追う乱数と分ける
-/**
- * Web Audio 共通ヘルパー。
- */
 
 /**
  * ホワイトノイズの AudioBuffer を生成する。

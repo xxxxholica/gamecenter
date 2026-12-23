@@ -1,8 +1,4 @@
-// ============================================================
-// モバイル端末（スマホ・タブレット）判定およびリダイレクトモジュール
-// PC（キーボード / アケコン）専用ゲームセンターのため、
-// プレイ画面(/play/・各ゲーム)へ直接アクセスされた場合は紹介ページ(/)へ誘導する。
-// ============================================================
+// PC（キーボード / アケコン）専用のため、モバイル端末からのプレイ画面直接アクセス時は紹介ページ(/)へ誘導する。
 
 import { isProductionHost } from './devParams';
 
@@ -17,27 +13,26 @@ export function isMobileDevice(): boolean {
     if (mobileParam === '0') return false;
   }
 
-  // 1. User Agent / Client Hints 判定
   const ua = navigator.userAgent || '';
   if (/Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(ua)) return true;
   if ((navigator as { userAgentData?: { mobile?: boolean } }).userAgentData?.mobile === true) return true;
 
   const hasTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
 
-  // 2. iOS / iPadOS の「デスクトップ用Webサイトを表示」(UAがMacintoshに偽装されるがタッチ点数が複数ある)
+  // iOS / iPadOS の「デスクトップ用Webサイトを表示」対策（UA が Macintosh に偽装されてもタッチ点が複数ある）
   if (navigator.maxTouchPoints > 1 && /Macintosh/.test(ua)) return true;
 
-  // 3. Android の「PC版サイト」(UAがX11; Linux x86_64に偽装されるが platform が Linux armv8l / aarch64 等)
+  // Android の「PC版サイト」対策（UA が x86_64 に偽装されても platform が arm 系になる）
   const platform = navigator.platform || '';
   if (hasTouch && /Linux armv|Linux aarch64|Android/i.test(platform)) return true;
 
-  // 4. ポインタ・ホバー判定: 主入力がタッチ(coarse)かつホバー不可(none)の端末はPC版サイト表示でもモバイル/タブレット
+  // 主入力がタッチ(coarse)かつホバー不可(none)なら PC 版サイト表示でもモバイルとみなす
   if (typeof window.matchMedia === 'function') {
     if (window.matchMedia('(any-pointer: coarse) and (any-hover: none)').matches) return true;
     if (window.matchMedia('(pointer: coarse) and (hover: none)').matches) return true;
   }
 
-  // 5. タッチデバイスかつ画面幅(または端末本来の画面短辺)がスマホ・タブレットサイズ (<= 840px)
+  // タッチ端末かつ画面短辺がスマホ・タブレットサイズ(<= 840px)をモバイルとみなす
   const screenShortSide =
     typeof window.screen !== 'undefined' && window.screen.width && window.screen.height
       ? Math.min(window.screen.width, window.screen.height)
@@ -47,10 +42,7 @@ export function isMobileDevice(): boolean {
   return false;
 }
 
-/**
- * モバイル端末からハブ(/play/)や各ゲームへ直接アクセスされた場合は、紹介ページ(/)へリダイレクトする。
- * リダイレクトを開始した場合は true を返す。
- */
+/** モバイル端末からの直接アクセスを紹介ページ(/)へリダイレクトし、実行したら true を返す */
 export function redirectMobileToIntroduce(): boolean {
   if (!isMobileDevice() || typeof window === 'undefined') {
     return false;

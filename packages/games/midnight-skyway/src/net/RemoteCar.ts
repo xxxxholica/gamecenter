@@ -82,13 +82,11 @@ export class RemoteCar {
   public readonly label: THREE.Sprite;
   public readonly color: number;
 
-  /** 現在の表示姿勢(補間後)。当たり判定・順位にも使う。 */
   public readonly pos = new THREE.Vector3();
   public rotY = 0;
   public speed = 0;
   public progress = 0;
   public valid = false;
-  /** 受信した、ステア・ドリフト中(0|1)・ブーストの強さ(0〜1)。演出に使う */
   public steer = 0;
   public drift = 0;
   public boost = 0;
@@ -140,8 +138,8 @@ export class RemoteCar {
     const g = this.car.group;
     g.visible = true;                                   // 最初の姿勢が届くまでは隠してある(コンストラクタ)
     g.position.copy(this.pos);
-    g.rotation.set(p.pitch, this.rotY, 0, 'YXZ');      // 路面の勾配
-    this.car.bodyPivot?.rotation.set(0, 0, p.roll);     // ボディのロール
+    g.rotation.set(p.pitch, this.rotY, 0, 'YXZ');
+    this.car.bodyPivot?.rotation.set(0, 0, p.roll);
     const steer = p.steer;
     const wheels = this.car.wheels;
     if (wheels && wheels.length >= 2) {

@@ -16,7 +16,6 @@ export interface MapSelectEvents {
   onClearPick?: () => void;
 }
 
-/** Stage order on screen (left to right). */
 const COURSE_ORDER = STAGES.map((s) => s.id);
 
 export class MapSelectScreen {
@@ -27,7 +26,7 @@ export class MapSelectScreen {
   private isVisible: boolean = false;
   private padEdge = new PadEdge();
   private stopPad: (() => void) | null = null;
-  /** オンライン対戦のコース希望: 決定ボタンは無く(時間で自動開始)、選んだ時点で希望として送られる。 */
+  /** オンライン対戦のコース希望モード（選んだ時点で希望が送信される） */
   private onlineMode = false;
   /** 主催者がコースを固定している間は、希望は変えられない。 */
   private locked = false;
@@ -134,7 +133,6 @@ export class MapSelectScreen {
     else this.events.onStartRace();
   }
 
-  /** オンライン対戦のコース希望の画面にする。 */
   public setOnlineMode(on: boolean): void {
     this.onlineMode = on;
     if (!on) this.locked = false;
@@ -146,7 +144,7 @@ export class MapSelectScreen {
     const start = q('#ms-btn-start');
     if (start && !on) setBtnLabel(start, '決定');
     this.container.querySelectorAll<HTMLElement>('.map-card-arcade:not(.any-card) .rec-label').forEach((l) => {
-      l.innerHTML = on ? PEOPLE_SOLID_SVG : TIMER_SOLID_SVG;  // ベストタイム / 希望している人数
+      l.innerHTML = on ? PEOPLE_SOLID_SVG : TIMER_SOLID_SVG;
       l.setAttribute('aria-label', on ? '希望している人' : 'ベストタイム');
     });
     if (on) {
@@ -166,7 +164,7 @@ export class MapSelectScreen {
       const e = this.container.querySelector(`#rec-time-${id}`);
       if (e) e.textContent = `${votes[id] ?? 0}人`;
     }
-    const active = fixed ?? mine ?? '';                      // 希望なし: どのカードも選ばれていない
+    const active = fixed ?? mine ?? '';
     this.selectedMapId = active;
     this.container.querySelectorAll<HTMLElement>('.map-card-arcade').forEach((c) => c.classList.toggle('active', c.dataset.map === active));
   }

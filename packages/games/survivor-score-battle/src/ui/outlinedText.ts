@@ -42,7 +42,6 @@ const GAP = 2;
 
 const sprites = new Map<string, TextSprite>();
 const pages: Page[] = [];
-/** いま絵を足しているページ */
 let current = -1;
 /** 新しい絵を描いて、範囲を調べるための作業用のキャンバス */
 let work: CanvasRenderingContext2D | null = null;
@@ -68,7 +67,6 @@ function nextPage(): Page {
   return page;
 }
 
-/** 幅 w・高さ h の場所を取る(左から右へ並べ、はみ出たら次の行) */
 function allocate(w: number, h: number): { page: Page; x: number; y: number } | null {
   if (w > PAGE_SIZE || h > PAGE_SIZE) return null;
   let page = pages[current] ?? nextPage();
@@ -132,7 +130,6 @@ function makeSprite(ctx: CanvasRenderingContext2D, text: string, s: number, outl
     draw(work!);
   });
   work.shadowBlur = 0;
-  // 絵を重ねた範囲
   const px = work.getImageData(0, 0, W * n, H).data;
   let x0 = W, y0 = H, x1 = -1, y1 = -1;
   for (let y = 0; y < H; y++) {

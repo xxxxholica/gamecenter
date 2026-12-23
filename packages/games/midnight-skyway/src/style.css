@@ -1,7 +1,3 @@
-/* =========================================================
-   MIDNIGHT SKYWAY: PURE ARCADE RACING STYLING (JAPANESE & BILINGUAL)
-   ========================================================= */
-
 * {
   box-sizing: border-box;
   margin: 0;
@@ -23,7 +19,6 @@ html, body {
   inset: 0;
 }
 
-/* Base Panel */
 .panel {
   position: absolute;
   background: rgba(10, 14, 22, 0.85);
@@ -31,10 +26,6 @@ html, body {
   backdrop-filter: blur(8px);
   border-radius: 4px;
 }
-
-/* =========================================================
-   FULLSCREEN FLOW SCREENS
-   ========================================================= */
 
 .screen-overlay {
   position: absolute;
@@ -55,7 +46,6 @@ html, body {
   to { opacity: 1; transform: scale(1.0); }
 }
 
-/* Arcade Title Banner */
 .arcade-title-bar {
   margin-top: 6px;
   transform: skewX(-12deg);
@@ -73,7 +63,6 @@ html, body {
   box-shadow: 0 0 20px rgba(0, 240, 255, 0.15);
 }
 
-/* Arcade Action Bar (Bottom) */
 .arcade-action-bar {
   display: flex;
   gap: 24px;
@@ -148,17 +137,9 @@ html, body {
   to { filter: brightness(1.2); }
 }
 
-/* =========================================================
-   1. TITLE SCREEN (MINIMAL ARCADE)
-   ========================================================= */
-
 #screen-title {
   display: none !important;
 }
-
-/* =========================================================
-   2. CAR SELECT SCREEN (SHOWCASE LAYOUT)
-   ========================================================= */
 
 #screen-car-select {
   background: transparent !important;
@@ -205,7 +186,6 @@ html, body {
   transform: skewX(-6deg) translateX(8px);
 }
 
-/* Segmented Gauges */
 .arcade-gauges {
   display: flex;
   flex-direction: column;
@@ -301,10 +281,6 @@ html, body {
   color: #00f0ff;
   letter-spacing: 0.5px;
 }
-
-/* =========================================================
-   3. MAP SELECT SCREEN (CLEAN 2-STAGE CARDS)
-   ========================================================= */
 
 .map-cards-container-arcade {
   display: flex;
@@ -405,10 +381,6 @@ html, body {
   text-shadow: 0 0 10px rgba(0, 240, 255, 0.5);
 }
 
-/* =========================================================
-   4. DRIVE HUD (ULTRA-CLEAN 3-ZONE LAYOUT)
-   ========================================================= */
-
 #drive-hud-container {
   --hud-accent: #8ec9dc;
   --hud-accent-rgb: 142, 201, 220;   /* 走行中は、選んだ車の色に JS(DriveHUD.setAccent)が上書きする */
@@ -425,7 +397,6 @@ html, body {
   pointer-events: auto;
 }
 
-/* Top Left: Minimap — 四隅のかぎ括弧と、淡い背景 */
 .hud-minimap-arcade {
   --b: rgba(var(--hud-accent-rgb, 142, 201, 220), 0.78);
   position: absolute;
@@ -454,7 +425,6 @@ html, body {
   mask-image: radial-gradient(ellipse at 50% 70%, #000 52%, transparent 98%);
 }
 
-/* Under the minimap: Lap Timer — 枠なしの大きな数字と下線 */
 .hud-timer-arcade {
   position: absolute;
   top: 296px;
@@ -501,7 +471,6 @@ html, body {
   font-variant-numeric: tabular-nums;
 }
 
-/* Top Right: Course / Open Data Credit Notation (Plain White Text) */
 #hud-attribution, .hud-attribution-plain {
   position: absolute;
   top: 18px;
@@ -518,7 +487,6 @@ html, body {
   line-height: 1.4;
 }
 
-/* Bottom: 1/4 円の速度メーター(隅に数字とギア)、その下にドリフトとブーストの残量 */
 .hud-band {
   position: absolute;
   right: 28px;
@@ -568,13 +536,11 @@ html, body {
   color: #9fb2d0;
   text-shadow: 0 2px 4px rgba(0, 0, 0, 0.9);
 }
-/* 160km/h〜: レッドゾーン。赤の目盛りが点滅する */
+/* 160km/h 以上のレッドゾーン */
 .hud-band.redline .sg-seg.lv2.on { animation: hudRedline 0.18s steps(2) infinite; }
 @keyframes hudRedline { 50% { opacity: 0.45; } }
-/* ブースト中: 数字が白く光る */
 .hud-band.boosting .speedo-num { color: #fff !important; text-shadow: 0 0 22px var(--hud-accent), 0 0 46px rgba(var(--hud-accent-rgb, 142, 201, 220), 0.85), 0 2px 8px rgba(0, 0, 0, 0.9) !important; }
 
-/* Center Countdown */
 .hud-countdown {
   position: absolute;
   top: 40%;
@@ -601,10 +567,6 @@ html, body {
   50% { transform: translate(-50%, -50%) scale(1.15); opacity: 1; }
   100% { transform: translate(-50%, -50%) scale(1.0); opacity: 1; }
 }
-
-/* =========================================================
-   5. MODALS (RESULT & PAUSE)
-   ========================================================= */
 
 .hud-result-modal {
   position: absolute;
@@ -720,10 +682,6 @@ html, body {
   box-shadow: 0 0 25px rgba(var(--hud-accent-rgb, 142, 201, 220), 0.8);
 }
 
-/* =========================================================
-   6. STAGE LOADING SCREEN
-   ========================================================= */
-
 /* ロード画面のステージ名用(ステージ名の文字だけのサブセット。ライセンスは src/fonts/README.txt) */
 @font-face {
   font-family: 'Dela Gothic One';
@@ -778,13 +736,12 @@ html, body {
   letter-spacing: 0.14em;
   line-height: 1.15;
   color: #ffffff;
-  transform: skewX(-9deg);               /* 走行中のHUDと同じ、前へ倒れた斜体 */
-  /* 黒い縁取りと、メーターと同じ色の光(明るい背景の上でも読める) */
+  transform: skewX(-9deg);
+  /* 明るい背景上でも読めるよう黒縁取りを付ける */
   -webkit-text-stroke: 6px rgba(0, 0, 0, 0.85);
   paint-order: stroke fill;
   text-shadow: 0 3px 12px rgba(0, 0, 0, 0.9), 0 0 18px rgba(var(--ld-rgb), 0.8), 0 0 42px rgba(var(--ld-rgb), calc(0.4 + var(--ld-lv) * 0.5));
 }
-/* ステージ名の下に、メーターの色の斜めの帯 */
 .stage-name-block::after {
   content: '';
   display: block;
@@ -795,7 +752,6 @@ html, body {
   box-shadow: 0 0 14px rgba(var(--ld-rgb), 0.9);
 }
 
-/* 進行メーター: 走行中の速度バーと同じ、斜めのセグメントバー(数字・目盛りは出さない) */
 .ld-speed { display: flex; align-items: flex-end; gap: 16px; }
 .ld-meter { flex: 1; min-width: 0; padding: 8px 0 14px; }
 .ld-bar { --sk: -14deg; position: relative; height: clamp(26px, 4.6vh, 40px); transform: skewX(var(--sk)); filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.95)) drop-shadow(0 3px 8px rgba(0, 0, 0, 0.85)); }
@@ -842,14 +798,12 @@ html, body {
   text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
 }
 
-/* アケコンで選択中のメニューボタン(hover と同じ見た目) */
 .arcade-modal-buttons button.pad-focus, .hud-arcade-result-buttons button.pad-focus {
   background: #25354f;
   border-color: var(--hud-accent, #8ec9dc);
   box-shadow: 0 0 0 2px var(--hud-accent, #8ec9dc), 0 0 18px rgba(var(--hud-accent-rgb, 142, 201, 220), 0.7);
 }
 
-/* ---------- Competitive race widgets (time limit, ghost gap, drift / boost) ---------- */
 .hud-race-top {
   position: absolute;
   top: 18px;
@@ -889,8 +843,6 @@ html, body {
 .hud-ghost-gap { font-size: 16px; font-weight: 900; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.9); font-variant-numeric: tabular-nums; }
 .hud-ghost-gap.ahead { color: #00ff88; }
 .hud-ghost-gap.behind { color: #ff5577; }
-/* ---------- ドリフト / ブーストのバー: 画面の中央下(最下部の少し上)。ドリフトした時だけ控えめに(半透明で)出て、
-   リザルトのタイムと同じ、車の色の波模様(--hud-wave-bg)が流れながら溜まる ---------- */
 .hud-drift-bar {
   position: absolute;
   left: 50%;
@@ -905,7 +857,6 @@ html, body {
   transition: opacity 0.4s ease-out;
 }
 .hud-drift-bar.show { opacity: 0.6; transition-duration: 0.1s; }   /* 主張しすぎないよう、半透明で出す */
-/* 出た瞬間: タイムと同じく、大きく打ち込まれてから落ち着く */
 .hud-drift-bar.pop .hdb-track { animation: hdbStamp 0.45s cubic-bezier(0.2, 1.5, 0.4, 1) both; }
 @keyframes hdbStamp {
   0% { transform: skewX(-14deg) scale(1.4); opacity: 0; }
@@ -917,7 +868,7 @@ html, body {
   height: clamp(18px, 3.2vh, 30px);
   transform: skewX(-14deg);
   background: rgba(5, 9, 20, 0.62);
-  border: 2px solid rgba(var(--hud-accent-rgb, 142, 201, 220), 0.9);   /* 枠は車の色(プライマリ) */
+  border: 2px solid rgba(var(--hud-accent-rgb, 142, 201, 220), 0.9);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.85), 0 0 14px rgba(var(--hud-accent-rgb, 142, 201, 220), 0.4);
   overflow: hidden;
 }
@@ -931,7 +882,6 @@ html, body {
   background-repeat: repeat-x;
   animation: timeColorWave 1.4s linear infinite;
 }
-/* 満タン・ブースト中: 枠が車の色で強く光る */
 .hud-drift-bar.boosting .hdb-track {
   border-color: var(--hud-accent);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.85), 0 0 18px var(--hud-accent), 0 0 34px rgba(var(--hud-accent-rgb, 142, 201, 220), 0.75);
@@ -940,7 +890,6 @@ html, body {
 .hud-drift-bar.ready .hdb-fill { animation: timeColorWave 1.4s linear infinite, hudBoostPulse 0.4s ease-in-out infinite alternate; }
 @keyframes hudBoostPulse { from { opacity: 0.65; } to { opacity: 1; } }
 
-/* ---------- Result: no panel. Big in the lower centre over a dark fade (like the stage loading screen); the view shifts up ---------- */
 .hud-result-modal.hud-result-side {
   --res-rgb: var(--hud-accent-rgb, 0, 240, 255);
   background:
@@ -979,7 +928,6 @@ html, body {
   from { opacity: 0; transform: translateY(18px); }
   to { opacity: 1; transform: none; }
 }
-/* 上部の見出し(コース名 + FINISH / NEW RECORD / タイムアップ): ロード画面と同じ前傾姿勢と黒縁取り */
 .res-kicker {
   display: flex;
   align-items: center;
@@ -1016,7 +964,7 @@ html, body {
 }
 .hud-result-side .arcade-modal-title { margin-bottom: 2px; font-size: clamp(22px, 4vh, 36px); }
 .hud-result-side .hud-result-time-big {
-  /* タイム: 選んだ車のプライマリカラーで作られた3層のサイン波(var(--hud-wave-bg))が文字の中をうねりながら流れる */
+  /* JS が車両の主色から生成する波模様（--hud-wave-bg）を文字内に流す */
   font-family: 'Dela Gothic One', 'Hiragino Sans', sans-serif;
   font-weight: 400;                                   /* Dela Gothic One は太さが1種類(太字指定すると擬似太字になる) */
   font-size: clamp(44px, 10vh, 96px);
@@ -1070,7 +1018,6 @@ html, body {
 .result-open .hud-drift-bar,
 .result-open .hud-edge { opacity: 0; transition: opacity 0.3s; }
 
-/* ---------- Goal (online race): the own time is stamped in the centre, then fades out ---------- */
 .hud-finish-stamp {
   position: absolute;
   left: 50%;
@@ -1128,7 +1075,6 @@ html, body {
 .finishing .hud-drift-bar,
 .finishing .hud-edge { opacity: 0; transition: opacity 0.3s; }
 
-/* ---------- Result 3行目: 枠なし・太アイコン(トロフィー/時計)＋区間1〜3の黒縁取りテレメトリ1行 ---------- */
 .res-row3 {
   display: flex;
   flex-direction: row;
@@ -1186,7 +1132,6 @@ html, body {
 }
 .res-rank .ri-txt { font-family: var(--hud-sans); font-size: 19px; }
 
-/* トロフィー＆順位の色分け: 1位=金、2位=銀、3位=銅、4位〜=水色、圏外=点線スレート */
 .res-rank.rank-1 { color: #ffd54a; }
 .res-rank.rank-1 .ri-trophy { filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.92)) drop-shadow(0 0 10px rgba(255, 213, 74, 0.65)); }
 .res-rank.rank-2 { color: #e2e8f0; }
@@ -1197,14 +1142,12 @@ html, body {
 .res-rank.rank-none { color: #94a3b8; }
 .res-rank.rank-none .ri-txt { color: rgba(203, 213, 225, 0.78); }
 
-/* ベストタイム差(時計アイコン＋秒数): 記録更新=金、遅れ=シルバー白、初回記録なし=点線スレート */
 .res-sub.record { color: #ffd54a; }
 .res-sub.record .ri-timer { filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.92)) drop-shadow(0 0 10px rgba(255, 213, 74, 0.65)); }
 .res-sub.slow { color: #e2e8f0; }
 .res-sub.empty { color: #94a3b8; }
 .res-sub.empty .ri-txt { color: rgba(203, 213, 225, 0.78); }
 
-/* 区間1〜3: 番号チップ(1/2/3) + 秒数 */
 .res-sectors {
   display: inline-flex;
   align-items: center;
@@ -1269,7 +1212,7 @@ body .hud-result-side .hud-arcade-result-buttons.rm-col > .rm-btn:hover {
   font-weight: 900 !important;
 }
 
-/* ---------- Car select: machine buttons in a row at the bottom centre, so the whole car stays visible ---------- */
+/* 車体全体を見せるためマシンカードを画面下部に横並び配置する */
 #screen-car-select .car-select-bottom { pointer-events: auto; }
 .car-select-bottom {
   display: flex;
@@ -1343,7 +1286,6 @@ body .hud-result-side .hud-arcade-result-buttons.rm-col > .rm-btn:hover {
   text-overflow: ellipsis;
 }
 
-/* Machine select: car illustration */
 .car-outline {
   display: block;
   width: 100%;
@@ -1359,7 +1301,6 @@ body .hud-result-side .hud-arcade-result-buttons.rm-col > .rm-btn:hover {
   border-color: rgba(0, 240, 255, 0.45);
 }
 
-/* Machine select: Segmented status gauges */
 .car-select-bottom .arcade-gauges {
   display: flex;
   flex-direction: column;
@@ -1406,7 +1347,6 @@ body .hud-result-side .hud-arcade-result-buttons.rm-col > .rm-btn:hover {
   box-shadow: 0 0 6px #ffcc00;
 }
 
-/* Machine select: Tactical specs & characteristics box */
 .car-spec-arcade {
   background: linear-gradient(135deg, rgba(8, 14, 26, 0.88) 0%, rgba(14, 22, 38, 0.92) 100%);
   border: 1px solid rgba(255, 255, 255, 0.10);
@@ -1458,7 +1398,6 @@ body .hud-result-side .hud-arcade-result-buttons.rm-col > .rm-btn:hover {
   text-shadow: 0 0 6px rgba(255, 51, 85, 0.5);
 }
 
-/* 白文字でハイコントラスト・高精細なスタイリッシュ表示 */
 .car-spec-arcade .spec-main-digital {
   font-size: 1.18em;
   font-weight: 900;
@@ -1474,7 +1413,6 @@ body .hud-result-side .hud-arcade-result-buttons.rm-col > .rm-btn:hover {
 }
 /* 特性の文は2行まで。1行の車も、2行ぶんの高さにそろえて、カードの下端をそろえる */
 .car-spec-arcade .spec-main-digital { font-size: 1.04em; min-height: 2.6em; }
-/* 特性の文の頭のアイコン: 枠の左の線と同じ、マシンごとの色 */
 .car-spec-arcade .spec-main-digital { display: flex; align-items: center; gap: 0.4em; }
 .car-spec-arcade .spec-main-digital .ri-ico { width: 1.3em; height: 1.3em; color: #00f0ff; }
 .car-card-arcade[data-car="dragon_a"] .spec-main-digital .ri-ico { color: #ff3355; }
@@ -1489,7 +1427,6 @@ body .hud-result-side .hud-arcade-result-buttons.rm-col > .rm-btn:hover {
 #screen-car-select .color-name-arcade { font-size: 1.15em; }
 #screen-car-select .color-sub-hint { font-size: 0.85em; }
 
-/* Course select: a scene of the course (rendered in the game) at the top of each card */
 .map-photo {
   display: block;
   width: 100%;
@@ -1501,7 +1438,6 @@ body .hud-result-side .hud-arcade-result-buttons.rm-col > .rm-btn:hover {
 }
 .map-card-arcade.active .map-photo { border-color: rgba(0, 240, 255, 0.45); }
 
-/* Course select: the course layout inside each card */
 .map-outline {
   display: block;
   width: 100%;
@@ -1517,7 +1453,7 @@ body .hud-result-side .hud-arcade-result-buttons.rm-col > .rm-btn:hover {
 .map-outline .ol-start { fill: #00ff66; stroke: #05070c; stroke-width: 1.2; }
 .map-card-arcade.active .map-outline { border-color: rgba(0, 240, 255, 0.45); }
 
-/* Course select: like the machine select, the cards sit along the bottom and the machine stays visible (no dimming) */
+/* 車体を見せたままにするため暗転せず下部にカードを配置する */
 #screen-map-select {
   background: transparent !important;
   backdrop-filter: none !important;
@@ -1530,7 +1466,7 @@ body .hud-result-side .hud-arcade-result-buttons.rm-col > .rm-btn:hover {
 #screen-map-select .arcade-action-bar { pointer-events: auto; }
 #screen-map-select .arcade-title-main { font-size: 1.7em; padding: 0.3em 1.6em; }
 #screen-map-select .map-cards-container-arcade {
-  margin: auto 0 1.2em 0;                 /* pushes the cards to the bottom, under the machine */
+  margin: auto 0 1.2em 0;
   max-width: 82em;
   gap: 1.4em;
   flex-wrap: wrap;
@@ -1550,7 +1486,6 @@ body .hud-result-side .hud-arcade-result-buttons.rm-col > .rm-btn:hover {
 #screen-map-select .arcade-btn-back { padding: 0.9em 2.2em; font-size: 1.1em; }
 #screen-map-select .arcade-btn-start { padding: 0.8em 3em; font-size: 1.4em; }
 
-/* ---------- The choice cards of the course / machine select share one size ---------- */
 #screen-car-select, #screen-map-select { --choice-w: 24em; --choice-h: 24em; }
 #screen-map-select .map-card-arcade {
   flex: 0 1 var(--choice-w);
@@ -1561,7 +1496,6 @@ body .hud-result-side .hud-arcade-result-buttons.rm-col > .rm-btn:hover {
   box-sizing: border-box;
 }
 
-/* ---------- 戻る / 決定 (レース開始) buttons: one size on every select screen ---------- */
 #screen-car-select .arcade-action-bar .arcade-btn-back,
 #screen-car-select .arcade-action-bar .arcade-btn-go,
 #screen-map-select .arcade-action-bar .arcade-btn-back,
@@ -1578,14 +1512,10 @@ body .hud-result-side .hud-arcade-result-buttons.rm-col > .rm-btn:hover {
   white-space: nowrap;
 }
 
-/* 満員のオンライン対戦(モード選択): グレーアウトして押せない */
 .map-card-arcade.disabled { opacity: 0.38; filter: grayscale(1); cursor: not-allowed; }
 .map-card-arcade.disabled:hover { transform: skewX(-6deg); box-shadow: none; }     /* 浮き上がらない(カードの傾きは保つ) */
 
-/* =========================================================
-   新UI: 選択画面(マシン・コース・時間帯・ゴースト)を、モード選択(共通部品 ModeSelect の arcade 版)と同じ見た目にそろえる
-   左上の見出し(小さなラベル + 大きな題字 + 斜めの下線)、少しだけ傾いた角ばったカード、角のないボタン(影つき)。寸法の単位 --u もモード選択と同じ
-   ========================================================= */
+/* 各選択画面の見た目と寸法単位（--u）をモード選択（ModeSelect）に統一する */
 #screen-car-select, #screen-map-select { --u: min(0.074vh, 0.0625vw); }
 #screen-car-select .arcade-title-bar, #screen-map-select .arcade-title-bar { align-self: flex-start; margin: 0; transform: none; }
 #screen-car-select .arcade-title-bar::before, #screen-map-select .arcade-title-bar::before { display: block; color: #bbb9d6; font-size: max(11px, calc(19 * var(--u))); font-weight: 400; letter-spacing: 0.36em; }
@@ -1634,7 +1564,6 @@ body .hud-result-side .hud-arcade-result-buttons.rm-col > .rm-btn:hover {
 #hud-pause-modal .arcade-modal-title { margin: 0; font: 900 clamp(28px, 7vh, 60px)/1 'Hiragino Kaku Gothic StdN', 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic UI', 'Meiryo', system-ui, sans-serif; letter-spacing: 0.08em; color: #fff; text-shadow: none; }
 #hud-pause-modal .arcade-modal-title::after { content: ''; display: block; width: 90px; height: 6px; margin: 12px auto 0; background: var(--hud-accent, #00f0ff); transform: skewX(-20deg); }
 
-/* ---------- HUD: 速度・ブースト・スリップストリームに合わせた画面の縁の光 ---------- */
 .hud-edge {
   position: absolute;
   inset: 0;
@@ -1646,8 +1575,7 @@ body .hud-result-side .hud-arcade-result-buttons.rm-col > .rm-btn:hover {
     radial-gradient(ellipse at center, transparent 58%, rgba(var(--hud-accent-rgb, 0, 240, 255), 0.45) 100%);
 }
 
-/* ---------- 区間タイム(タイマーの下に、同じ幅で常時表示) ---------- */
-.hud-sectors { display: grid; grid-template-rows: repeat(3, 34px); gap: 3px; margin-top: 8px; }   /* 区間の箱は、常に同じ高さ・同じ幅 */
+.hud-sectors { display: grid; grid-template-rows: repeat(3, 34px); gap: 3px; margin-top: 8px; }
 .sec-row {
   display: flex;
   align-items: center;
@@ -1674,12 +1602,7 @@ body .hud-result-side .hud-arcade-result-buttons.rm-col > .rm-btn:hover {
 .sec-row.flash { animation: secFlash 0.9s ease-out; }
 @keyframes secFlash { 0% { background: rgba(255, 255, 255, 0.45); } 100% { background: rgba(5, 9, 20, 0.5); } }
 
-/* =========================================================
-   選択カードの寸法をそろえる(マシン / コース / モード)
-   画面ごとに違ってよいのは枚数(=列の幅)だけ。カード全体・画像・下段の情報ボックスは同じ高さ・同じ位置にして、
-   画面を移っても目の置き場所が変わらないようにする。単位は --u(画面の高さ/幅に比例)。
-   文字は省略せず、枠に収まらない時は折り返す(タイトル・サブは伸びてよい。余白はそのぶん確保してある)。
-   ========================================================= */
+/* 画面遷移時に視線位置がぶれないよう、全選択カードの高さ・余白・情報枠位置を --u 基準で統一する */
 body :is(#screen-car-select, #screen-map-select) :is(.car-card-arcade, .map-card-arcade),
 body .msel.msel-arcade .msel-card {
   display: flex;
@@ -1702,7 +1625,6 @@ body #screen-map-select .map-cards-container-arcade {
   gap: calc(22 * var(--u));
 }
 body #screen-map-select .map-card-arcade { flex: 1 1 0; width: auto; min-width: 0; max-width: none; }
-/* 画像の枠 */
 body :is(#screen-car-select, #screen-map-select) :is(.car-outline, .map-photo),
 body .msel.msel-arcade .msel-card .art {
   flex: none;
@@ -1715,11 +1637,9 @@ body .msel.msel-arcade .msel-card .art {
 body #screen-car-select .car-outline { height: calc(190 * var(--u)); }
 /* コースの絵: カードが2枚で横に広いので、カードの空きの高さまで使って大きく見せる */
 body #screen-map-select .map-photo { height: calc(250 * var(--u)); }
-/* コース図: 絵の下の残り(タイトル〜ベストタイムの段)の右に、カードの下端までの高さで大きく並べる */
 body #screen-map-select .map-info-row { flex: 1 1 auto; min-height: 0; display: flex; align-items: stretch; gap: calc(16 * var(--u)); }
 body #screen-map-select .map-info-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
 body #screen-map-select .map-info-row .map-outline { flex: none; width: calc(240 * var(--u)); height: auto; min-height: 0; margin: calc(4 * var(--u)) 0 0; box-sizing: border-box; }
-/* ベストタイム: 枠は付けず、タイトル列の下端に文字だけ置く */
 body #screen-map-select .map-info-row .map-record-arcade { height: auto; margin: auto 0 0; padding: 0; background: none; border: 0; box-shadow: none; }
 /* タイトル / サブ: 折り返してよい(省略しない) */
 body :is(#screen-car-select, #screen-map-select) :is(.car-card-title-arcade, .map-card-title-arcade),
@@ -1747,7 +1667,6 @@ body .msel.msel-arcade .msel-card .s {
   text-overflow: clip;
   overflow-wrap: anywhere;
 }
-/* 下段の情報ボックス(特性 / ベストタイム / 説明): 同じ高さ・同じ枠で、カードの下端にそろえる */
 body :is(#screen-car-select, #screen-map-select) :is(.car-spec-arcade, .map-record-arcade),
 body .msel.msel-arcade .msel-card .d {
   flex: none;
@@ -1760,8 +1679,7 @@ body .msel.msel-arcade .msel-card .d {
   justify-content: center;
   overflow: hidden;
 }
-/* 下段は枠を付けない(行頭のアイコンで区切りがわかる)。文字はカードのタイトルと左端をそろえる。
-   枠が無いので、箱の高さの中央には置かず、上の項目(ゲージ / サブ)のすぐ下から一定の間隔で並べる */
+/* 下段は枠を外し行頭アイコンで区切るため、中央寄せせず上項目から一定間隔で並べる */
 body :is(#screen-car-select, #screen-map-select) .car-spec-arcade,
 body .msel.msel-arcade .msel-card .d {
   background: none;
@@ -1778,7 +1696,6 @@ body #screen-car-select .car-spec-arcade .spec-main-digital { min-height: 0; mar
 body .msel.msel-arcade .msel-card .d { margin: calc(22 * var(--u)) 0 0; gap: calc(14 * var(--u)); }
 body .msel.msel-arcade .msel-card .d .msel-pt { line-height: 1.35; }
 body .msel.msel-arcade .msel-card .d {
-  /* マシンの特性と同じ文字(太字の斜体・白・影) */
   font-weight: 900;
   font-style: italic;
   letter-spacing: 0.02em;
@@ -1787,20 +1704,17 @@ body .msel.msel-arcade .msel-card .d {
   font-size: max(11px, calc(25 * var(--u)));
   white-space: pre-line;            /* 説明文の改行(・で始まる行)をそのまま出す */
 }
-/* 画像とサブの間の行(ゲージ / タグ) */
 body :is(#screen-car-select, #screen-map-select) :is(.arcade-gauges, .map-meta-row) { flex: none; margin: 0 0 calc(8 * var(--u)); }
 body #screen-map-select .map-meta-row { flex-wrap: wrap; }
 /* マシンの「特性」バッジ・コースの一言タグは、他の項目と内容が重なるので出さない */
 body #screen-car-select .spec-header-row,
 body #screen-map-select .meta-tag.highlight { display: none; }
 
-/* 補足の文字は大きめに(ゲージの名前・特性・ベストタイム・タグ) */
 body #screen-car-select .g-lbl { font-size: 0.85em; width: 3.6em; }
 body #screen-car-select .g-blocks span { height: 0.62em; }
 body #screen-car-select .spec-main-digital { font-size: 1.1em; line-height: 1.3; white-space: normal; overflow: visible; text-overflow: clip; letter-spacing: 0.02em; }
 body #screen-map-select .rec-label { font-size: 0.85em; }
 body #screen-map-select .rec-time-digital { font-size: 1.9em; line-height: 1.2; }
-/* ベストタイム(オンラインでは希望の人数): 文字の見出しの代わりにアイコンを置き、横に白い数値を並べる */
 body #screen-map-select .map-info-row .map-record-arcade { flex-direction: row; align-items: center; justify-content: flex-start; gap: 0.35em; }
 body #screen-map-select .map-info-row .rec-label { display: flex; font-size: 1.9em; line-height: 1; color: #00f0ff; letter-spacing: 0; }
 body #screen-map-select .map-info-row .rec-label .ri-ico { width: 1em; height: 1em; }
@@ -1818,13 +1732,11 @@ body :is(#screen-car-select, #screen-map-select) .arcade-color-cycle-btn { flex:
 }
 body :is(#screen-car-select, #screen-map-select) .arcade-color-cycle-btn :is(.color-name-arcade, .color-sub-hint) { white-space: nowrap; }
 
-/* ボタンの中のガイド(押すボタン/キー): 結果・ポーズ画面と同じアイコンを文言の前に出す */
 body :is(#screen-car-select, #screen-map-select) .arcade-action-bar button,
 body .msel.msel-arcade .msel-bar button { gap: 0.6em; }
 .btn-guide, .msel-guide { display: inline-flex; align-items: center; flex: none; }
 .btn-label { white-space: nowrap; }
 
-/* 変更ボタン: 「カラー変更 ● 名前」を1行に並べる。横長になってよい(高さは戻る・決定と同じ) */
 #screen-car-select .arcade-action-bar #cs-btn-cycle-color { min-width: 0; padding-inline: calc(36 * var(--u)); }
 .btn-label-col { display: flex; flex-direction: row; align-items: center; gap: 0.7em; white-space: nowrap; }
 .btn-current { display: inline-flex; align-items: center; gap: 0.4em; padding-left: 0.7em; border-left: 1px solid rgba(255, 255, 255, 0.35); font-size: 0.85em; color: #00f0ff; }
@@ -1843,12 +1755,10 @@ body #screen-car-select .btn-current .color-chip-preview { display: inline-flex;
 }
 @keyframes selBgIn { from { opacity: 0; } to { opacity: 1; } }
 
-/* 日本語の文字を太めのゴシックにそろえる */
 .agc-root, .agc-label, .ats-tagline, .ap-root, .ap-root *, .msel, .msel * {
   font-family: 'Hiragino Kaku Gothic StdN', 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic UI', 'Meiryo', system-ui, sans-serif !important;
 }
 .agc-label, .ats-tagline { font-weight: 800 !important; }
 
-/* ---------- HUD: ポーズ・結果の主ボタンも、選んだ車の色にする ---------- */
 #drive-hud-container .arcade-btn-primary { background: linear-gradient(135deg, var(--hud-accent) 0%, color-mix(in srgb, var(--hud-accent) 50%, #0070b0) 100%) !important; }
 #drive-hud-container .arcade-btn-primary:hover { background: linear-gradient(135deg, color-mix(in srgb, var(--hud-accent) 65%, #fff) 0%, var(--hud-accent) 100%) !important; }

@@ -28,7 +28,6 @@ export function runEntryFlow(deps: EntryFlowDeps, cb: EntryFlowCallbacks): () =>
   let removeShield: (() => void) | null = deps.showShield();
   let cancelModal: (() => void) | null = null;
 
-  /** 止めを外す(1回だけ)。外したのがこの呼び出しなら true */
   const release = (): boolean => {
     if (released) return false;
     released = true;

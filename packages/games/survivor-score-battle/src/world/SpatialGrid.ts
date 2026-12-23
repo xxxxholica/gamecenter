@@ -4,10 +4,6 @@ export interface HasPosition {
   radius: number;
 }
 
-/**
- * 2D Spatial Partitioning Grid for high-performance collision detection
- * Handles 1,000+ entities at smooth 60 FPS.
- */
 export class SpatialGrid<T extends HasPosition> {
   private cellSize: number;
   private grid: Map<string, T[]> = new Map();

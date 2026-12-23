@@ -1,8 +1,3 @@
-// ============================================================
-// World & Course Builder: Running Corridor, Numerical Gates,
-// 124 Wall, and the Infinite Multiplier Bonus Runway
-// ============================================================
-
 import * as THREE from 'three';
 import { TextureGenerator, GateInfo } from './textures.ts';
 import { generateGateConfigs, GateConfig } from './gateGenerator.ts';
@@ -58,14 +53,12 @@ export interface MultiplierZone {
 export class WorldManager {
   public scene: THREE.Scene;
 
-  // Track dimensions
   public trackWidth: number = 10.0;
   public bossWallZ: number = -450.0;
   /** ゲートを置く位置(奥行き)。中身(種類と左右)は開始のたびにランダムに作る */
   private readonly gateZs: number[] = [-45, -95, -150, -205, -260, -315, -370, -415];
   public bonusTrackEndZ: number = -1000.0;
 
-  // Course elements
   public trackMesh: THREE.Mesh | null = null;
   public bonusSegments: THREE.Mesh[] = [];
   public gates: GatePair[] = [];
@@ -74,17 +67,14 @@ export class WorldManager {
 
   /** 卒業要件(壁を破るのに必要な人数)。標準は124で、開始のたびに抽選される */
   public requirement: number = 124;
-  /** 今のレベル(ゲートの数式の種類や障害物の厳しさが変わる) */
   public level: LevelId = 'kosen';
 
-  // ゲートの間に置く障害物・アイテム、ボーナス飛行のリング
   public obstacles: WorldObstacle[] = [];
   public pickups: WorldPickup[] = [];
   public rings: WorldRing[] = [];
   private elapsed: number = 0;
   public rampMesh: THREE.Mesh | null = null;
 
-  // Multiplier zones along bonus track
   public multiplierZones: MultiplierZone[] = [
     { zStart: -450, zEnd: -480, multiplier: 1.0, label: '×1.0' },
     { zStart: -480, zEnd: -520, multiplier: 1.2, label: '×1.2' },
@@ -124,7 +114,6 @@ export class WorldManager {
     dirLight.shadow.camera.bottom = -30;
     this.scene.add(dirLight);
 
-    // Dynamic track point lights
     const cyanLight = new THREE.PointLight(0x00f0ff, 1.5, 60);
     cyanLight.position.set(0, 8, -150);
     this.scene.add(cyanLight);
@@ -134,7 +123,7 @@ export class WorldManager {
     this.scene.add(redLight);
   }
 
-  // 1. Running Track (-450 to +50: 手前に延長してタイトル画面で見切れないようにする)
+  // 手前に +50 延長してタイトル画面でコース端が見切れないようにする
   private buildCourseTrack(): void {
     const backExt = 50.0;
     const trackLen = Math.abs(this.bossWallZ) + backExt;
@@ -151,7 +140,6 @@ export class WorldManager {
     this.trackMesh.receiveShadow = true;
     this.scene.add(this.trackMesh);
 
-    // Side guard rails
     const railGeo = new THREE.BoxGeometry(0.6, 1.8, trackLen);
     const railMat = new THREE.MeshLambertMaterial({ color: 0x1f232e });
 
@@ -164,9 +152,7 @@ export class WorldManager {
     this.scene.add(rightRail);
   }
 
-  // 2. Bonus Multiplier Runway with Jump Ramp
   private buildBonusRunway(): void {
-    // Jump ramp right past the wall (Z = -452 to -456)
     const rampGeo = new THREE.BoxGeometry(this.trackWidth, 1.8, 5.0);
     rampGeo.rotateX(Math.PI / 10);
     const rampMat = new THREE.MeshLambertMaterial({ color: 0xffaa00 });
@@ -174,7 +160,6 @@ export class WorldManager {
     this.rampMesh.position.set(0, 0.5, this.bossWallZ - 3.5);
     this.scene.add(this.rampMesh);
 
-    // Colorful multiplier floor panels along runway
     const colors = ['#8b0000', '#b22222', '#c71585', '#d2691e', '#b8860b', '#006400', '#1e90ff', '#4b0082'];
 
     this.multiplierZones.forEach((zone, idx) => {
@@ -196,7 +181,6 @@ export class WorldManager {
     });
   }
 
-  // 3. University Mathematics Gates(開始のたびに作り直す)
   public regenerateGates(): void {
     this.disposeGates();
     this.buildGates(generateGateConfigs(this.gateZs, this.requirement, this.level));
@@ -226,19 +210,16 @@ export class WorldManager {
     const isWhite = this.level === 'kosen';
 
     gateConfigs.forEach(cfg => {
-      // Left Gate
       const leftTex = TextureGenerator.createGateTexture(cfg.left, isWhite);
       const leftMat = new THREE.MeshBasicMaterial({ map: leftTex, transparent: true, opacity: 0.95, side: THREE.DoubleSide });
       const leftMesh = new THREE.Mesh(new THREE.PlaneGeometry(gateW, gateH), leftMat);
       leftMesh.position.set(-2.4, gateH / 2 + 0.1, cfg.z);
 
-      // Right Gate
       const rightTex = TextureGenerator.createGateTexture(cfg.right, isWhite);
       const rightMat = new THREE.MeshBasicMaterial({ map: rightTex, transparent: true, opacity: 0.95, side: THREE.DoubleSide });
       const rightMesh = new THREE.Mesh(new THREE.PlaneGeometry(gateW, gateH), rightMat);
       rightMesh.position.set(2.4, gateH / 2 + 0.1, cfg.z);
 
-      // Frame posts (高専生は全て白フレーム)
       this.addGatePosts(leftMesh, gateW, gateH, cfg.left.isPositive, isWhite);
       this.addGatePosts(rightMesh, gateW, gateH, cfg.right.isPositive, isWhite);
 
@@ -276,7 +257,6 @@ export class WorldManager {
     parentMesh.add(pR);
   }
 
-  // 4. Boss Wall "124"
   private buildBossWall(): void {
     this.bossWallGroup = new THREE.Group();
 
@@ -306,7 +286,6 @@ export class WorldManager {
     }
   }
 
-  // Get current multiplier based on student Z position
   public getMultiplierAtZ(z: number): { mult: number; label: string } {
     if (z >= this.bossWallZ) {
       return { mult: 1.0, label: '×1.0' };
@@ -324,9 +303,6 @@ export class WorldManager {
     return { mult: 20.0, label: '×20.0' };
   }
 
-  // ------------------------------------------------------------
-  // 障害物・アイテム・リング
-  // ------------------------------------------------------------
   private disposeObject(root: THREE.Object3D): void {
     this.scene.remove(root);
     root.traverse((obj) => {
@@ -406,7 +382,6 @@ export class WorldManager {
     }
   }
 
-  /** 揺れる障害物とアイテムの動き(毎フレーム) */
   public updateItems(dt: number): void {
     this.elapsed += dt;
     for (const o of this.obstacles) {

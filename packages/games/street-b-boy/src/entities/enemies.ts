@@ -3,7 +3,6 @@ import type { BoundingBox2D } from './player';
 
 export type EnemyType = 'security_bot' | 'skater_dog' | 'surveillance_drone';
 
-// 0. ENEMY PLASMA PROJECTILE
 export class EnemyProjectile {
   public mesh: THREE.Mesh;
   public x: number;
@@ -119,7 +118,6 @@ export abstract class BaseEnemy {
   }
 }
 
-// 1. Security Patrol Bot (Fires plasma laser bolts when facing player)
 export class SecurityBot extends BaseEnemy {
   private minX: number;
   private maxX: number;
@@ -137,28 +135,24 @@ export class SecurityBot extends BaseEnemy {
     this.height = 1.2;
     this.scoreValue = 300;
 
-    // Body (dark steel box)
     const bodyGeo = new THREE.BoxGeometry(1.0, 0.8, 0.7);
     const bodyMat = new THREE.MeshStandardMaterial({ color: 0x22262c, metalness: 0.7, roughness: 0.3 });
     const body = new THREE.Mesh(bodyGeo, bodyMat);
     body.position.y = 0.55;
     this.mesh.add(body);
 
-    // Tread Base
     const treadGeo = new THREE.BoxGeometry(1.1, 0.22, 0.8);
     const treadMat = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.9 });
     const tread = new THREE.Mesh(treadGeo, treadMat);
     tread.position.y = 0.11;
     this.mesh.add(tread);
 
-    // Neon Scanner Eye
     const eyeGeo = new THREE.BoxGeometry(0.7, 0.12, 0.1);
     const eyeMat = new THREE.MeshBasicMaterial({ color: 0xff1a1a });
     this.eyeMesh = new THREE.Mesh(eyeGeo, eyeMat);
     this.eyeMesh.position.set(0, 0.65, 0.36);
     this.mesh.add(this.eyeMesh);
 
-    // Red Siren on Top
     const sirenGeo = new THREE.CylinderGeometry(0.12, 0.16, 0.2, 12);
     const sirenMat = new THREE.MeshStandardMaterial({ color: 0xff1a1a, emissive: 0xff0000, emissiveIntensity: 0.8 });
     this.sirenMesh = new THREE.Mesh(sirenGeo, sirenMat);
@@ -193,7 +187,6 @@ export class SecurityBot extends BaseEnemy {
     const distToPlayer = Math.abs(this.x - playerX);
     let patrolSpeed = 2.8;
 
-    // Player alert & shooting AI
     if (distToPlayer < 10) {
       patrolSpeed = 4.0;
       if (this.turnCooldown <= 0) {
@@ -222,14 +215,11 @@ export class SecurityBot extends BaseEnemy {
     this.mesh.position.set(this.x, this.y, 0);
     this.mesh.rotation.y = this.patrolDir > 0 ? 0 : Math.PI;
 
-    // Siren pulse (faster when player nearby)
     const freq = distToPlayer < 10 ? 24 : 12;
     const pulse = (Math.sin(this.animTimer * freq) > 0) ? 1.2 : 0.2;
     (this.sirenMesh.material as THREE.MeshStandardMaterial).emissiveIntensity = pulse;
   }
 }
-
-// 2. Skateboard Dog (High-speed pursuit & bunny-hop tricks)
 
 /** 犬が足場や壁を知るための地形。Stage が実装する。 */
 export interface DogTerrain {
@@ -317,7 +307,6 @@ export class SkaterDog extends BaseEnemy {
   private dogGroup: THREE.Group;
   private animTimer: number = Math.random() * 10;
   private grounded: boolean = true;
-  /** 跳べない縁の手前で足を止めている */
   private holdAtEdge: boolean = false;
   /** 画面外へ落ちたか(落下死。スコアは入らない) */
   public fell: boolean = false;
@@ -333,12 +322,10 @@ export class SkaterDog extends BaseEnemy {
 
     const sh = getDogShared();
 
-    // Skateboard Deck
     const deck = new THREE.Mesh(sh.deck, sh.deckMat);
     deck.position.y = 0.18;
     this.mesh.add(deck);
 
-    // Skateboard Wheels (4 cylinders)
     const wheelPositions = [
       [-0.45, 0.09, 0.2], [0.45, 0.09, 0.2],
       [-0.45, 0.09, -0.2], [0.45, 0.09, -0.2]
@@ -351,7 +338,6 @@ export class SkaterDog extends BaseEnemy {
       this.wheels.push(wheel);
     });
 
-    // Dog Body
     this.dogGroup = new THREE.Group();
     this.dogGroup.position.y = 0.22;
     this.mesh.add(this.dogGroup);
@@ -373,7 +359,6 @@ export class SkaterDog extends BaseEnemy {
     this.dogGroup.add(bandana);
   }
 
-  /** 進む向きを決める(1=右、-1=左) */
   public setDirection(dir: number): void {
     this.dir = dir >= 0 ? 1 : -1;
   }
@@ -409,7 +394,6 @@ export class SkaterDog extends BaseEnemy {
     const chasing = distToPlayer < t.chaseRange && Math.abs(playerY - this.y) < 12;
     const speed = chasing ? t.chaseSpeed : t.patrolSpeed;
 
-    // 向き: 追尾中はプレイヤーの方へ
     if (chasing && this.turnCooldown <= 0) {
       if (dx > 1.2) this.dir = 1;
       else if (dx < -1.2) this.dir = -1;
@@ -446,16 +430,13 @@ export class SkaterDog extends BaseEnemy {
     this.mesh.position.set(this.x, this.y, 0);
     this.mesh.rotation.y = this.dir > 0 ? 0 : Math.PI;
 
-    // Roll wheels
     this.wheels.forEach((w) => {
       w.rotation.z += ((this.holdAtEdge ? 0 : this.dir) * speed * dt) / 0.09;
     });
 
-    // Dog leaning with inertia
     this.dogGroup.rotation.z = Math.sin(this.animTimer * 10) * 0.08;
   }
 
-  /** 地面の上: 足場の高さに合わせ、段差・壁・穴・上にいるプレイヤーを見て跳ぶか判断する */
   private updateGround(speed: number, chasing: boolean, playerX: number, playerY: number): void {
     const t = this.tuning;
     const terr = this.terrain;
@@ -469,7 +450,6 @@ export class SkaterDog extends BaseEnemy {
 
     const floor = terr.supportTop(this.x, this.y + DOG_STEP_UP);
     if (floor === null || floor < this.y - 0.05) {
-      // 足場が無い・低くなった: 落ちる
       this.grounded = false;
       return;
     }
@@ -488,14 +468,14 @@ export class SkaterDog extends BaseEnemy {
     // プレイヤーの方へ進んでいるときだけ、壁や穴を跳んで追う(巡回中や逆向きのときは跳ばない)
     const toward = chasing && (playerX > this.x) === (this.dir > 0);
 
-    // 1. 前に壁・段差があれば、登れる高さのものは跳び乗る
+    // 前に壁・段差があれば、登れる高さのものは跳び乗る
     const wallTop = terr.supportTop(ahead, this.y + maxRise);
     if (toward && wallTop !== null && wallTop > this.y + DOG_STEP_UP) {
       this.jump(Math.min(t.jumpSpeed, Math.sqrt(2 * DOG_GRAVITY * (wallTop - this.y + 0.5))));
       return;
     }
 
-    // 2. 縁のすぐ手前まで来て前が穴なら、向こう側に足場があれば跳び越える。無ければ(縁を守る犬は)足を止める
+    // 縁のすぐ手前まで来て前が穴なら、向こう側に足場があれば跳び越える。無ければ(縁を守る犬は)足を止める
     const edgeProbe = this.x + this.dir * (0.5 + speed * 0.05);
     if (terr.supportTop(edgeProbe, this.y + DOG_STEP_UP) === null) {
       if (!toward) {
@@ -506,25 +486,23 @@ export class SkaterDog extends BaseEnemy {
         }
         return;
       }
-      // 向こう側の足場までの距離 d(2〜14m)を近い順に調べ、高さの差も含めて、その足場に届く初速を求める。
-      // 到着までの時間 T = (d + 余裕) / 速さ。高さ dh へ T 秒で届く初速は vy = dh / T + g × T / 2。
+      // 到着時間 T = (d+0.5)/speed で高さ dh へ届く初速 vy = dh/T + g*T/2 を近い足場から探す
       for (let d = 2; d <= 14; d += 1) {
         const landTop = terr.supportTop(this.x + this.dir * d, this.y + maxRise);
         if (landTop === null || landTop < this.y - 6) continue;
         const T = (d + 0.5) / speed;
         const need = (landTop - this.y) / T + (DOG_GRAVITY * T) / 2 + 0.3;
-        if (need > t.jumpSpeed) continue;   // 届かない: もっと遠い足場を探す(それも届かなければ待つ)
+        if (need > t.jumpSpeed) continue; // 届かない場合はより遠い足場を試す
         this.jump(Math.max(8, need));
         return;
       }
-      // 跳び越えられない縁: 縁を守る犬は、落ちずにその場で足を止めて待つ
+      // 跳び越えられない縁では落ちずに待機する
       if (t.edgeSafe) this.holdAtEdge = true;
       return;
     }
 
-    // 3. プレイヤーが上にいれば、跳んで追う。ただし跳んだ先(滞空中に進む位置)に着地できる足場があるときだけ
-    //    (縁の近くで跳んで、勢いで穴に落ちないように)
-    const near = Math.abs(playerX - this.x) < 5 + (playerY - this.y) * 2;   // 水平に離れていれば、跳んでも届かない
+    // 上にいるプレイヤーを追って跳ぶ際は、着地先に足場がある場合のみ跳んで穴落下を防ぐ
+    const near = Math.abs(playerX - this.x) < 5 + (playerY - this.y) * 2; // 水平に離れていれば、跳んでも届かない
     if (chasing && toward && near && playerY > this.y + 1.6 && Math.abs(playerY - this.y) < maxRise + 1.5) {
       const vy = Math.min(t.jumpSpeed, Math.sqrt(2 * DOG_GRAVITY * (playerY - this.y + 0.6)));
       if (!this.hasCeilingAbove(vy) && this.canLandAfterJump(vy, speed, maxRise)) this.jump(vy);
@@ -553,7 +531,6 @@ export class SkaterDog extends BaseEnemy {
     }
   }
 
-  /** 初速 vy で跳んだとき、頭上に足場の下面があって頭をぶつけるか */
   private hasCeilingAbove(vy: number): boolean {
     const rise = (vy * vy) / (2 * DOG_GRAVITY);
     return this.terrain?.ceilingBottom?.(this.x, this.y + this.height - 0.05, this.y + this.height + rise) != null;
@@ -564,7 +541,6 @@ export class SkaterDog extends BaseEnemy {
     this.grounded = false;
   }
 
-  /** 空中: 落ちている最中に足場の上面へ届いたら着地する */
   private updateLanding(nextX: number): void {
     if (this.vy > 0) return;
     const terr = this.terrain;
@@ -586,14 +562,12 @@ export class SkaterDog extends BaseEnemy {
   }
 }
 
-// 3. Surveillance Drone (Horizontal patrol, dive-bomb swoop & vertical plasma drops)
 export class SurveillanceDrone extends BaseEnemy {
   private startY: number;
   private minX: number;
   private maxX: number;
   private patrolDir: number = 1;
   private animTimer: number = 0;
-  /** 次の射撃までの経過(秒)。DRONE_FIRE_INTERVAL に達すると、プレイヤーの方へ撃つ */
   private fireTimer: number = DRONE_FIRE_INTERVAL - DRONE_LOCKON_DELAY;
   private propLeft: THREE.Mesh;
   private propRight: THREE.Mesh;
@@ -609,14 +583,12 @@ export class SurveillanceDrone extends BaseEnemy {
     this.height = 1.0;
     this.scoreValue = 350;
 
-    // Drone Orb Body
     const bodyGeo = new THREE.SphereGeometry(0.35, 16, 16);
     const bodyMat = new THREE.MeshStandardMaterial({ color: 0x1f2937, metalness: 0.8, roughness: 0.2 });
     const body = new THREE.Mesh(bodyGeo, bodyMat);
     body.position.y = 0.5;
     this.mesh.add(body);
 
-    // Glowing Cyan Core Ring
     const ringGeo = new THREE.TorusGeometry(0.36, 0.04, 8, 20);
     const ringMat = new THREE.MeshBasicMaterial({ color: 0x00f0ff });
     const ring = new THREE.Mesh(ringGeo, ringMat);
@@ -624,7 +596,6 @@ export class SurveillanceDrone extends BaseEnemy {
     ring.position.y = 0.5;
     this.mesh.add(ring);
 
-    // Twin Rotor Arms & Propellers
     const armGeo = new THREE.BoxGeometry(1.2, 0.06, 0.08);
     const armMat = new THREE.MeshStandardMaterial({ color: 0x4b5563 });
     const arm = new THREE.Mesh(armGeo, armMat);
@@ -641,7 +612,6 @@ export class SurveillanceDrone extends BaseEnemy {
     this.propRight.position.set(0.55, 0.6, 0);
     this.mesh.add(this.propRight);
 
-    // Downward Spotlight Cone
     const coneGeo = new THREE.ConeGeometry(0.7, 1.4, 16, 1, true);
     const coneMat = new THREE.MeshBasicMaterial({
       color: 0xff1a1a,
@@ -674,7 +644,6 @@ export class SurveillanceDrone extends BaseEnemy {
       return;
     }
 
-    // Horizontal patrol
     this.x += this.patrolDir * 3.2 * dt;
     if (this.x > this.maxX) {
       this.x = this.maxX;
@@ -684,7 +653,6 @@ export class SurveillanceDrone extends BaseEnemy {
       this.patrolDir = 1;
     }
 
-    // Swoop down when player is nearby
     const distToPlayer = Math.abs(this.x - playerX);
     if (distToPlayer < 10) {
       const targetY = this.startY - 1.4;
@@ -693,8 +661,7 @@ export class SurveillanceDrone extends BaseEnemy {
       this.y = THREE.MathUtils.lerp(this.y, this.startY + Math.sin(this.animTimer * 3.5) * 0.6, 2.5 * dt);
     }
 
-    // プレイヤーが射程にいれば、どの角度からでも本人に向けて撃つ(真下だけでなく、横・斜め・下からも)。
-    // 撃つ直前は照射コーンが明るく光って予告する。
+    // 射程内なら全方向からプレイヤーを狙い、発射直前は照射コーンを黄色く光らせて予告する
     const aimX = playerX - this.x;
     const aimY = playerY + 0.9 - this.y;
     const aimDist = Math.hypot(aimX, aimY);
@@ -715,7 +682,6 @@ export class SurveillanceDrone extends BaseEnemy {
 
     this.mesh.position.set(this.x, this.y, 0);
 
-    // Spin propellers fast
     this.propLeft.rotation.y += 35 * dt;
     this.propRight.rotation.y += 35 * dt;
   }

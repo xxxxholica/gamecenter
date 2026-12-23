@@ -6,7 +6,6 @@
 //   サーバー → 全員         : states(全員のタワーの様子) / atk(誰が誰におじゃまを送ったか) / results
 // おじゃまは、ブロックを ATTACK_EVERY 個置くたびに相手へ飛ぶ(サーバーの宛先決めは、人数が増えても動くよう「送った人以外で一番高い人」)。
 
-/** 1on1 */
 export const MAX_PLAYERS = 2;
 /** go からスタートまでのカウントダウン(秒) */
 export const COUNTDOWN_SEC = 3;
@@ -18,8 +17,8 @@ export const STATE_INTERVAL_MS = 100;
 export const ATTACK_EVERY = 5;
 /** 同じ人がおじゃまを送れる最短の間隔(ms)。これより短い attack はサーバーが捨てる */
 export const ATTACK_MIN_INTERVAL_MS = 3000;
-/** 相手に送るタワーのブロック数の上限 */
-export const MAX_SNAP_BLOCKS = 50; // 1回の送信がサーバーの上限(2KB)に収まる数
+/** 1回の送信がサーバーの上限(2KB)に収まるブロック数上限 */
+export const MAX_SNAP_BLOCKS = 50;
 /** ピースの種類の数(クライアントの pieces.ts の PIECES の数と同じ) */
 export const PIECE_COUNT = 20;
 /** 送れるおじゃまの種類(クライアントの邪魔イベントと同じ名前) */
@@ -28,7 +27,6 @@ export const ATTACK_KINDS = ['wind', 'meteor', 'speed'];
 /** 相手に見せるブロック1個 [ピース番号, x, y, 角度(rad)] */
 export type BlockSnap = [number, number, number, number];
 
-/** 1人分のタワーの様子 */
 export interface TowerState {
   /** いまの高さ(m) */
   h: number;

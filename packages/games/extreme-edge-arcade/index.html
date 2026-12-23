@@ -7,7 +7,6 @@
   <link rel="icon" type="image/png" href="./favicon.png" />
   <link rel="icon" href="./favicon.ico" />
   <style>
-    /* 1990-2000s Arcade Style: High Contrast, Sharp Edges, Impact Typography */
     * {
       box-sizing: border-box;
       user-select: none;
@@ -34,7 +33,6 @@
       z-index: 1;
     }
 
-    /* CRT Scanline Overlay */
     #scanlines {
       position: absolute;
       top: 0;
@@ -52,7 +50,6 @@
       );
     }
 
-    /* Black Fade Overlay for direct stage transitions */
     #fade-overlay {
       position: absolute;
       top: 0;
@@ -66,7 +63,6 @@
       pointer-events: none;
     }
 
-    /* Container-less HUD: Direct typography over 3D screen */
     .hud-text {
       font-weight: 900;
       letter-spacing: 1px;
@@ -81,8 +77,7 @@
       line-height: 1.15;
     }
 
-    /* Top HUD bar: flex row so left/right blocks never overlap, each side
-       claims at most 46% width and scales down with clamp() on narrow screens */
+    /* 左右ブロックが重ならないよう各側を最大 46% 幅に制限し、狭い画面では clamp() で縮小する */
     #hud-top-bar {
       position: absolute;
       top: 0;
@@ -125,7 +120,6 @@
       margin-top: 2px;
     }
 
-    /* Danger Vignette: Screen-edge red pulse when approaching limit */
     #danger-vignette {
       position: absolute;
       top: 0; left: 0;
@@ -140,7 +134,6 @@
       );
     }
 
-    /* Critical flash overlay */
     #danger-flash {
       position: absolute;
       top: 0; left: 0;
@@ -151,7 +144,7 @@
       opacity: 0;
     }
 
-    /* 下部中央に常時表示する操作ガイド([A] ドリンクを止める): グラグラタワーのアイテム案内と同じ、黒い半透明の帯 */
+    /* グラグラタワーの操作帯と意匠を揃えた下部中央ガイド */
     #hud-action-guide {
       position: absolute;
       left: 50%;
@@ -172,14 +165,12 @@
     }
     #hud-action-guide .agc-inline { display: inline-flex; align-items: center; gap: 6px; zoom: 1.8; }
     #hud-action-guide small { font-size: 40px; font-weight: 800; opacity: 0.95; }
-    /* ギリギリが近づいたら、赤く点滅して焦らせる(点滅し出したら一定のテンポ) */
     #hud-action-guide.danger { animation: guideDanger 0.35s steps(1) infinite; }
     @keyframes guideDanger {
       0%   { background: rgba(255, 0, 0, 1); border-color: #ffffff; color: #ffffff; transform: translateX(-50%) scale(1.12); box-shadow: 0 0 40px 12px rgba(255, 0, 0, 0.9); }
       50%  { background: rgba(0, 0, 0, 0.7); border-color: #ff1a1a; color: #ff5555; transform: translateX(-50%) scale(1); box-shadow: none; }
     }
 
-    /* 種目の始まり: 見出しを大きく出して、3・2・1のカウントダウン */
     /* カウントダウン中と、判定(成功・大惨事・パーセント)を出している間は、後ろの要素を暗く半透明で覆って薄くする。
        覆いは画面の大きさの層(body の ::after)にして、中央の帯(z-index 30)のすぐ下に置く。
        帯の ::before を画面の 9 倍(300vw x 300vh)に広げて覆っていたときは、Safari のフルスクリーンで、判定を出す瞬間と
@@ -216,7 +207,6 @@
       animation: arcade-pulse 0.5s infinite alternate;
     }
 
-    /* Center Staging Flash Banner */
     #center-banner {
       position: absolute;
       top: 45%;
@@ -259,7 +249,6 @@
       animation: arcade-pulse 0.25s infinite alternate;
     }
 
-    /* プレイ中に画面中央へ出し続けるヒント。1行目(主)を大きく、2行目以降(補足)を小さく、枠付きで強調する */
     .banner-hint {
       display: flex;
       flex-direction: column;
@@ -306,7 +295,6 @@
 
     .judgment-score { color: #ffe600; margin-top: 6px; }
 
-    /* 大惨事の後に切り替えて出す「もう一度挑戦」(判定文字と同じ位置・同じ勢いで) */
     .judgment-retry { color: #00f0ff; animation: judgment-slam 0.15s ease-out; }
 
     @keyframes judgment-slam {
@@ -314,7 +302,7 @@
       100% { transform: scale(1.0); opacity: 1.0; }
     }
 
-    /* Title Screen Overlay (旧オーバーレイは非表示にして共通ArcadeTitleScreenを使用) */
+    /* 旧タイトルオーバーレイは非表示にし、共通 ArcadeTitleScreen を使用する */
     #title-overlay {
       display: none !important;
       position: absolute;
@@ -346,7 +334,6 @@
       text-align: center;
     }
 
-    /* Solid Sharp Arcade Buttons */
     .arcade-action-btn {
       appearance: none;
       border: 4px solid #ffffff;
@@ -383,7 +370,6 @@
       transform: scale(0.96);
     }
 
-    /* 1-second interval blink */
     .blink-1s {
       animation: arcade-blink 1s steps(2, start) infinite;
     }
@@ -392,7 +378,6 @@
       to { opacity: 0.5; }
     }
 
-    /* Attract Mode: DEMO overlays */
     #demo-banner {
       position: absolute;
       top: 28px;
@@ -405,8 +390,6 @@
       letter-spacing: 8px;
       display: none;
     }
-
-
 
     #demo-prompt {
       position: absolute;
@@ -422,7 +405,6 @@
       white-space: nowrap;
     }
 
-    /* Attract Mode: Ranking Screen Overlay */
     #ranking-overlay {
       display: none !important;
       position: absolute;
@@ -479,7 +461,6 @@
       letter-spacing: 4px;
     }
 
-    /* Overall Result Screen Overlay */
     #result-overlay {
       position: absolute;
       top: 0;
@@ -497,7 +478,6 @@
       background: rgba(0, 0, 0, 0.9);
     }
 
-    /* リザルト: 総合評価を主役にして、偏差値と種目ごとの成績は小さく添える */
     .result-heading {
       font-size: clamp(14px, 3vh, 24px);
       color: #aaaaaa;
@@ -556,7 +536,7 @@
       .judgment-label, .judgment-retry, .judgment-score, .intro-headline, #rank-val { font-size: 64px; }
     }
 
-    /* 日本語の文字を太めのゴシックにそろえる */
+    /* 共通 UI 部品のフォントも日本語の太めゴシックに統一する */
     .agc-root, .agc-label, .ats-tagline, .ap-root, .ap-root *, .msel, .msel * {
       font-family: 'Hiragino Kaku Gothic StdN', 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic UI', 'Meiryo', system-ui, sans-serif !important;
     }
@@ -570,7 +550,6 @@
   <div id="danger-flash"></div>
   <div id="fade-overlay"></div>
 
-  <!-- Container-less HUD (Direct Overlays) -->
   <div id="hud-overlay" style="display: none;">
     <div id="hud-top-bar">
       <div class="hud-block">
@@ -584,22 +563,17 @@
     <div id="hud-action-guide"></div>
   </div>
 
-
-  <!-- Center Flashing Staging Messages -->
   <div id="center-banner"></div>
 
-  <!-- Attract DEMO Mode Overlays -->
   <div id="demo-banner" class="blink-1s">-- デモ中 DEMO --</div>
   <div id="demo-prompt" class="blink-1s">ボタンヲ押シテスタート</div>
 
-  <!-- Title Screen -->
   <div id="title-overlay">
     <div class="title-logo">極限ギリギリ選手権</div>
     <button id="btn-start" class="arcade-action-btn blink-1s">スタート</button>
     <div class="title-prompt-text blink-1s">ボタンヲ押セ / PRESS ANY BUTTON</div>
   </div>
 
-  <!-- Attract Ranking Screen (Top 3) -->
   <div id="ranking-overlay">
     <div class="ranking-heading">最高度胸記録</div>
     <table class="ranking-table">
@@ -615,7 +589,6 @@
     <div class="ranking-prompt blink-1s">ボタンヲ押シテスタート</div>
   </div>
 
-  <!-- Overall Result Screen -->
   <div id="result-overlay">
     <div class="result-heading">総合評価</div>
     <div id="rank-val">--</div>

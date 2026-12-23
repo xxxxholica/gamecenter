@@ -28,7 +28,6 @@ export class LevelUpScreen {
     this.idleTimer = 0;
     const cards: UpgradeCard[] = [];
 
-    // 1. Check existing weapons that can level up
     const existingWeapons: WeaponType[] = [];
     const unmaxedWeapons: WeaponType[] = [];
 
@@ -39,7 +38,6 @@ export class LevelUpScreen {
       }
     }
 
-    // 2. Check unacquired weapons
     const allWeapons: WeaponType[] = [
       'ENERGY_BLASTER',
       'HOMING_MISSILE',
@@ -52,7 +50,6 @@ export class LevelUpScreen {
     ];
     const newWeapons = allWeapons.filter((w) => !existingWeapons.includes(w));
 
-    // Offer weapon upgrade if available
     if (unmaxedWeapons.length > 0) {
       const pick = unmaxedWeapons[Math.floor(Math.random() * unmaxedWeapons.length)];
       const meta = WEAPON_REGISTRY[pick];
@@ -70,7 +67,6 @@ export class LevelUpScreen {
       });
     }
 
-    // Offer new weapon if player has fewer than 5 weapons
     if (newWeapons.length > 0 && existingWeapons.length < 5) {
       const pick = newWeapons[Math.floor(Math.random() * newWeapons.length)];
       const meta = WEAPON_REGISTRY[pick];
@@ -84,7 +80,6 @@ export class LevelUpScreen {
       });
     }
 
-    // Sword upgrades pool
     const swordCards: UpgradeCard[] = [
       {
         id: 'stat_sword_count',
@@ -128,13 +123,12 @@ export class LevelUpScreen {
       },
     ];
 
-    // Prioritize sword upgrades: 85% chance to include a sword card
+    // 剣ビルドを主軸にするため 85% の確率で剣系カードを1枠含める
     if (Math.random() < 0.85) {
       const pickSword = swordCards[Math.floor(Math.random() * swordCards.length)];
       cards.push(pickSword);
     }
 
-    // General Stat boosts
     const statPool: UpgradeCard[] = [
       ...swordCards,
       {
@@ -187,7 +181,6 @@ export class LevelUpScreen {
       },
     ];
 
-    // Shuffle and fill until we have 3 or 4 cards without duplicates
     const shuffledStats = [...statPool].sort(() => Math.random() - 0.5);
     for (const stat of shuffledStats) {
       if (cards.length >= 3) break;
@@ -257,7 +250,6 @@ export class LevelUpScreen {
     ctx.fillStyle = '#00f0ff';
     ctx.fillText(`LV ${playerLevel}`, width / 2, subY);
 
-    // カードは横中央に等間隔で並べる
     const numCards = this.cards.length;
     const cardW = 320;
     const cardSpacing = 40;
@@ -293,10 +285,9 @@ export class LevelUpScreen {
       ctx.strokeRect(-cardW / 2, -cardH / 2, cardW, cardH);
       ctx.shadowBlur = 0;
 
-      // カード内は上から アイコン / タイトル / 説明(レア度は文字では出さず、枠とアイコンの色で示す)
+      // レア度は文字にせず枠とアイコンの色で示す
       const y0 = -cardH / 2;
-      // ブロックを置く分、NEW / LV のカードはアイコンを少し上げる
-      // NEW と LV(強化)は、同じ形のブロックで技名の上に出す(色だけ変える)
+      // NEW / LV バッジを技名の上に置く分、該当カードはアイコンを上へ寄せる
       const badge = card.category === 'WEAPON_NEW'
         ? { text: 'NEW', color: '#ffe600' }
         : card.level !== undefined
@@ -305,7 +296,6 @@ export class LevelUpScreen {
       const hasBadge = badge !== null;
       drawIcon(ctx, card.weaponType ?? card.statType, 0, y0 + (hasBadge ? 104 : 120), 96, accent);
 
-      // 新しい武器は、技名の上に、NEW / LV を塗りつぶしのブロックで囲んで出す
       ctx.font = "900 26px 'Hiragino Kaku Gothic StdN', 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic UI', 'Meiryo', system-ui, sans-serif";
       ctx.fillStyle = '#ffffff';
       this.wrapText(ctx, card.title, 0, y0 + (hasBadge ? 224 : 216), cardW - 40, 34);

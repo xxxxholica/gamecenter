@@ -117,7 +117,6 @@ export class CpuPlayer extends Entity {
   public respawnTimer: number = 0;
   public respawnCount: number = 0;
 
-  // AI navigation states
   private aiDecisionTimer: number = 0;
   private targetVx: number = 0;
   private targetVy: number = 0;
@@ -151,7 +150,7 @@ export class CpuPlayer extends Entity {
     this.initialSwords = startSwords;
     this.swordSystem = new SwordSystem(this.id, false, startSwords);
 
-    // Give initial preferred weapons (NPC gets 2 weapons right away for competitive strength)
+    // 序盤からプレイヤーと渡り合えるよう得意武器を2つ初期装備する
     if (this.preferredWeapons[0]) {
       this.weaponSystem.addOrUpgradeWeapon(this.preferredWeapons[0]);
     }
@@ -175,20 +174,17 @@ export class CpuPlayer extends Entity {
   }
 
   private autoLevelUp() {
-    // Pick an upgrade from preferred weapons or stat boosts
     const unmaxedWeapons = this.preferredWeapons.filter((w) => this.weaponSystem.getWeaponLevel(w) < 8);
     if (unmaxedWeapons.length > 0 && Math.random() < 0.80) {
       const pick = unmaxedWeapons[Math.floor(Math.random() * unmaxedWeapons.length)];
       this.weaponSystem.addOrUpgradeWeapon(pick);
     } else {
-      // Stat boost
       const roll = Math.random();
       if (roll < 0.35) this.weaponSystem.attackPowerMult += 0.22;
       else if (roll < 0.65) this.weaponSystem.attackSpeedMult += 0.18;
       else this.maxHp += 45;
     }
 
-    // Swords also level up
     if (Math.random() < 0.65 && this.swordSystem.swordCount < 30) {
       this.swordSystem.addSword(1);
     }
@@ -202,9 +198,8 @@ export class CpuPlayer extends Entity {
     this.swordsDropped = false;
     this.respawnTimer = 0;
     this.respawnCount += 1;
-    this.invulnerableTimer = 3.0; // 3.0s invincible shield upon respawning
+    this.invulnerableTimer = 3.0; // リスポーン直後の即死を防ぐ無敵時間
 
-    // Spawn at arena edge
     const angle = Math.random() * Math.PI * 2;
     const dist = 600 + Math.random() * 500;
     const clamped = field.clamp(Math.cos(angle) * dist, Math.sin(angle) * dist, this.radius);
@@ -213,16 +208,14 @@ export class CpuPlayer extends Entity {
     this.vx = 0;
     this.vy = 0;
 
-    // Scale HP with elapsed game time
     this.maxHp = Math.floor(this.initialHp + gameTime * 2.2);
     this.hp = this.maxHp;
 
-    // Scale swords with elapsed game time
     const swords = Math.min(28, Math.max(4, Math.floor(this.initialSwords + gameTime / 30)));
     this.swordSystem.swordCount = swords;
     this.swordSystem.baseDamage = 50 + Math.floor(gameTime / 25) * 4;
 
-    // Auto level up to keep pace with player
+    // 経過時間に合わせてレベルを補完しプレイヤーとの格差を防ぐ
     const targetLvl = Math.max(this.level, Math.floor(1 + gameTime / 24));
     while (this.level < targetLvl) {
       this.level++;
@@ -261,33 +254,29 @@ export class CpuPlayer extends Entity {
       return;
     }
 
-    // Invulnerability timer countdown
     if (this.invulnerableTimer > 0) {
       this.invulnerableTimer -= dt;
     }
 
-    // Passive HP Regeneration (keeps them durable and competitive)
+    // 乱戦で即脱落しないよう自然回復させる
     this.heal(8 * dt);
 
     this.aiDecisionTimer -= dt;
 
-    // Evaluate navigation goal
     if (this.aiDecisionTimer <= 0) {
       this.aiDecisionTimer = 0.2 + Math.random() * 0.15;
       this.decideMovement(enemyGrid, activeBoss, contenders, pickupPool, gameTime);
     }
 
-    // Smooth movement interpolation
     this.vx += (this.targetVx - this.vx) * dt * 5;
     this.vy += (this.targetVy - this.vy) * dt * 5;
     this.update(dt);
 
-    // Arena boundary clamp
     const clamped = field.clamp(this.x, this.y, this.radius);
     this.x = clamped.x;
     this.y = clamped.y;
 
-    // Collect Pickups (CPUs snatch Sword Items with 420px magnet and heal/empower on pickup!)
+    // CPUも剣を奪い合うよう剣アイテムの吸引範囲を広め（420px）にし、取得時に回復・強化する
     const pickups = pickupPool.getActiveItems();
     for (const item of pickups) {
       const dx = this.x - item.x;
@@ -313,10 +302,8 @@ export class CpuPlayer extends Entity {
       }
     }
 
-    // Update Rotating Swords
     this.swordSystem.update(dt);
 
-    // Special Activation check: if surrounded by rivals or enemies and special ready
     if (this.specialGauge >= 100) {
       const surrounding = enemyGrid.query(this.x, this.y, 450);
       const nearbyRivals = contenders.filter(c => c.id !== this.id && c.alive && Math.hypot(c.x - this.x, c.y - this.y) < 300);
@@ -328,7 +315,6 @@ export class CpuPlayer extends Entity {
       }
     }
 
-    // Fire auto weapons
     this.weaponSystem.update(
       dt,
       this,
@@ -338,7 +324,7 @@ export class CpuPlayer extends Entity {
       particleSystem
     );
 
-    // Dynamic catch-up scaling (keeps the competition fierce and close)
+    // プレイヤーとスコア差が開きすぎないよう下位CPUを微加算で追い上げさせる
     if (this.score < playerScore * 0.8) {
       this.score += Math.floor(Math.random() * 2);
     }
@@ -355,13 +341,13 @@ export class CpuPlayer extends Entity {
     let desiredY = 0;
 
     const nearbyEnemies = enemyGrid.query(this.x, this.y, 600);
-    // Brief 5-second grace period on start, then all contenders actively battle!
+    // 開幕5秒間はプレイヤーへの直接攻撃を控える猶予期間
     const earlyGamePeace = gameTime < 5;
     const rivals = contenders.filter((c) => c.id !== this.id && c.alive && (!earlyGamePeace || !c.isPlayer));
     const items = pickupPool.getActiveItems();
     const swordItems = items.filter((it) => it.type === 'SWORD_ITEM');
 
-    // Universal Sword Prioritization: ALL archetypes value swords highly!
+    // 全アーキタイプ共通で付近の剣アイテムを優先回収する
     if (swordItems.length > 0) {
       let closestSword: PickupItem | null = null;
       let minSwordDistSq = Infinity;
@@ -384,9 +370,7 @@ export class CpuPlayer extends Entity {
 
     switch (this.archetype) {
       case 'ATTACKER': {
-        // Aggressively attack nearby rivals
         if (rivals.length > 0 && Math.random() < 0.85) {
-          // Target closest rival
           let closestRival = rivals[0];
           let minDistSq = Infinity;
           for (const r of rivals) {
@@ -415,7 +399,6 @@ export class CpuPlayer extends Entity {
       }
 
       case 'COLLECTOR': {
-        // Highly prioritize SWORD_ITEM! If none, prioritize EXP items
         let closestItem: PickupItem | null = null;
         let minDistSq = Infinity;
 
@@ -442,7 +425,6 @@ export class CpuPlayer extends Entity {
       }
 
       case 'HUNTER': {
-        // Hunt low-HP rivals first!
         let weakestRival: any = null;
         let minHpPct = 1.0;
 
@@ -461,7 +443,6 @@ export class CpuPlayer extends Entity {
           desiredX = weakestRival.x - this.x;
           desiredY = weakestRival.y - this.y;
         } else if (nearbyEnemies.length > 0) {
-          // Hunt highest HP enemy
           let bestTarget: Enemy = nearbyEnemies[0];
           let maxHp = 0;
           for (const e of nearbyEnemies) {
@@ -477,7 +458,6 @@ export class CpuPlayer extends Entity {
       }
 
       case 'DEFENDER': {
-        // If low HP, flee from all threats!
         if (this.hp < this.maxHp * 0.5) {
           let escapeX = 0;
           let escapeY = 0;
@@ -495,7 +475,7 @@ export class CpuPlayer extends Entity {
           desiredX = escapeX;
           desiredY = escapeY;
         } else if (nearbyEnemies.length > 0) {
-          // Kite safely at perimeter
+          // 近すぎれば後退し、中距離では接線方向に旋回して距離を保つ
           const e = nearbyEnemies[0];
           const dist = Math.hypot(e.x - this.x, e.y - this.y);
           if (dist < 200) {
@@ -524,7 +504,6 @@ export class CpuPlayer extends Entity {
       }
 
       case 'PVP_AGGRESSOR': {
-        // Always hunt other CPUs or the Player!
         if (rivals.length > 0) {
           let closestRival = rivals[0];
           let minDistSq = Infinity;
@@ -540,7 +519,7 @@ export class CpuPlayer extends Entity {
             desiredX = closestRival.x - this.x;
             desiredY = closestRival.y - this.y;
           } else {
-            // Tangential orbit circling to grind the rival with rotating swords!
+            // 回転剣を当て続けるため接線方向へ回り込む
             const nx = (closestRival.x - this.x) / (rDist || 1);
             const ny = (closestRival.y - this.y) / (rDist || 1);
             desiredX = -ny * 220 + nx * (rDist - 80);
@@ -556,7 +535,6 @@ export class CpuPlayer extends Entity {
       case 'BALANCED':
       default: {
         if (this.hp < this.maxHp * 0.4) {
-          // Flee if low hp
           if (nearbyEnemies.length > 0) {
             desiredX = -(nearbyEnemies[0].x - this.x);
             desiredY = -(nearbyEnemies[0].y - this.y);
@@ -575,7 +553,7 @@ export class CpuPlayer extends Entity {
       }
     }
 
-    // Repulsive force to avoid ramming directly into dense enemy clusters
+    // 敵の密集地帯へ突っ込みすぎないよう斥力を加える
     let avoidX = 0;
     let avoidY = 0;
     for (const e of nearbyEnemies) {
@@ -602,13 +580,11 @@ export class CpuPlayer extends Entity {
   public render(ctx: CanvasRenderingContext2D) {
     if (!this.alive) return;
 
-    // Draw Orbiting Swords
     this.swordSystem.render(ctx, this.x, this.y, this.color);
 
     ctx.save();
     ctx.translate(this.x, this.y);
 
-    // Invulnerability Shield Aura (when respawned)
     if (this.invulnerableTimer > 0) {
       ctx.strokeStyle = '#00f0ff';
       ctx.lineWidth = 3;
@@ -618,7 +594,6 @@ export class CpuPlayer extends Entity {
       ctx.stroke();
     }
 
-    // CPU Name Tag above head
     ctx.font = "700 13px 'Hiragino Kaku Gothic StdN', 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic UI', 'Meiryo', system-ui, sans-serif";
     ctx.textAlign = 'center';
     ctx.textBaseline = 'bottom';
@@ -627,7 +602,6 @@ export class CpuPlayer extends Entity {
     ctx.lineWidth = 3;
     drawOutlinedText(ctx, this.name, 0, -this.radius - 20);
 
-    // Overhead HP Bar
     const barW = 44;
     const barH = 5;
     const barY = -this.radius - 14;
@@ -640,20 +614,17 @@ export class CpuPlayer extends Entity {
     ctx.lineWidth = 1;
     ctx.strokeRect(-barW / 2, barY, barW, barH);
 
-    // Outer Aura
     ctx.strokeStyle = this.color;
     ctx.lineWidth = 2.5;
     ctx.beginPath();
     ctx.arc(0, 0, this.radius + 2, 0, Math.PI * 2);
     ctx.stroke();
 
-    // Body
     ctx.fillStyle = '#140c1c';
     ctx.beginPath();
     ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
     ctx.fill();
 
-    // Core
     ctx.fillStyle = this.color;
     ctx.beginPath();
     ctx.arc(0, 0, this.radius * 0.6, 0, Math.PI * 2);

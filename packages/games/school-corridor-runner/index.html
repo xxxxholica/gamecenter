@@ -34,7 +34,6 @@
       z-index: 1;
     }
 
-    /* 全画面フラッシュエフェクト */
     #flash-overlay {
       position: absolute;
       top: 0;
@@ -67,7 +66,6 @@
       100% { opacity: 0; }
     }
 
-    /* カウントダウン前「追われる」導入演出: 赤い点滅ビネット */
     #chase-vignette {
       position: absolute;
       top: 0;
@@ -91,7 +89,6 @@
       100% { opacity: 0.9; }
     }
 
-    /* 無敵パワーアップ: 画面外周を青く縁取るビネット発光 */
     #invincible-vignette {
       position: absolute;
       top: 0;
@@ -134,7 +131,6 @@
       }
     }
 
-    /* 無敵パワーアップ: 状態バナー ＆ カウントダウン */
     #invincible-banner {
       position: absolute;
       top: clamp(96px, 13vh, 148px);
@@ -187,7 +183,6 @@
       text-align: left;
     }
 
-    /* HUD（画面中央セーフエリア・相対配置） */
     #hud {
       position: absolute;
       top: clamp(10px, 2.5vh, 28px);
@@ -254,7 +249,6 @@
       text-transform: lowercase;
     }
 
-    /* スコアポップ演出（撃破・加算時の弾み） */
     #hud-score.pop {
       animation: score-pop 0.18s cubic-bezier(0.175, 0.885, 0.32, 1.275);
     }
@@ -286,7 +280,6 @@
       100% { transform: scale(1); }
     }
 
-    /* 辞書残弾パネル（四角形ブロックUI） */
     .bomb-panel {
       background: rgba(10, 8, 16, 0.92);
       border: 2px solid #ffca28;
@@ -336,7 +329,7 @@
 
 
 
-    /* タイトルオーバーレイ（旧ポップアップウィンドウは非表示にして共通ArcadeTitleScreenを使用） */
+    /* 共通 ArcadeTitleScreen を使うため旧タイトル枠を非表示にする */
     #title-overlay {
       display: none !important;
     }
@@ -498,7 +491,6 @@
     }
 
 
-    /* カウントダウン演出オーバーレイ */
     #countdown-overlay {
       position: absolute;
       top: 0;
@@ -551,7 +543,6 @@
       font-weight: 900;
     }
 
-    /* デモ走行中バナー（画面下寄り・完全中央配置） */
     #demo-indicator {
       position: absolute;
       bottom: 48px;
@@ -588,7 +579,6 @@
       }
     }
 
-    /* リザルトオーバーレイ（実際のステージの上に浮かぶポップアップウィンドウ） */
     #result-overlay {
       position: absolute;
       top: 0;
@@ -716,13 +706,11 @@
   <div id="chase-vignette" class="hidden"></div>
   <div id="invincible-vignette" class="hidden"></div>
 
-  <!-- 無敵パワーアップ状態バナー -->
   <div id="invincible-banner" class="hidden">
     <span class="invincible-label">無敵</span>
     <span id="invincible-timer">10.0</span>
   </div>
 
-  <!-- HUD -->
   <div id="hud" class="hidden">
     <div class="hud-block">
       <div style="display: flex; align-items: center;">
@@ -755,15 +743,12 @@
   </div>
 
 
-  <!-- デモ中バナー -->
   <div id="demo-indicator" class="hidden">デモプレイ</div>
 
-  <!-- カウントダウン演出 -->
   <div id="countdown-overlay" class="hidden">
     <div id="countdown-text" class="countdown-num">3</div>
   </div>
 
-  <!-- タイトル画面 -->
   <div id="title-overlay">
     <div class="title-popup-card">
       <div class="title-badge">アーケード版</div>
@@ -776,7 +761,6 @@
 
   </div>
 
-  <!-- リザルト画面 -->
   <div id="result-overlay" class="hidden">
     <div class="result-popup-card">
       <h2 id="result-title" class="result-header cleared">校門突破</h2>

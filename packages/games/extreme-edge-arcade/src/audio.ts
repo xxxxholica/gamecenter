@@ -1,5 +1,4 @@
 import { createWhiteNoiseBuffer } from '../../../shared/audioUtils';
-// Arcade Sound Synthesizer using Web Audio API
 
 class SoundManager {
   private ctx: AudioContext | null = null;
@@ -10,11 +9,10 @@ class SoundManager {
   private pourNoiseNode: AudioNode | null = null;
   private pourGainNode: GainNode | null = null;
 
-  // BGM states
   private isBgmPlaying = false;
   private bgmTimer: number | null = null;
   private bgmStep = 0;
-  private bgmIntensity = 0; // 0.0 to 1.0 (approaching limit)
+  private bgmIntensity = 0; // 限界接近度 (0.0〜1.0)
   private muted = false;
 
   init() {
@@ -62,14 +60,12 @@ class SoundManager {
     return this.ctx;
   }
 
-  // Coin / Game Start
   playStart() {
     if (this.muted) return;
     const ctx = this.getContext();
     if (!ctx || !this.sfxGain) return;
     const now = ctx.currentTime;
     
-    // Dual tone chime
     [987.77, 1318.51].forEach((freq, i) => {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
@@ -84,7 +80,6 @@ class SoundManager {
     });
   }
 
-  // Tension beep / countdown tick
   playTick(pitch = 880) {
     if (this.muted) return;
     const ctx = this.getContext();
@@ -102,14 +97,13 @@ class SoundManager {
     osc.stop(now + 0.07);
   }
 
-  // Big Fail Buzzer ("大惨事") - 音量を大幅に抑えて耳障りさを解消
+  // 耳障りな低音割れを避けるため各ゲインを抑えている
   playFailBuzzer() {
     if (this.muted) return;
     const ctx = this.getContext();
     if (!ctx || !this.sfxGain) return;
     const now = ctx.currentTime;
 
-    // Soft low tone clash (ゲインを0.25から0.06へ低減)
     [110, 116.54, 73.4].forEach(freq => {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
@@ -124,7 +118,6 @@ class SoundManager {
       osc.stop(now + 0.7);
     });
 
-    // Sub rumble (ゲインを0.35から0.07へ低減)
     const noise = this.createNoiseBuffer(0.4);
     if (noise) {
       const noiseSource = ctx.createBufferSource();
@@ -143,7 +136,6 @@ class SoundManager {
     }
   }
 
-  // Success Fanfare / Chime
   /** volume: 音量倍率(1.0が標準)。種目ごとに大きさを調整したい時に使う */
   playSuccessChime(scorePercent: number, volume = 1.0) {
     if (this.muted) return;
@@ -169,7 +161,6 @@ class SoundManager {
     });
   }
 
-  // Explosion / Splat
   playExplosion() {
     if (this.muted) return;
     const ctx = this.getContext();
@@ -195,7 +186,6 @@ class SoundManager {
       source.start(now);
     }
 
-    // Heavy bass impact
     const osc = ctx.createOscillator();
     const oscGain = ctx.createGain();
     osc.type = 'sine';
@@ -209,7 +199,6 @@ class SoundManager {
     osc.stop(now + 0.5);
   }
 
-  // Stage 1: Liquid Pouring Loop
   startPourSound() {
     if (this.muted) return;
     const ctx = this.getContext();
@@ -251,7 +240,7 @@ class SoundManager {
             (this.pourNoiseNode as AudioBufferSourceNode).stop();
             this.pourNoiseNode.disconnect();
           } catch {
-            // ignore
+            // 既に停止済みの場合は無視
           }
           this.pourNoiseNode = null;
         }
@@ -260,7 +249,7 @@ class SoundManager {
     }
   }
 
-  // Mechanical alarm bell ringing - 音量を大幅に低減し(0.18->0.045)、耳障りな超高周波の刺さり感を和らげる
+  // 高周波の耳障りさを抑えるためゲインを低めに設定している
   playBellRing() {
     if (this.muted) return;
     const ctx = this.getContext();
@@ -280,7 +269,6 @@ class SoundManager {
     });
   }
 
-  // Snap / Mechanical Click (Phone plug-in, clock stop, toaster lever)
   playClick(pitch = 1200) {
     if (this.muted) return;
     const ctx = this.getContext();
@@ -299,10 +287,6 @@ class SoundManager {
     osc.stop(now + 0.055);
   }
 
-  // ==========================================
-  // Procedural Arcade BGM System
-  // ==========================================
-
   startBgm() {
     if (this.isBgmPlaying) return;
     this.init();
@@ -312,7 +296,6 @@ class SoundManager {
     this.bgmStep = 0;
     this.bgmIntensity = 0;
 
-    // BPM 136, 16th note step = ~110.3ms
     const stepDuration = (60 / 136) / 4;
     const scheduleNext = () => {
       if (!this.isBgmPlaying) return;
@@ -333,7 +316,6 @@ class SoundManager {
   }
 
   setBgmIntensity(intensity: number) {
-    // 0.0 (normal) to 1.0 (limit approaching danger)
     this.bgmIntensity = Math.max(0, Math.min(1, intensity));
   }
 
@@ -343,7 +325,6 @@ class SoundManager {
     const step16 = this.bgmStep % 16;
     const intensity = this.bgmIntensity;
 
-    // 1. Kick (Beat 1, 2, 3, 4: steps 0, 4, 8, 12 + occasional syncopation on step 14)
     const isKick = step16 === 0 || step16 === 4 || step16 === 8 || step16 === 12 || (step16 === 14 && intensity > 0.5);
     if (isKick) {
       const osc = this.ctx.createOscillator();
@@ -359,7 +340,6 @@ class SoundManager {
       osc.stop(now + 0.1);
     }
 
-    // 2. Snare / Clap (Beat 2, 4: steps 4, 12)
     if (step16 === 4 || step16 === 12) {
       const noise = this.createNoiseBuffer(0.08);
       if (noise) {
@@ -378,7 +358,6 @@ class SoundManager {
       }
     }
 
-    // 3. Hi-Hat (Every off-beat, or every 16th if high intensity)
     const isHat = (step16 % 2 === 1) || (intensity > 0.5);
     if (isHat) {
       const noise = this.createNoiseBuffer(0.03);
@@ -399,13 +378,12 @@ class SoundManager {
       }
     }
 
-    // 4. Bassline (Cyber/Arcade rolling synth bass)
-    // 32-step bass notes (Hz): D minor / F / G / A progression
+    // ベースラインの周波数テーブル (Dm → F → G → A、単位 Hz)
     const bassScale = [
-      73.42, 73.42, 146.83, 73.42,   // D2, D2, D3, D2
-      87.31, 87.31, 146.83, 87.31,   // F2, F2, D3, F2
-      98.00, 98.00, 196.00, 98.00,   // G2, G2, G3, G2
-      110.0, 98.00, 87.31, 73.42,    // A2, G2, F2, D2
+      73.42, 73.42, 146.83, 73.42,
+      87.31, 87.31, 146.83, 87.31,
+      98.00, 98.00, 196.00, 98.00,
+      110.0, 98.00, 87.31, 73.42,
     ];
     const bassNote = bassScale[step16];
     if (bassNote > 0) {
@@ -417,7 +395,6 @@ class SoundManager {
       osc.frequency.setValueAtTime(bassNote, now);
 
       filter.type = 'lowpass';
-      // Cutoff increases with danger intensity
       const baseCutoff = 350 + intensity * 1500;
       filter.frequency.setValueAtTime(baseCutoff, now);
       filter.frequency.exponentialRampToValueAtTime(baseCutoff * 0.5, now + 0.09);
@@ -433,9 +410,8 @@ class SoundManager {
       osc.stop(now + 0.11);
     }
 
-    // 5. Arpeggio / High Pulse Tension (activates when tension rises)
     if (intensity > 0.35 && (step16 % 2 === 0)) {
-      const arpNotes = [587.33, 698.46, 880.00, 1046.50]; // D5, F5, A5, C6
+      const arpNotes = [587.33, 698.46, 880.00, 1046.50]; // D5・F5・A5・C6 の周波数
       const arpNote = arpNotes[(this.bgmStep / 2) % arpNotes.length];
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();

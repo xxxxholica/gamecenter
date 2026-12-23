@@ -36,7 +36,6 @@ function drawBlade(ctx: CanvasRenderingContext2D, style: BladeStyle, blurPx: num
   const bladeLen = 38 * size;
   const bladeW = 8 * size;
 
-  // 1. Blade Body (Sharp Cyber Broadsword)
   ctx.fillStyle = storm ? '#fffae0' : '#ffffff';
   ctx.beginPath();
   ctx.moveTo(0, -bladeLen);
@@ -55,12 +54,10 @@ function drawBlade(ctx: CanvasRenderingContext2D, style: BladeStyle, blurPx: num
   ctx.closePath();
   ctx.fill();
 
-  // 2. Neon Edge Outline
   ctx.strokeStyle = glow;
   ctx.lineWidth = storm ? 3.5 : 2;
   ctx.stroke();
 
-  // 3. Center Energy Channel
   ctx.strokeStyle = storm ? '#ff2255' : glow;
   ctx.lineWidth = 1.5 * size;
   ctx.beginPath();

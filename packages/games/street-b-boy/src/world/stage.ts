@@ -90,14 +90,12 @@ export const STAGE_CONFIGS: Record<number, StageConfig> = {
   },
   5: {
     title: 'FINAL: HEAVEN RUSH', theme: 'heaven', goalX: 362, goalY: 0, timeLimit: 100, tempo: 124,
-    // 眩しい白金の光に包まれた天国。環境光は明るい白金、太陽は温かい金色
     ambientHex: 0xfff1d0, hemiSky: 0xffffff, hemiGround: 0xffe3a8, moonHex: 0xfff0c0,
     glowColor: 0xffd54a, dustColor: 0xfff2a0, lampXs: [], lampStyle: 'pole',
     platformColor: 0xe8dcc0, horde: FINAL_HORDE, sky: { fogColor: 0xfff0d0, fogDensity: 0.004 }, bgm: 'heaven', lightScale: 0.55, homeStreetX: 338.5
   }
 };
 
-/** 全ステージ数。最後のステージが FINAL STAGE */
 export const FINAL_STAGE = 5;
 
 export class Stage implements DogTerrain {
@@ -110,7 +108,6 @@ export class Stage implements DogTerrain {
   public projectiles: EnemyProjectile[] = [];
   public particleSystem: ParticleSystem;
 
-  // Street gimmicks
   public grindRails: GrindRail[] = [];
   public fireHydrants: FireHydrant[] = [];
   public subwoofers: SubwooferPad[] = [];
@@ -125,7 +122,6 @@ export class Stage implements DogTerrain {
   public stageTitle: string;
   public readonly config: StageConfig;
 
-  // 後ろから追ってくる犬の大群(ファイナルのみ)
   private horde: HordeSpawner | null = null;
   private hordeEndX = Infinity;
   /** 縦穴(落下してゴールする区間)。あればカメラがその区間では穴を映して、落下の先を見せる */
@@ -133,7 +129,7 @@ export class Stage implements DogTerrain {
     x0: number; x1: number; topY: number;
     /** 縦穴の中の落下速度の上限(m/s) */
     fallSpeedLimit: number;
-    /** これより下へ落ちると、1面の街が現れて、操作が効かなくなり、壁が消える */
+    /** これより下へ落ちると1面の街へ帰還し、縦穴のレーザーを消灯する */
     revealY: number;
     /** 消える壁(最上段の台と右の壁)の左端の X */
     wallXs: number[];
@@ -141,13 +137,11 @@ export class Stage implements DogTerrain {
   private shaftVanished = false;
   private hordeDogs: SkaterDog[] = [];
 
-  // Goal turntable & giant boombox
   public goalTurntable: THREE.Mesh;
   public goalBoombox: BoomboxModel;
   public goalX: number = 135;
   public goalY: number = 3.5;
 
-  // Background meshes for parallax
   /** レイアウト(stageLayouts.ts)からも使う */
   public bgGroup: THREE.Group;
   private dustPoints: THREE.Points;
@@ -161,9 +155,9 @@ export class Stage implements DogTerrain {
   /** 天国の空(画面全体の背景)。dispose で解放する */
   private skyTexture: THREE.Texture | null = null;
   private returnSky: { setBlend: (k: number) => void } | null = null;
-  /** 天国の背景(雲・柱・光の輪)。1面の街へ戻るとき、上へ遠ざける */
+  /** 帰還演出時にフェードアウトする天国背景 */
   private heavenGroup: THREE.Group | null = null;
-  /** 1面の街の背景(ビル群・壁・街灯)。戻るとき、下から せり上がる */
+  /** 帰還演出時にフェードインする1面の街背景 */
   private homeGroup: THREE.Group | null = null;
   private returnLights: { ambient: THREE.AmbientLight; hemi: THREE.HemisphereLight; moon: THREE.DirectionalLight } | null = null;
   private returnFog: { heaven: THREE.Color; night: THREE.Color; heavenDensity: number } | null = null;
@@ -190,7 +184,6 @@ export class Stage implements DogTerrain {
     this.hordeEndX = cfg.horde?.endX ?? Infinity;
     this.applySky();
 
-    // Goal stage setup
     const turntableGeo = new THREE.CylinderGeometry(2.8, 2.8, 0.4, 32);
     const turntableMat = new THREE.MeshStandardMaterial({
       map: TextureGenerator.getVinylRecordTexture(),
@@ -202,13 +195,11 @@ export class Stage implements DogTerrain {
     this.goalTurntable.receiveShadow = true;
     this.scene.add(this.goalTurntable);
 
-    // Giant Boombox behind the turntable
     const boomboxScale = cfg.goalBoomboxScale ?? 1.8;
     this.goalBoombox = new BoomboxModel(boomboxScale);
     this.goalBoombox.mesh.position.set(this.goalX, this.goalY + boomboxScale * (2.5 / 1.8), -2.5);
     this.scene.add(this.goalBoombox.mesh);
 
-    // Ambient dust / spark particles
     const dustGeo = new THREE.BufferGeometry();
     const dustCount = 400;
     const dustPos = new Float32Array(dustCount * 3);
@@ -234,9 +225,6 @@ export class Stage implements DogTerrain {
     this.validateLayout();
   }
 
-  // -------------------------------------------------------------
-  // LIGHTING
-  // -------------------------------------------------------------
   /** ステージの空と霧を scene に反映する。heaven は空のグラデーションを背景にする(dispose で夜の街へ戻す) */
   private applySky(): void {
     const sky = this.config.sky;
@@ -279,7 +267,6 @@ export class Stage implements DogTerrain {
     this.updateLampLights(0);
   }
 
-  /** カメラに近い街灯から順にスポットライトを割り当てる */
   private updateLampLights(focusX: number): void {
     // 毎フレーム呼ばれるので配列を作らずに近い2本を選ぶ
     let first = -1;
@@ -338,7 +325,6 @@ export class Stage implements DogTerrain {
     bulb.position.set(1.2, 6.1, 0.6);
     lampGroup.add(bulb);
 
-    // Volumetric Light Cone
     const cone = new THREE.Mesh(
       new THREE.ConeGeometry(2.0, 6.0, 16, 1, true),
       new THREE.MeshBasicMaterial({ color: glowColor, transparent: true, opacity: 0.1, side: THREE.DoubleSide })
@@ -350,9 +336,7 @@ export class Stage implements DogTerrain {
     this.bgGroup.add(lampGroup);
   }
 
-  // -------------------------------------------------------------
-  // BACKDROP (背景は判定なし。プレイ面(z=±1.4)から離し、暗く沈めて足場と見分ける)
-  // -------------------------------------------------------------
+  // 背景は判定なし。プレイ面(z=±1.4)から離し暗く沈めて足場と見分ける
   private buildBackdrop(): void {
     switch (this.config.theme) {
       case 'subway':
@@ -461,7 +445,6 @@ export class Stage implements DogTerrain {
   private buildBronxBackdrop(): void {
     this.buildSkyline({ z: -24, minH: 25, varH: 35, minW: 10, varW: 8, xFrom: -20, xTo: 190, stepBase: 14, windowChance: 0.55, color: 0x090c14 });
 
-    // Rooftop Water Towers (壁の上に頭を出す)
     const wtTex = TextureGenerator.getWaterTowerTexture();
     [28, 76, 122].forEach((wx) => {
       const wtGroup = new THREE.Group();
@@ -492,7 +475,7 @@ export class Stage implements DogTerrain {
       this.bgGroup.add(wtGroup);
     });
 
-    // Graffiti Bricks(暗めに落とす)
+    // プレイ面と見分けるため壁色を暗めに落とす
     const graffitiTags = ['STREET B-BOY', 'HIP HOP', 'BREAK', 'CYPHER', '90s BEATS', 'BRONX'];
     this.addMidgroundWall(9, (x) => new THREE.MeshStandardMaterial({
       map: TextureGenerator.getBrickWallWithGraffiti(graffitiTags[Math.abs(Math.floor(x / 18)) % graffitiTags.length]),
@@ -502,9 +485,7 @@ export class Stage implements DogTerrain {
     this.addWallMountedHvac([15, 52, 98, 132], 5.8);
   }
 
-  /**
-   * 縦穴の底に現れる、1面(BRONX STREET)と同じ夜の街: 遠景のビル群・落書きのレンガ壁・街灯。
-   */
+  /** 縦穴の底に現れる1面(BRONX STREET)の夜の街背景を構築する */
   private buildHomeStreetBackdrop(x0: number): void {
     const before = this.bgGroup.children.length;
     this.buildSkyline({ z: -24, minH: 25, varH: 35, minW: 10, varW: 8, xFrom: x0, xTo: this.levelEndX + 10, stepBase: 14, windowChance: 0.55, color: 0x090c14 });
@@ -616,7 +597,6 @@ export class Stage implements DogTerrain {
       this.bgGroup.add(stripe);
     }
 
-    // 駅名標
     const stationNames = ['42 ST', 'CYPHER ST', 'BREAK AVE', 'GOAL LINE', 'B-BOY PLAZA'];
     for (let i = 0; i < stationNames.length; i++) {
       const sign = new THREE.Mesh(
@@ -627,7 +607,6 @@ export class Stage implements DogTerrain {
       this.bgGroup.add(sign);
     }
 
-    // 天井
     const ceiling = new THREE.Mesh(new THREE.BoxGeometry(220, 1, 10), new THREE.MeshStandardMaterial({ color: 0x0c110f, roughness: 1 }));
     ceiling.position.set(80, 11, -3);
     this.bgGroup.add(ceiling);
@@ -638,12 +617,10 @@ export class Stage implements DogTerrain {
     this.buildSkyline({ z: -18, minH: 14, varH: 26, minW: 8, varW: 8, xFrom: -20, xTo: 190, stepBase: 12, windowChance: 0.5, color: 0x0b0d18 });
     this.buildSkyline({ z: -46, minH: 40, varH: 40, minW: 12, varW: 10, xFrom: -30, xTo: 210, stepBase: 18, windowChance: 0.3, color: 0x070912 });
 
-    // 大きな月
     const moon = new THREE.Mesh(new THREE.CircleGeometry(9, 40), new THREE.MeshBasicMaterial({ color: 0xf1e6ff }));
     moon.position.set(70, 42, -110);
     this.bgGroup.add(moon);
 
-    // 星
     const starGeo = new THREE.BufferGeometry();
     const starPos = new Float32Array(300 * 3);
     for (let i = 0; i < 300; i++) {
@@ -654,7 +631,6 @@ export class Stage implements DogTerrain {
     starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
     this.bgGroup.add(new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.6, sizeAttenuation: true })));
 
-    // 航空障害灯
     const beaconMat = new THREE.MeshBasicMaterial({ color: 0xff2222 });
     for (const bx of [10, 60, 105, 150]) {
       const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.4, 8, 8), beaconMat);
@@ -690,13 +666,6 @@ export class Stage implements DogTerrain {
     this.addWallMountedHvac([20, 90, 125], 4.5);
   }
 
-  // -------------------------------------------------------------
-  // BUILDER API
-  // -------------------------------------------------------------
-  /**
-   * 足場を追加する。厚み0.6以下の板は一方通行(下から通り抜け・上から着地)。
-   * 一方通行の板には縁に水色の線を、ネオン面のソリッドな足場には上面にテーマ色の線を入れて、見た目で区別できるようにする。
-   */
   private static readonly sharedBoltGeo = (() => {
     const g = new THREE.CylinderGeometry(0.024, 0.024, 0.04, 6);
     g.rotateX(Math.PI / 2);
@@ -720,15 +689,18 @@ export class Stage implements DogTerrain {
     roughness: 0.25,
   });
 
+  /**
+   * 足場を追加する。厚み0.6以下は一方通行(下から通り抜け・上から着地)とし、
+   * 一方通行は水色の縁線、ネオン/天国面のソリッドはテーマ色の縁線で視覚的に区別する。
+   */
   public addPlatform(x: number, y: number, w: number, h: number, isAsphalt: boolean = false, oneWay: boolean = h <= ONE_WAY_MAX_THICKNESS, street: boolean = false): void {
-    // 粗いローポリ直方体から、セグメント分割された高品位ジオメトリに強化
     const widthSegs = Math.max(1, Math.min(64, Math.round(w * 1.5)));
     const heightSegs = Math.max(1, Math.min(16, Math.round(h * 2)));
     const geo = new THREE.BoxGeometry(w, h, 2.8, widthSegs, heightSegs, 2);
     let mat: THREE.Material;
 
     if (this.config.theme === 'heaven' && !street) {
-      // 天国の足場は、金の縁取りのある白い大理石(street=true なら、1面と同じアスファルトの道にする)
+      // 天国足場は大理石調。street=true のみ1面と同じアスファルトにする
       mat = new THREE.MeshStandardMaterial({ color: this.config.platformColor, roughness: 0.3, metalness: 0.05, emissive: 0x6a6048, emissiveIntensity: 0.6 });
     } else if (isAsphalt) {
       const tex = TextureGenerator.getAsphaltRoadTexture();
@@ -744,12 +716,10 @@ export class Stage implements DogTerrain {
     mesh.castShadow = true;
     this.scene.add(mesh);
 
-    // 段差・足場のクォリティ改善（立体スチールコーピング、六角ボルト、縁石ブロック、垂直サポートリブ）
     if (!oneWay) {
       const metalMat = this.config.theme === 'heaven' ? Stage.sharedMetalMatHeaven : Stage.sharedMetalMatStandard;
       const dummy = new THREE.Matrix4();
 
-      // 1. 手前上エッジのスチールコーピングパイプ（丸みと光沢のある面取りレール）
       const copingGeo = new THREE.CylinderGeometry(0.045, 0.045, w, 12);
       copingGeo.rotateZ(Math.PI / 2);
       const coping = new THREE.Mesh(copingGeo, metalMat);
@@ -757,7 +727,6 @@ export class Stage implements DogTerrain {
       coping.castShadow = true;
       mesh.add(coping);
 
-      // 2. コーピングに一定間隔で打ち込まれた六角ボルト・リベット
       const boltSpacing = 2.0;
       const numBolts = Math.max(2, Math.floor(w / boltSpacing));
       const bolts = new THREE.InstancedMesh(Stage.sharedBoltGeo, Stage.sharedBoltMat, numBolts + 1);
@@ -769,7 +738,6 @@ export class Stage implements DogTerrain {
       bolts.instanceMatrix.needsUpdate = true;
       mesh.add(bolts);
 
-      // 3. アスファルト道路の段差縁石（Curb）立体ブロック
       if (isAsphalt) {
         const curbGeo = new THREE.BoxGeometry(w, 0.12, 0.2);
         const curb = new THREE.Mesh(curbGeo, Stage.sharedCurbMat);
@@ -777,7 +745,6 @@ export class Stage implements DogTerrain {
         mesh.add(curb);
       }
 
-      // 4. 高さ1.0以上の段差垂直面にある立体サポートリブ / 目地スリット
       if (h >= 1.0) {
         const ribGeo = new THREE.BoxGeometry(0.08, h - 0.12, 0.04);
         const numRibs = Math.max(1, Math.floor(w / 3.2));
@@ -791,7 +758,6 @@ export class Stage implements DogTerrain {
         mesh.add(ribs);
       }
 
-      // 5. 段差の左右端の補強スチールコーナー金具
       const bracketH = Math.min(h, 0.7);
       const bracketGeo = new THREE.BoxGeometry(0.12, bracketH, 0.1);
       const brackets = new THREE.InstancedMesh(bracketGeo, metalMat, 2);
@@ -928,9 +894,6 @@ export class Stage implements DogTerrain {
     return best;
   }
 
-  // -------------------------------------------------------------
-  // LEVEL LAYOUT BUILDER
-  // -------------------------------------------------------------
   private buildLevelContent(): void {
     switch (this.stageNumber) {
       case 2:
@@ -951,23 +914,16 @@ export class Stage implements DogTerrain {
     }
   }
 
-  // -------------------------------------------------------------
-  // UPDATE
-  // -------------------------------------------------------------
   public update(dt: number, time: number, focusX?: number): void {
     if (focusX !== undefined) this.updateLampLights(focusX);
 
-    // Rotate goal vinyl turntable
     this.goalTurntable.rotation.y += 1.8 * dt;
 
-    // Update goal boombox animations (pulsing speakers & EQ)
     this.goalBoombox.update(time);
 
-    // Rotate HVAC fans
     this.hvacFans.forEach((f) => {
       f.rotation.z += 15 * dt;
     });
-    // 天国の光の輪をゆっくり回す
     this.heavenHalos.forEach((h, i) => {
       h.rotation.z += (0.25 + (i % 3) * 0.08) * dt;
     });
@@ -981,7 +937,6 @@ export class Stage implements DogTerrain {
     this.crumblingPlatforms.forEach((c) => c.update(dt));
     this.checkpoints.forEach((c) => c.update(dt));
 
-    // Update Steam Vents & Spawn Steam Particles
     this.steamVents.forEach((v) => {
       if (v.update(dt)) {
         if (Math.random() < 0.4) {
@@ -990,14 +945,12 @@ export class Stage implements DogTerrain {
       }
     });
 
-    // Spawn water particles for erupted fire hydrants
     this.fireHydrants.forEach((h) => {
       if (h.isErupted && Math.random() < 0.6) {
         this.particleSystem.spawnWater(h.x, h.y + 0.8);
       }
     });
 
-    // Update Projectiles
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const proj = this.projectiles[i];
       proj.update(dt);
@@ -1009,10 +962,8 @@ export class Stage implements DogTerrain {
       }
     }
 
-    // Update Particles
     this.particleSystem.update(dt);
 
-    // Slow drift of dust particles
     const pos = this.dustPoints.geometry.attributes.position.array as Float32Array;
     for (let i = 0; i < pos.length; i += 3) {
       pos[i] += 0.4 * dt;
@@ -1020,10 +971,6 @@ export class Stage implements DogTerrain {
     }
     this.dustPoints.geometry.attributes.position.needsUpdate = true;
   }
-
-  // -------------------------------------------------------------
-  // 犬のための地形と、後ろから追ってくる大群
-  // -------------------------------------------------------------
 
   /** DogTerrain: x の位置で、高さ fromY〜toY にある最も低い足場の下面(頭上の天井)。無ければ null */
   public ceilingBottom(x: number, fromY: number, toY: number): number | null {
@@ -1068,10 +1015,7 @@ export class Stage implements DogTerrain {
     return best;
   }
 
-  /**
-   * 毎フレーム(プレイヤーが動ける間)。大群の犬を後ろから出し、画面外へ落ちた犬・倒れて時間が経った犬を片付ける。
-   * 大群のないステージでも、倒した敵の後片付けだけは行う。
-   */
+  /** 大群の出現と、画面外・撃破済み敵の後片付けを行う */
   public updateEnemies(dt: number, playerX: number, playerY: number): void {
     this.hordeDogs = this.hordeDogs.filter((d) => !d.isDead);
     if (this.horde && playerX <= this.hordeEndX) {
@@ -1098,8 +1042,7 @@ export class Stage implements DogTerrain {
     const leftmost = this.platforms.reduce((m, p) => Math.min(m, p.x), Infinity);
     for (let i = 0; i < count; i++) {
       const baseX = playerX - 24 - Math.random() * 10 - i * 1.4;
-      // 真後ろが奈落(崩れた足場・動く足場の区間)なら、足場のある所まで後ろへさかのぼって出す。
-      // 終盤の足場の渡りでも、大群が途切れないようにする
+      // 真後ろが奈落なら足場がある位置までさかのぼって出し、足場渡り区間でも大群が途切れないようにする
       for (let back = 0; back < 12; back++) {
         const x = Math.max(baseX - back * 4, leftmost + 1);
         // プレイヤーの高さ付近の足場(遠くの高い屋根の上などには出さない)
@@ -1149,9 +1092,6 @@ export class Stage implements DogTerrain {
     };
   }
 
-  // -------------------------------------------------------------
-  // COLLISION QUERIES
-  // -------------------------------------------------------------
   /** 全ての判定を種類別に列挙する(デバッグ表示用。プレイヤーの判定は呼び出し側で足す) */
   public getCollisionShapes(): CollisionShape[] {
     const shapes: CollisionShape[] = [];
@@ -1221,11 +1161,7 @@ export class Stage implements DogTerrain {
     return false;
   }
 
-  /**
-   * Resolves collision between an enemy and environmental walls
-   * (solid platforms, stairs, blocks, street obstacles, hydrants, subwoofers).
-   * Reverses enemy direction when colliding with a wall.
-   */
+  /** 敵とソリッド壁の横衝突を解決し、衝突時は進行方向を反転する */
   public updateEnemyCollisions(enemy: BaseEnemy): void {
     if (enemy.isDead) return;
 
@@ -1246,14 +1182,12 @@ export class Stage implements DogTerrain {
 
       // 足より高くそびえ、体と縦に重なるものだけが壁になる
       if (wTop > eBottom + minTopClearance && wBottom < eTop - 0.2) {
-        // Moving right into the wall's left face
         if (prevRight <= wLeft + 0.25 && eRight >= wLeft) {
           enemy.x = wLeft - halfW;
           enemy.reverseDirection();
           enemy.mesh.position.x = enemy.x;
           return;
         }
-        // Moving left into the wall's right face
         if (prevLeft >= wRight - 0.25 && eLeft <= wRight) {
           enemy.x = wRight + halfW;
           enemy.reverseDirection();
@@ -1264,13 +1198,10 @@ export class Stage implements DogTerrain {
     }
   }
 
-  // -------------------------------------------------------------
-  // VALIDATION (開発時の配置チェック。問題があればコンソールにエラーを出す)
-  // -------------------------------------------------------------
+  /** 配置ミス(未支持のゴール・設置物、動く足場のめり込み)を開発時に検出する */
   private validateLayout(): void {
     const problems: string[] = [];
 
-    // ゴールのターンテーブル(半径2.8)が足場に完全に支えられているか
     const radius = 2.8;
     const minX = this.goalX - radius;
     const maxX = this.goalX + radius;
@@ -1281,7 +1212,7 @@ export class Stage implements DogTerrain {
       problems.push(`ゴールのターンテーブル X=[${minX.toFixed(1)}, ${maxX.toFixed(1)}] Y=${this.goalY} が足場に完全には支えられていません`);
     }
 
-    // 動く足場は出発点を中心に ±deltaX / ±deltaY で往復する。その範囲が、普通の足場や崩れる足場に食い込まないこと
+    // 動く足場の往復範囲(±delta)が他の足場に食い込まないか検証
     for (const m of this.movingPlatforms) {
       const x0 = m.startX - m.deltaX, x1 = m.startX + m.deltaX + m.width;
       const y0 = m.startY - m.deltaY - m.height, y1 = m.startY + m.deltaY;
@@ -1298,7 +1229,6 @@ export class Stage implements DogTerrain {
       }
     }
 
-    // 地面に置くものは、真下に足場があるか
     const groundItems: { label: string; x: number; y: number; halfW: number }[] = [
       ...this.subwoofers.map((s) => ({ label: 'サブウーファー', x: s.x, y: s.y, halfW: 0.8 })),
       ...this.fireHydrants.map((h) => ({ label: '消火栓', x: h.x, y: h.y, halfW: 0.4 })),

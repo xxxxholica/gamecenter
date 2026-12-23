@@ -1,4 +1,4 @@
-// 1ゲーム分の「場」と、その開放/閉鎖の状態。開放は既定で閉鎖。minutes を指定すると、その時間後に自動で閉鎖する(閉め忘れ防止)。
+// 1ゲーム分の開放状態を管理する。閉め忘れ防止のため既定は閉鎖とし、minutes 指定で自動閉鎖する
 import { Room, type ConfigField, type GameModule, type Peer } from './engine.ts';
 import { log } from './log.ts';
 
@@ -12,7 +12,6 @@ export interface OpenOptions {
 export interface GameStatus {
   id: string;
   open: boolean;
-  /** いまルームにいる人数 */
   players: number;
   max: number;
   phase: string;
@@ -44,7 +43,6 @@ export class GameHost {
     return this.game.id;
   }
 
-  /** 開放/閉鎖を切り替える。閉鎖すると参加者を全員切断する。 */
   setOpen(next: boolean, opts: OpenOptions = {}): void {
     if (this.autoCloseTimer) clearTimeout(this.autoCloseTimer);
     this.autoCloseTimer = null;
@@ -69,7 +67,6 @@ export class GameHost {
     }
   }
 
-  /** 参加者を追い出す(接続も閉じる)。 */
   kick(id: number): boolean {
     return this.room.kick(id);
   }

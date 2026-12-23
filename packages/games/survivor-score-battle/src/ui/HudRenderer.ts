@@ -5,27 +5,19 @@ import { getInputMode } from '../../../../shared/arcadeGuide';
 import { currentScale, drawChevron, drawShadowedLabel, LOCATOR_FONT } from './locatorSprites';
 import { drawFilledText, drawOutlinedText } from './outlinedText';
 
-/** SPECIAL を発動するボタン名(コントローラー / キーボード) */
 const SPECIAL_BUTTONS_PAD = ['Y', 'LB', 'RB', 'RT'];
 const SPECIAL_BUTTONS_KBD = ['Space'];
 
-/** スペシャルの名前。ためている間は左から色で埋まり、満タンで虹色になる */
 const SPECIAL_NAME = 'SWORD STORM';
-/** 統一太字ゴシックフォント */
 const UI_FONT = "'Hiragino Kaku Gothic StdN', 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic UI', 'Meiryo', system-ui, sans-serif";
-/** スペシャル表示の文字 */
 const SPECIAL_TEXT_FONT = `900 38px ${UI_FONT}`;
 const SPECIAL_TEXT_SPACING = '4px';
 
-/** HPバーの真上に置くスペシャル表示(準備中 / 発動)の高さ */
 const SPECIAL_GAUGE_H = 40;
 
 export class HudRenderer {
-  /** SPECIAL が使える状態になってからの経過時間(秒)。使えない間は 0 */
   private specialReadyClock: number = 0;
-  /** スペシャルの行の文字幅(入力モード・文言ごと) */
   private readonly specialRowMetrics = new Map<string, { badgeW: number[]; labelW: number }>();
-  /** ボタンバッジの幅(キー表示か・文字ごと) */
   private readonly badgeWidths = new Map<string, number>();
   private rankChangeText: string | null = null;
   private rankChangeTimer: number = 0;
@@ -34,13 +26,11 @@ export class HudRenderer {
 
   public notifyRankChange(newRank: number, prevRank: number) {
     if (newRank < prevRank) {
-      // Rank Up (1 is best)
       this.rankChangeText = newRank === 1 ? '現在 1位' : `RANK UP ${newRank}位`;
       this.rankChangeIsUp = true;
       this.rankChangeIsTop = newRank === 1;
       this.rankChangeTimer = 2.5;
     } else if (newRank > prevRank) {
-      // Rank Down
       this.rankChangeText = `RANK DOWN ${newRank}位`;
       this.rankChangeIsUp = false;
       this.rankChangeIsTop = false;
@@ -48,7 +38,6 @@ export class HudRenderer {
     }
   }
 
-  /** specialReady: SPECIAL を今すぐ発動できる状態か。使える間はゲージを点滅させる */
   public update(dt: number, specialReady: boolean = false) {
     this.specialReadyClock = specialReady ? this.specialReadyClock + dt : 0;
     if (this.rankChangeTimer > 0) {
@@ -73,7 +62,7 @@ export class HudRenderer {
       this.badgeWidths.set(widthKey, w);
     }
     const h = isKey ? 32 : 30;
-    const r = isKey ? 6 : h / 2; // 角の丸み(キーは四角、パッドは丸)
+    const r = isKey ? 6 : h / 2;
     const hh = h / 2;
     ctx.shadowBlur = 0;
     ctx.beginPath();
@@ -83,7 +72,6 @@ export class HudRenderer {
     ctx.arcTo(left, cy + hh, left, cy - hh, r);
     ctx.arcTo(left, cy - hh, left + w, cy - hh, r);
     ctx.closePath();
-    // tint を指定すると、その色(黄色など)のボタンにする
     ctx.fillStyle = typeof tint === 'string' ? 'rgba(255, 215, 0, 0.22)' : tint ? 'rgba(255, 255, 255, 0.2)' : isKey ? 'rgba(255, 255, 255, 0.18)' : 'rgba(255, 255, 255, 0.14)';
     ctx.fill();
     ctx.strokeStyle = tint ?? (isKey ? 'rgba(255, 255, 255, 0.45)' : 'rgba(255, 255, 255, 0.35)');
@@ -91,7 +79,6 @@ export class HudRenderer {
     ctx.stroke();
 
     if (isKey) {
-      // キートップの下部ハイライト線
       ctx.strokeStyle = tint ?? 'rgba(255, 255, 255, 0.75)';
       ctx.lineWidth = 2.5;
       ctx.beginPath();
@@ -108,10 +95,7 @@ export class HudRenderer {
     return w;
   }
 
-  /**
-   * 「[ボタン]SWORD STORM」の1行を cx を中心に出す。入力モードに応じてキーボード用キーに自動切替。
-   * progress が数値(0〜1)の間は、この1行そのものがゲージになり、左から色で埋まる。null なら満タン(虹色)
-   */
+  /** progress が 0〜1 なら左から埋まるゲージ、null なら満タンの虹色として1行を描画する */
   private renderSpecialRow(ctx: CanvasRenderingContext2D, cx: number, cy: number, label: string, progress: number | null) {
     const isPad = getInputMode() === 'gamepad';
     const buttons = isPad ? SPECIAL_BUTTONS_PAD : SPECIAL_BUTTONS_KBD;
@@ -139,7 +123,6 @@ export class HudRenderer {
     const left = cx - contentW / 2;
     const textX = left + badgesW + 14;
 
-    // 文字の色(満タンは時間とともに流れる虹色)
     let fill: string | CanvasGradient = '#ffd700';
     if (progress === null) {
       const hue = (this.specialReadyClock * 120) % 360;
@@ -164,7 +147,7 @@ export class HudRenderer {
       ctx.lineJoin = 'round';
       ctx.strokeStyle = '#000000';
       ctx.fillStyle = textFill;
-      drawOutlinedText(ctx, label, textX, cy);   // 虹色(グラデーション)の時は、そのまま描く
+      drawOutlinedText(ctx, label, textX, cy);
     };
 
     if (progress === null) {
@@ -201,8 +184,6 @@ export class HudRenderer {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
 
-
-    // 2. Boss Health Bar (Bottom Center, above time/score row)
     if (activeBoss && activeBoss.alive) {
       const barW = 550;
       const barH = 26;
@@ -218,14 +199,12 @@ export class HudRenderer {
       ctx.fillRect(barX, barY, barW, barH);
       ctx.strokeRect(barX, barY, barW, barH);
 
-      // Gradient HP fill
       const grad = ctx.createLinearGradient(barX, 0, barX + barW, 0);
       grad.addColorStop(0, '#ff0033');
       grad.addColorStop(1, '#ff8800');
       ctx.fillStyle = grad;
       ctx.fillRect(barX + 3, barY + 3, (barW - 6) * hpPct, barH - 6);
 
-      // Boss Name
       ctx.shadowBlur = 0;
       ctx.font = `900 18px ${UI_FONT}`;
       ctx.fillStyle = '#ffffff';
@@ -233,7 +212,6 @@ export class HudRenderer {
       drawFilledText(ctx, `${activeBoss.bossName}  ${Math.round(hpPct * 100)}%`, width / 2, barY + 4);
     }
 
-    // 4. Center: Rank Up / Rank Down / #1 Cut-in Banner
     if (this.rankChangeText) {
       ctx.save();
       ctx.textAlign = 'center';
@@ -260,7 +238,6 @@ export class HudRenderer {
       ctx.restore();
     }
 
-    // 5. Warning Alert Banner (Boss approach or Climax)
     if (warningBanner) {
       ctx.save();
       ctx.textAlign = 'center';
@@ -289,13 +266,10 @@ export class HudRenderer {
       ctx.restore();
     }
 
-    // 7. Bottom Center: Special Gauge & HP Bar
     this.renderPlayerStatus(ctx, width, height, player, gameTime);
 
-    // 8. Bottom Edge: EXP Bar
     this.renderExpBar(ctx, width, height, player);
 
-    // 10. Screen Edge Sword Locator Arrows
     if (activeItems && cameraX !== undefined && cameraY !== undefined) {
       this.renderSwordLocators(ctx, width, height, player, activeItems, cameraX, cameraY);
     }
@@ -303,7 +277,6 @@ export class HudRenderer {
     ctx.restore();
   }
 
-  // HP/XPバーと、その上のTIME/SCORE/SPECIAL段の配置。他の要素(ボスHP)の基準にもなる。
   private statusLayoutCache: { width: number; height: number; value: ReturnType<HudRenderer['computeStatusLayout']> } | null = null;
 
   /** 配置は画面の大きさだけで決まるので、大きさが変わらない限り測り直さない(毎フレーム measureText を5回呼んでいた) */
@@ -344,7 +317,6 @@ export class HudRenderer {
     player: Player,
     gameTime: number
   ) {
-    // 1. Health Bar (Bottom Center)
     const barW = 440;
     const barH = 22;
     const barX = (width - barW) / 2;
@@ -373,7 +345,6 @@ export class HudRenderer {
       hpColor
     );
 
-    // 2. TIME は左上、SCORE は右上、SPECIAL は HP バーの真上(ラベルが上、値が下)
     const mins = Math.floor(gameTime / 60);
     const secs = Math.floor(gameTime % 60);
     const timeStr = `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
@@ -402,7 +373,6 @@ export class HudRenderer {
     }
     ctx.restore();
 
-    // 3. SPECIAL: HP バーの真上。ボタン表示も最初から出し、ためている間は1行ぜんたいが左から色で埋まるゲージになる。満タンで虹色
     const cy = barY - 12 - SPECIAL_GAUGE_H / 2;
     if (player.isSpecialReady) this.renderSpecialRow(ctx, width / 2, cy, SPECIAL_NAME, null);
     else this.renderSpecialRow(ctx, width / 2, cy, SPECIAL_NAME, specPct);
@@ -476,7 +446,6 @@ export class HudRenderer {
       const sx = item.x - cameraX + width / 2;
       const sy = item.y - cameraY + height / 2;
 
-      // Skip if comfortably inside on-screen area
       if (sx >= margin && sx <= width - margin && sy >= margin && sy <= height - margin) {
         continue;
       }
@@ -486,7 +455,6 @@ export class HudRenderer {
       const angle = Math.atan2(dy, dx);
       const dist = Math.hypot(item.x - player.x, item.y - player.y);
 
-      // Clamp pointer to screen perimeter
       const hw = width / 2 - margin;
       const hh = height / 2 - margin;
 
@@ -503,7 +471,7 @@ export class HudRenderer {
       const screenX = width / 2 + px;
       const screenY = height / 2 + py;
 
-      // 金色に光る矢印と、距離の文字(影つき)。ぼかしは描いておいた絵を貼る(locatorSprites.ts)
+      // 毎フレームの shadowBlur を避けるため事前生成スプライトで描画する
       ctx.save();
       ctx.translate(screenX, screenY);
       drawChevron(ctx, angle, scale);

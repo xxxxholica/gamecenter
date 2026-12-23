@@ -18,20 +18,17 @@ export class Bullet implements HasPosition {
   public isEnemy: boolean = false;
   public ownerId: string = '';
 
-  // Homing missile target
   public target: { x: number; y: number; alive: boolean } | null = null;
   public turnSpeed: number = 6.0;
 
-  // Orbit blade
   public orbitAngle: number = 0;
   public orbitDistance: number = 75;
   public orbitSpeed: number = 4.0;
   public owner: { x: number; y: number } | null = null;
 
-  // Pulse ring
   public maxRadius: number = 150;
 
-  // Set of entities already hit by this piercing bullet to avoid multi-hitting every frame
+  // 貫通弾が同じ対象へ毎フレーム重複ヒットするのを防ぐ記録
   public hitEntities: Set<any> = new Set();
 
   public init(
@@ -124,7 +121,6 @@ export class Bullet implements HasPosition {
       ctx.beginPath();
       ctx.ellipse(0, 0, this.radius * 2, this.radius, 0, 0, Math.PI * 2);
       ctx.fill();
-      // White hot core
       ctx.fillStyle = '#ffffff';
       ctx.beginPath();
       ctx.ellipse(0, 0, this.radius, this.radius * 0.5, 0, 0, Math.PI * 2);
@@ -133,9 +129,7 @@ export class Bullet implements HasPosition {
       const angle = Math.atan2(this.vy, this.vx);
       ctx.rotate(angle);
       ctx.fillStyle = this.color;
-      // Missile body
       ctx.fillRect(-this.radius, -this.radius * 0.5, this.radius * 2, this.radius);
-      // Flame trail
       ctx.fillStyle = '#ffaa00';
       ctx.beginPath();
       ctx.moveTo(-this.radius, -this.radius * 0.4);
@@ -198,7 +192,6 @@ export class Bullet implements HasPosition {
       ctx.arc(0, 0, this.radius * 0.6, 0, Math.PI * 2);
       ctx.stroke();
     } else {
-      // Default glowing orb
       ctx.fillStyle = this.color;
       ctx.beginPath();
       ctx.arc(0, 0, this.radius, 0, Math.PI * 2);

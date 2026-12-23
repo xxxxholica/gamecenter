@@ -1,8 +1,3 @@
-// ============================================================
-// Levels: 小学生 / 中学生 / 高専生
-//  レベルごとに、ゲートに出る数式の種類(語彙)・卒業要件・障害物の厳しさを変える
-// ============================================================
-
 export type LevelId = 'elementary' | 'middle' | 'kosen';
 
 export interface LevelConfig {
@@ -14,7 +9,6 @@ export interface LevelConfig {
   headline: string;
   /** レベル選択に出す一言(どんな数式が出るか) */
   description: string;
-  /** 卒業要件の候補と、抽選の重み */
   requirements: { value: number; weight: number }[];
   /** 全員が片側を選び続けた場合の最終人数が、要件の何倍以上になる並びだけを採用するか(小さいほど厳しい) */
   margin: number;
@@ -35,11 +29,8 @@ export interface LevelConfig {
   };
   /** 区間に置くものの配分(累積): 障害物のみ → アイテムのみ → 障害物+アイテム → ボーナス列、残りはアイテムのみ */
   mix: { obstacleOnly: number; pickupOnly: number; both: number; bonusRow: number };
-  /** アイテムの加算量の倍率 */
   pickupScale: number;
-  /** ボーナス飛行のリング成功に必要な、通過割合 */
   ringPassRatio: number;
-  /** ボーナス飛行の加速回数 */
   maxBoosts: number;
 }
 
@@ -114,7 +105,6 @@ export const LEVELS: Record<LevelId, LevelConfig> = {
 
 export const LEVEL_ORDER: LevelId[] = ['elementary', 'middle', 'kosen'];
 
-/** 卒業要件を、レベルの候補から重み付きで抽選する */
 export function pickRequirementFor(level: LevelId, rng: () => number = Math.random): number {
   const list = LEVELS[level].requirements;
   const total = list.reduce((a, r) => a + r.weight, 0);

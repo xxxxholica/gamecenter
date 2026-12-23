@@ -1,5 +1,3 @@
-// WebSocket の接続管理: アップグレードの検査(Origin・IP・接続数)、1接続ごとのレート制限・メッセージ振り分け、死んだ接続の回収。
-// ゲームの進行そのものは engine.ts(Room)と games/ が担う。
 import type http from 'node:http';
 import type { Duplex } from 'node:stream';
 import { WebSocketServer, type WebSocket } from 'ws';
@@ -16,7 +14,7 @@ interface Client extends Peer {
   key: string;
   host: GameHost;
   lastMsg: number;
-  /** 直近の ping に pong が返ったか(返らないまま次の ping 時刻が来たら、死んだ接続として切る) */
+  /** ping に対する pong 応答フラグ(未応答のまま次回 sweep が来たら切断) */
   alive: boolean;
   windowStart: number;
   windowCount: number;
@@ -30,13 +28,9 @@ export interface ConnectionOptions {
 }
 
 export interface ConnectionManager {
-  /** 全体の接続数 */
   count(): number;
-  /** http サーバーの 'upgrade' イベントに渡す */
   handleUpgrade(req: http.IncomingMessage, socket: Duplex, head: Buffer): void;
-  /** アイドル・無応答の切断と、レート表の掃除(定期的に呼ぶ) */
   sweep(now?: number): void;
-  /** サーバー停止時: すべての接続を閉じる */
   closeAll(code: number): void;
 }
 
@@ -143,7 +137,6 @@ export function createConnectionManager(opts: ConnectionOptions): ConnectionMana
       c.send({ t: 'hello', open: host.open, now: Date.now(), c: Number(msg.c) || 0 });
       return;
     }
-    // 以降は開放中の一般操作のみ。
     if (!host.open) return;
     const room = host.room;
     switch (msg.t) {
@@ -162,7 +155,7 @@ export function createConnectionManager(opts: ConnectionOptions): ConnectionMana
         room.handlePref(c.id, msg);
         return;
       default:
-        room.handlePlay(c.id, msg);                           // state / finish / aim / fire など(ゲームが解釈する)
+        room.handlePlay(c.id, msg);                           // ゲーム固有メッセージ(state / finish 等)はゲーム側へ委譲
     }
   }
 

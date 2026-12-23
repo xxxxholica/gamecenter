@@ -70,11 +70,9 @@ export class Boss extends Enemy {
     this.attackTimer += dt;
     this.specialTimer += dt;
 
-    // Determine Phase based on HP percentage
     const hpPct = this.hp / this.maxHp;
     this.phase = hpPct < 0.35 ? 3 : hpPct < 0.7 ? 2 : 1;
 
-    // 1. Charge Dash Attack
     if (this.chargeState === 'NONE' && this.specialTimer >= (this.phase === 3 ? 5.5 : 8.5)) {
       this.specialTimer = 0;
       this.chargeState = 'WINDUP';
@@ -109,7 +107,6 @@ export class Boss extends Enemy {
       if (this.chargeTimer <= 0) {
         this.chargeState = 'COOLDOWN';
         this.chargeTimer = 0.6;
-        // Shockwave upon stopping dash
         screenEffects.shake(12);
         particleSystem.emitRing(this.x, this.y, this.color, 250, 0.5);
       }
@@ -126,14 +123,12 @@ export class Boss extends Enemy {
       return;
     }
 
-    // 2. Normal Boss Movement
     const dx = target.x - this.x;
     const dy = target.y - this.y;
     const dist = Math.hypot(dx, dy) || 1;
     this.vx = (dx / dist) * this.speed;
     this.vy = (dy / dist) * this.speed;
 
-    // 3. Bullet Hell Attacks
     const fireInterval = this.phase === 3 ? 1.4 : this.phase === 2 ? 1.8 : 2.4;
     if (this.attackTimer >= fireInterval) {
       this.attackTimer = 0;
@@ -147,7 +142,6 @@ export class Boss extends Enemy {
     const baseAngle = Math.atan2(dy, dx);
 
     if (this.bossType === 'TITAN_MECH') {
-      // 14-way radial burst
       const count = 14;
       for (let i = 0; i < count; i++) {
         const angle = (i * Math.PI * 2) / count;
@@ -168,7 +162,6 @@ export class Boss extends Enemy {
         );
       }
     } else if (this.bossType === 'VOID_WYRM') {
-      // Spiral bullet streams
       const count = 18;
       const offset = Date.now() * 0.003;
       for (let i = 0; i < count; i++) {
@@ -190,7 +183,6 @@ export class Boss extends Enemy {
         );
       }
     } else if (this.bossType === 'APEX_BEHEMOTH') {
-      // Dual targeted fan waves + 18-way ring
       const count = 18;
       for (let i = 0; i < count; i++) {
         const angle = (i * Math.PI * 2) / count;
@@ -210,7 +202,6 @@ export class Boss extends Enemy {
           true
         );
       }
-      // Targeted cone
       for (let i = -2; i <= 2; i++) {
         const angle = baseAngle + i * 0.18;
         const spd = 350;
@@ -230,7 +221,7 @@ export class Boss extends Enemy {
         );
       }
     } else if (this.bossType === 'OMEGA_OVERLORD') {
-      // Ultimate Climax Bullet Hell: 20-way spiral with navigable gaps
+      // 回避できる隙間を残す20方向スパイラル弾幕
       const count = 20;
       const offset = Date.now() * 0.004;
       for (let i = 0; i < count; i++) {
@@ -260,7 +251,7 @@ export class Boss extends Enemy {
     ctx.save();
     ctx.translate(this.x, this.y);
 
-    // Draw directional dash telegraph line during WINDUP so player can dodge
+    // 突進を回避できるよう溜め中に軌道予告線を描く
     if (this.chargeState === 'WINDUP') {
       const dashDist = this.speed * 3.0 * 0.55 + this.radius;
       ctx.save();
@@ -294,7 +285,6 @@ export class Boss extends Enemy {
       return;
     }
 
-    // Outer pulsating energy aura
     const pulse = 1 + Math.sin(Date.now() * 0.008) * 0.08;
     ctx.strokeStyle = this.color;
     ctx.shadowColor = this.color;
@@ -304,7 +294,6 @@ export class Boss extends Enemy {
     ctx.arc(0, 0, this.radius * pulse, 0, Math.PI * 2);
     ctx.stroke();
 
-    // Rotating boss glyph rings
     const rot = Date.now() * 0.0015;
     ctx.save();
     ctx.rotate(rot);
@@ -316,13 +305,11 @@ export class Boss extends Enemy {
     }
     ctx.restore();
 
-    // Core chassis
     ctx.fillStyle = '#100515';
     ctx.beginPath();
     ctx.arc(0, 0, this.radius - 4, 0, Math.PI * 2);
     ctx.fill();
 
-    // Inner Glowing Core
     const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, this.radius * 0.6);
     grad.addColorStop(0, '#ffffff');
     grad.addColorStop(0.5, this.color);

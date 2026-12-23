@@ -1,5 +1,4 @@
-// プレイ中・メニュー中のBGM(Web Audio で作るので、音源ファイルは要らない)。
-// 4小節(C - Am - F - G)を繰り返す。メニューは静かなアルペジオとパッド、プレイ中はそこにドラムとメロディが加わる。
+// Web Audio 合成による BGM（4 小節 C-Am-F-G 循環。メニューとプレイ中で編成を切り替える）
 import { createWhiteNoiseBuffer, syncStepSequencer } from '../../../shared/audioUtils';
 import { hasServerClockSync, sharedServerNow } from '../../../shared/online/onlineStatus';
 
@@ -17,7 +16,7 @@ const CHORDS: { root: number; third: number }[] = [
   { root: 41, third: 4 }, // F
   { root: 43, third: 4 }, // G
 ];
-// メロディ(8分音符 × 8 × 4小節。null は休み)。C のペンタトニックを中心にした、控えめな旋律
+// メロディ MIDI 番号 (8 分音符 × 8 × 4 小節、null は休符)
 const LEAD: (number | null)[][] = [
   [79, null, 76, null, 79, 81, 79, null],
   [81, null, 79, null, 76, null, 74, 76],
@@ -50,7 +49,7 @@ export class Bgm {
     return this.serverNowFn ? this.serverNowFn() : sharedServerNow();
   }
 
-  /** 最初の操作のあとに呼ぶ(ブラウザは操作の前には音を出せない)。音を出す準備をして、鳴らし始める */
+  /** ブラウザの自動再生制限解除のため初回ユーザー操作後に呼ぶ */
   unlock(): void {
     if (this.ctx) {
       if (this.ctx.state === 'suspended') void this.ctx.resume();
@@ -210,7 +209,6 @@ export class Bgm {
     src.stop(time + dur + 0.02);
   }
 
-  /** 16分音符1つぶんを鳴らす(step は 0〜63 = 4小節) */
   private play(step: number, time: number): void {
     const bar = Math.floor(step / 16);
     const s = step % 16;
@@ -218,21 +216,19 @@ export class Bgm {
     const tones = [chord.root + 12, chord.root + 12 + chord.third, chord.root + 19, chord.root + 24];
     const playing = this.scene === 'play';
 
-    // パッド: 小節の頭に、和音を長く
+    // パッド
     if (s === 0) for (const m of [chord.root + 12, chord.root + 12 + chord.third, chord.root + 19]) this.note(time, hz(m), STEP * 15, 'sawtooth', playing ? 0.025 : 0.035, 900);
-    // ベース: 8分音符。根音と1オクターブ上を交互に
+    // ベース
     if (s % 2 === 0) this.note(time, hz(s % 4 === 2 ? chord.root : chord.root - 12 + (s % 8 === 6 ? 7 : 0)), STEP * 1.8, 'triangle', 0.16);
-    // アルペジオ: メニューは8分、プレイ中は16分
+    // アルペジオ
     if (playing || s % 2 === 0) {
       const idx = [0, 1, 2, 3, 2, 1, 2, 1][(playing ? s : s / 2) % 8];
       this.note(time, hz(tones[idx]), STEP * (playing ? 1.4 : 2.6), 'square', playing ? 0.035 : 0.03, 2400);
     }
     if (!playing) return;
-    // ドラム
     if (s % 4 === 0) this.hit(time, 'kick');
     if (s === 4 || s === 12) this.hit(time, 'snare');
     if (s % 2 === 0) this.hit(time, 'hat');
-    // メロディ(8分音符)
     if (s % 2 === 0) {
       const m = LEAD[bar][s / 2];
       if (m !== null) this.note(time, hz(m), STEP * 3, 'triangle', 0.12);

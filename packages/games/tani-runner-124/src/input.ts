@@ -1,27 +1,21 @@
-// ============================================================
-// HTML5 Gamepad API & Keyboard/Touch Input Manager
-// Arcade Stick (Sanwa/Seimitsu) priority with full keyboard fallback
-// ============================================================
-
 import { KeyboardTracker, SCROLL_KEYS } from '../../../shared/keyboardTracker';
 import { readGamepads } from '../../../shared/gamepadFrame';
 
 export interface InputState {
-  moveX: number;           // -1 (left) to +1 (right)
-  narrowFormation: boolean;// true when stick DOWN or 'S'/DownKey
-  actionPressed: boolean;  // Button 0 / Enter (held)
-  actionJustPressed: boolean;// Button 0 just pressed this frame
+  moveX: number; // -1（左）〜 +1（右）
+  narrowFormation: boolean;
+  actionPressed: boolean;
+  actionJustPressed: boolean;
   lastConnectedPadName: string;
   hasGamepad: boolean;
 }
 
 export class InputManager {
-  private keyboard = new KeyboardTracker({ preventDefaultKeys: SCROLL_KEYS }); // Prevent browser scroll with arrows/space
+  private keyboard = new KeyboardTracker({ preventDefaultKeys: SCROLL_KEYS });
   private prevAction: boolean = false;
   private gamepadIndex: number | null = null;
   private gamepadName: string = '';
 
-  // Touch / Mouse drag support
   private pointerDown: boolean = false;
   private pointerStartX: number = 0;
   private pointerCurrentX: number = 0;
@@ -79,7 +73,6 @@ export class InputManager {
     const padStatusElem = document.getElementById('gamepad-status');
     if (!padStatusElem) return;
     if (this.gamepadIndex !== null) {
-      // Shorten gamepad name for arcade display
       const cleanName = this.gamepadName.length > 24 ? this.gamepadName.substring(0, 22) + '..' : this.gamepadName;
       padStatusElem.textContent = `PAD: [ON] ${cleanName}`;
       padStatusElem.style.color = '#00ff66';
@@ -94,18 +87,13 @@ export class InputManager {
     let narrow = false;
     let action = false;
 
-    // 1. Keyboard Polling
-    // Left / Right
     if (this.keyboard.isDown('KeyA') || this.keyboard.isDown('ArrowLeft')) moveX -= 1;
     if (this.keyboard.isDown('KeyD') || this.keyboard.isDown('ArrowRight')) moveX += 1;
 
-    // Down (Narrow Formation)
     if (this.keyboard.isDown('KeyS') || this.keyboard.isDown('ArrowDown')) narrow = true;
 
-    // Action (Enter / Space)
     if (this.keyboard.isDown('Enter') || this.keyboard.isDown('Space')) action = true;
 
-    // 2. Gamepad API Polling
     let hasPad = false;
     {
       const pads = readGamepads();
@@ -114,7 +102,6 @@ export class InputManager {
       if (this.gamepadIndex !== null && pads[this.gamepadIndex]) {
         pad = pads[this.gamepadIndex];
       } else {
-        // Fallback: search first connected pad
         for (let i = 0; i < pads.length; i++) {
           const current = pads[i];
           if (current) {
@@ -129,32 +116,29 @@ export class InputManager {
       if (pad && pad.connected) {
         hasPad = true;
 
-        // Stick X (axes[0])
         const stickX = pad.axes[0] ?? 0;
         const deadzone = 0.15;
         if (Math.abs(stickX) > deadzone) {
           moveX = stickX;
         }
 
-        // Stick Y (axes[1]) - Down (> 0.5)
         const stickY = pad.axes[1] ?? 0;
         if (stickY > 0.5) {
           narrow = true;
         }
 
-        // D-pad support (standard gamepad mapping: 14=left, 15=right, 13=down)
+        // 標準ゲームパッド配列の十字キー（14:左 / 15:右 / 13:下）
         if (pad.buttons[14]?.pressed) moveX = -1;
         if (pad.buttons[15]?.pressed) moveX = 1;
         if (pad.buttons[13]?.pressed) narrow = true;
 
-        // Button 0 (Arcade A button, Cross on PS, A on Xbox)
+        // ボタン 0/1/7（アケコン A 等）を決定・アクションに割り当て
         if (pad.buttons[0]?.pressed || pad.buttons[1]?.pressed || pad.buttons[7]?.pressed) {
           action = true;
         }
       }
     }
 
-    // 3. Pointer / Mouse fallback when held
     if (this.pointerDown) {
       const dx = (this.pointerCurrentX - this.pointerStartX) / (window.innerWidth * 0.25);
       const clampedDx = Math.max(-1, Math.min(1, dx));
@@ -167,10 +151,8 @@ export class InputManager {
       }
     }
 
-    // Clamp moveX to [-1, 1]
     moveX = Math.max(-1, Math.min(1, moveX));
 
-    // Just pressed logic for action button
     const actionJustPressed = action && !this.prevAction;
     this.prevAction = action;
 
@@ -184,7 +166,6 @@ export class InputManager {
     };
   }
 
-  // Haptic Rumble for gamepads
   public rumble(durationMs: number = 100, strong: number = 0.5, weak: number = 0.5): void {
     if (this.gamepadIndex === null) return;
     const pads = readGamepads();

@@ -1,10 +1,8 @@
-// Gamepad API + Keyboard Input System
 import { MenuNav } from '../../../shared/arcadeMenuNav';
 import { KeyboardTracker, SCROLL_KEYS } from '../../../shared/keyboardTracker';
 import { readGamepads } from '../../../shared/gamepadFrame';
 
 export class InputManager {
-  // Current states
   private keyboard = new KeyboardTracker({
     preventDefaultKeys: SCROLL_KEYS,
     onKeyDown: (e) => this.menuNav.pushKey(e),
@@ -20,8 +18,8 @@ export class InputManager {
   private cancel = false;
   private prevCancel = false;
 
-  private leverY = 0; // -1 (up) to 1 (down)
-  private smoothTiltY = 0; // for keyboard analog ramp (0 to 1 forward)
+  private leverY = 0; // -1(上)〜1(下)
+  private smoothTiltY = 0; // キーボード入力の擬似アナログ傾き (0〜1)
 
   private gamepadConnected = false;
 
@@ -39,13 +37,11 @@ export class InputManager {
   }
 
   update(dt: number) {
-    // Save previous frame states
     this.prevBtn0 = this.btn0;
     this.prevBtn1 = this.btn1;
     this.prevConfirm = this.confirm;
     this.prevCancel = this.cancel;
 
-    // Reset default
     let kbUp = this.keyboard.isDown('KeyW') || this.keyboard.isDown('ArrowUp') || false;
     let kbDown = this.keyboard.isDown('KeyS') || this.keyboard.isDown('ArrowDown') || false;
     let kbBtn0 = this.keyboard.isDown('Enter') || false;
@@ -53,7 +49,6 @@ export class InputManager {
     let kbConfirm = this.keyboard.isDown('Enter') || false;
     let kbCancel = this.keyboard.isDown('Backspace') || false;
 
-    // Smooth keyboard ramp for tilt mechanics (W, Up or Enter/Button0)
     if (kbUp || kbBtn0) {
       this.smoothTiltY = Math.min(1.0, this.smoothTiltY + dt * 2.5);
     } else {
@@ -67,7 +62,6 @@ export class InputManager {
     let gpAxisX = 0;
     let gpAxisY = 0;
 
-    // Poll Gamepad API
     const gamepads = readGamepads();
     for (let i = 0; i < gamepads.length; i++) {
       const gp = gamepads[i];
@@ -75,26 +69,22 @@ export class InputManager {
 
       this.gamepadConnected = true;
 
-      // Buttons (0: A/Cross, 1: B/Circle, 2: X/Square, 3: Y/Triangle)
       if (gp.buttons[0]?.pressed) gpBtn0 = true;
       if (gp.buttons[1]?.pressed || gp.buttons[3]?.pressed) gpBtn1 = true;
 
-      // Strict confirm (Button 0 = A) and cancel (Button 1 = B)
       if (gp.buttons[0]?.pressed) gpConfirm = true;
       if (gp.buttons[1]?.pressed) gpCancel = true;
 
-      // D-Pad (12: up, 13: down, 14: left, 15: right)
+      // 十字キー (12:上, 13:下, 14:左, 15:右)
       if (gp.buttons[12]?.pressed) gpAxisY = -1;
       if (gp.buttons[13]?.pressed) gpAxisY = 1;
       if (gp.buttons[14]?.pressed) gpAxisX = -1;
       if (gp.buttons[15]?.pressed) gpAxisX = 1;
 
-      // Analog Stick (axis 0: X, axis 1: Y)
       if (Math.abs(gp.axes[0]) > 0.15) gpAxisX = gp.axes[0];
       if (Math.abs(gp.axes[1]) > 0.15) gpAxisY = gp.axes[1];
     }
 
-    // Combine (Gamepad takes priority if active, else keyboard)
     this.btn0 = gpBtn0 || kbBtn0;
     this.btn1 = gpBtn1 || kbBtn1;
     this.confirm = gpConfirm || kbConfirm;
@@ -110,7 +100,6 @@ export class InputManager {
     }
   }
 
-  // Button 0 (Pour, Stop Clock, etc.)
   isButton0(): boolean {
     return this.btn0;
   }
@@ -123,7 +112,6 @@ export class InputManager {
     return !this.btn0 && this.prevBtn0;
   }
 
-  // Button 1 (Microwave Cancel, etc.)
   isButton1(): boolean {
     return this.btn1;
   }
@@ -132,7 +120,6 @@ export class InputManager {
     return this.btn1 && !this.prevBtn1;
   }
 
-  // Lever forward / Up (Cable push)
   isLeverUp(): boolean {
     return this.leverY < -0.3;
   }
@@ -141,7 +128,6 @@ export class InputManager {
     return this.leverY < -0.4;
   }
 
-  // Lever down (Toaster popup)
   isLeverDown(): boolean {
     return this.leverY > 0.3;
   }
@@ -150,17 +136,15 @@ export class InputManager {
     return this.leverY > 0.5;
   }
 
-  // 確定ボタンが押された瞬間（アケコン: Aボタン, キーボード: Enter）
   isConfirmJustPressed(): boolean {
     return this.confirm && !this.prevConfirm;
   }
 
-  // キャンセルボタンが押された瞬間（アケコン: Bボタン, キーボード: Backspace）
   isCancelJustPressed(): boolean {
     return this.cancel && !this.prevCancel;
   }
 
-  // タイトル/デモ復帰用: 確定ボタンが押された瞬間
+  // タイトル・デモ復帰は確定ボタンのみに限定する
   anyPressed(): boolean {
     return this.isConfirmJustPressed();
   }

@@ -1,5 +1,4 @@
-// 全ゲーム共通: 「無操作で自動実行される」ボタンのカウントダウン表示と、リザルトの自動タイトル復帰。
-// 自動で何が起きるかをボタン自身に出す(例: 「タイトルに戻る(30秒)」)。
+// 無操作で自動実行されるボタンに残り時間を表示し、リザルトの自動タイトル復帰を行う
 import { readGamepads } from './gamepadFrame';
 
 /** ボタン末尾に「(30秒)」のような括弧付きの残り時間を出す。text が空なら消す。ボタン本来の文言は変えない。 */
@@ -34,7 +33,6 @@ function isShown(el: HTMLElement): boolean {
   return cs.display !== 'none' && cs.visibility !== 'hidden';
 }
 
-/** ゲームパッドのボタンやスティックが動いているか。 */
 function padActive(): boolean {
   const pads = readGamepads();
   for (const pad of pads) {
@@ -67,7 +65,6 @@ export function watchResultAutoReturn(titleButtonIds: string[], seconds = 30): v
     if (document.hidden) return IDLE_CHECK_MS;
     const buttons = titleButtonIds.map((id) => document.getElementById(id));
     const shown = buttons.find((el): el is HTMLElement => !!el && isShown(el) && el.dataset.autoDisabled !== '1') ?? null;
-    // 画面に出ていないボタンに残った表示は消す
     for (const el of buttons) if (el && el !== shown) setButtonSuffix(el, '');
     if (!shown) {
       wasShown = null;

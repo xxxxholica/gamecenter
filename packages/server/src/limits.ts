@@ -1,4 +1,4 @@
-// 開放中でも第三者に負荷をかけられないための制限類。値は環境変数で上書きできる。
+// DoS 緩和用の接続・レート制限(環境変数で上書き可)
 export const num = (key: string, def: number) => {
   const v = Number(process.env[key]);
   return Number.isFinite(v) && v > 0 ? v : def;
@@ -20,7 +20,6 @@ export const LIMITS = {
   idleTimeoutMs: 30000,
 };
 
-/** 固定ウィンドウ(1分)の回数制限。ウィンドウが切れたキーは掃除される。 */
 export class RateWindow {
   private hits = new Map<string, { start: number; n: number }>();
   private limit: number;
@@ -43,13 +42,10 @@ export class RateWindow {
   }
 }
 
-/**
- * 回数制限・接続数のキーにする IP。IPv6 は /64 に丸める(1つの家庭・回線に /64 が割り当てられるので、
- * その中のアドレスを次々に変えても制限をすり抜けられないように)。IPv4・IPv4射影アドレスはそのまま。
- */
+/** レート制限用の IP キー。IPv6 はアドレス変更による回避を防ぐため /64 に丸め、IPv4 射影は IPv4 へ正規化する */
 export function ipKey(ip: string): string {
   if (!ip.includes(':')) return ip;
-  if (ip.startsWith('::ffff:') && ip.includes('.')) return ip.slice(7);          // ::ffff:1.2.3.4
+  if (ip.startsWith('::ffff:') && ip.includes('.')) return ip.slice(7);          // IPv4 射影アドレスからプレフィックスを除去
   const [addr] = ip.split('%');                                                    // ゾーンID(fe80::1%en0)は捨てる
   const [head, tail] = addr.split('::');
   const front = head ? head.split(':') : [];

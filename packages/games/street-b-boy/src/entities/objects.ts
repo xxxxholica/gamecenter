@@ -3,7 +3,6 @@ import { BoundingBox2D } from './player';
 import { TextureGenerator } from '../world/textures';
 import { EdgeTrigger } from '../engine/edgeTrigger';
 
-// 1. CASSETTE TAPE (Coin)
 export class CassetteTape {
   public mesh: THREE.Group;
   public x: number;
@@ -22,7 +21,6 @@ export class CassetteTape {
 
     const labelTex = TextureGenerator.getCassetteLabelTexture(isGold);
 
-    // Cassette Body Box
     const geo = new THREE.BoxGeometry(0.7, 0.45, 0.12);
     const mat = new THREE.MeshStandardMaterial({
       map: labelTex,
@@ -41,7 +39,6 @@ export class CassetteTape {
   public update(dt: number): void {
     if (this.isCollected) return;
     this.animTimer += dt;
-    // Hover bob & 3D rotation
     this.mesh.rotation.y += (this.isGold ? 6 : 3.5) * dt;
     this.mesh.position.y = this.baseY + Math.sin(this.animTimer * 4) * 0.15;
   }
@@ -56,7 +53,6 @@ export class CassetteTape {
   }
 }
 
-// 2. INTERACTIVE BLOCKS (Question Block & Brick Block)
 export type BlockType = 'question' | 'brick' | 'solid';
 
 export class StageBlock {
@@ -113,7 +109,6 @@ export class StageBlock {
 
     if (this.type === 'question') {
       this.isHit = true;
-      // Change texture to empty block
       this.mesh.material = new THREE.MeshStandardMaterial({
         map: TextureGenerator.getEmptyBlockTexture(),
         roughness: 0.7
@@ -151,7 +146,6 @@ export class StageBlock {
   }
 }
 
-// 3. BREAKABLE STREET OBSTACLE (Trash Can, Cardboard Box)
 export class StreetObstacle {
   public mesh: THREE.Group;
   public x: number;
@@ -176,7 +170,6 @@ export class StreetObstacle {
       can.position.y = 0.55;
       can.castShadow = true;
 
-      // Lid
       const lidGeo = new THREE.CylinderGeometry(0.43, 0.43, 0.1, 16);
       const lid = new THREE.Mesh(lidGeo, canMat);
       lid.position.y = 1.15;
@@ -208,7 +201,6 @@ export class StreetObstacle {
   }
 }
 
-// 4. PARTICLE & DEBRIS SYSTEM
 export interface DebrisParticle {
   mesh: THREE.Mesh;
   vx: number;
@@ -491,7 +483,7 @@ export class ParticleSystem {
         continue;
       }
 
-      p.vy -= 18 * dt; // Gravity
+      p.vy -= 18 * dt;
       p.mesh.position.x += p.vx * dt;
       p.mesh.position.y += p.vy * dt;
       p.mesh.position.z += p.vz * dt;
@@ -500,7 +492,6 @@ export class ParticleSystem {
       p.mesh.rotation.y += p.rotY * dt;
       p.mesh.rotation.z += p.rotZ * dt;
 
-      // Fade out
       const scale = p.life / p.maxLife;
       p.mesh.scale.set(scale, scale, scale);
     }
@@ -521,7 +512,6 @@ export class ParticleSystem {
   }
 }
 
-// 5. GRIND RAIL
 export class GrindRail {
   public mesh: THREE.Group;
   public x: number;
@@ -534,7 +524,6 @@ export class GrindRail {
     this.length = length;
     this.mesh = new THREE.Group();
 
-    // Bright yellow rail pipe
     const pipeGeo = new THREE.CylinderGeometry(0.08, 0.08, length, 12);
     const pipeMat = new THREE.MeshStandardMaterial({
       color: 0xffe600,
@@ -550,10 +539,7 @@ export class GrindRail {
     this.mesh.position.set(x, y, 0);
   }
 
-  /**
-   * 支柱を立てる。groundAt(x) はその x の真下にある足場の上面の高さ(なければ null)を返す。
-   * 足場がある所は地面まで届く支柱、足場のない所(穴の上)は上から吊るすケーブルにして、宙に浮いて見えないようにする。
-   */
+  /** レールの支柱を生成する。真下に足場がない箇所は奈落の底まで伸ばして宙に浮かないようにする */
   public buildSupports(groundAt: (worldX: number) => number | null): void {
     const postMat = new THREE.MeshStandardMaterial({ color: 0x333333, metalness: 0.8 });
     const positions: number[] = [];
@@ -572,8 +558,7 @@ export class GrindRail {
         post.castShadow = true;
         this.mesh.add(post);
       } else {
-        // 地面に設置していないレールの柱は奈落の下まで続いているように見せる
-        const abyssDepth = 35; // 画面外・奈落の底まで十分届く長さ
+        const abyssDepth = 35;
         const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, abyssDepth, 8), postMat);
         post.position.set(px, -abyssDepth / 2, 0);
         post.castShadow = true;
@@ -592,7 +577,6 @@ export class GrindRail {
   }
 }
 
-// 6. FIRE HYDRANT (With Erupting Water Geyser)
 export class FireHydrant {
   public mesh: THREE.Group;
   public x: number;
@@ -608,7 +592,6 @@ export class FireHydrant {
     this.y = y;
     this.mesh = new THREE.Group();
 
-    // Body
     const bodyGeo = new THREE.CylinderGeometry(0.3, 0.35, 1.0, 12);
     const bodyMat = new THREE.MeshStandardMaterial({ color: 0xff1a1a, roughness: 0.4 });
     const body = new THREE.Mesh(bodyGeo, bodyMat);
@@ -616,7 +599,6 @@ export class FireHydrant {
     body.castShadow = true;
     this.mesh.add(body);
 
-    // Side nozzles
     const nozGeo = new THREE.CylinderGeometry(0.12, 0.12, 0.8, 8);
     const nozMat = new THREE.MeshStandardMaterial({ color: 0xcccccc, metalness: 0.8 });
     const noz = new THREE.Mesh(nozGeo, nozMat);
@@ -624,13 +606,11 @@ export class FireHydrant {
     noz.position.y = 0.6;
     this.mesh.add(noz);
 
-    // Dome cap
     const capGeo = new THREE.SphereGeometry(0.25, 12, 8);
     this.capMesh = new THREE.Mesh(capGeo, bodyMat);
     this.capMesh.position.y = 1.05;
     this.mesh.add(this.capMesh);
 
-    // Translucent high-pressure water column
     const waterGeo = new THREE.CylinderGeometry(0.35, 0.45, 6.0, 16);
     const waterMat = new THREE.MeshBasicMaterial({
       color: 0x00f0ff,
@@ -674,7 +654,6 @@ export class FireHydrant {
   }
 }
 
-// 7. SUBWOOFER BOUNCE PAD
 export class SubwooferPad {
   public mesh: THREE.Group;
   public x: number;
@@ -687,7 +666,6 @@ export class SubwooferPad {
     this.y = y;
     this.mesh = new THREE.Group();
 
-    // Subwoofer Box (wide speaker)
     const boxGeo = new THREE.BoxGeometry(1.6, 0.9, 1.4);
     const boxMat = new THREE.MeshStandardMaterial({ color: 0x111116, roughness: 0.3, metalness: 0.7 });
     const box = new THREE.Mesh(boxGeo, boxMat);
@@ -696,14 +674,12 @@ export class SubwooferPad {
     box.receiveShadow = true;
     this.mesh.add(box);
 
-    // Neon Rim
     const rimGeo = new THREE.CylinderGeometry(0.65, 0.65, 0.08, 24);
     const rimMat = new THREE.MeshBasicMaterial({ color: 0x00f0ff });
     const rim = new THREE.Mesh(rimGeo, rimMat);
     rim.position.y = 0.92;
     this.mesh.add(rim);
 
-    // Speaker Cone (faces upward)
     const coneGeo = new THREE.CylinderGeometry(0.55, 0.4, 0.1, 24);
     const coneMat = new THREE.MeshStandardMaterial({
       map: TextureGenerator.getSpeakerGrilleTexture(),
@@ -739,7 +715,6 @@ export class SubwooferPad {
   }
 }
 
-// 8. STEAM MANHOLE VENT
 export class SteamVent {
   public mesh: THREE.Group;
   public x: number;
@@ -752,7 +727,6 @@ export class SteamVent {
     this.y = y;
     this.mesh = new THREE.Group();
 
-    // Manhole Cover
     const coverGeo = new THREE.CylinderGeometry(0.6, 0.6, 0.08, 20);
     const coverMat = new THREE.MeshStandardMaterial({
       map: TextureGenerator.getManholeTexture(),
@@ -770,7 +744,7 @@ export class SteamVent {
   public update(dt: number): boolean {
     this.timer += dt;
     const cycle = this.timer % 4.5;
-    this.isSteaming = (cycle < 2.5); // Steam for 2.5s, quiet for 2s
+    this.isSteaming = (cycle < 2.5);
     return this.isSteaming;
   }
 
@@ -784,7 +758,6 @@ export class SteamVent {
   }
 }
 
-// 9. SECURITY LASER GRID
 export class LaserGrid {
   public mesh: THREE.Group;
   public x: number;
@@ -831,7 +804,6 @@ export class LaserGrid {
     this.supportsGroup = new THREE.Group();
     this.mesh.add(this.supportsGroup);
 
-    // Glowing Red Laser Beam
     const beamGeo = new THREE.CylinderGeometry(0.04, 0.04, width, 8);
     const beamMat = new THREE.MeshBasicMaterial({ color: 0xff0033 });
     this.beamMesh = new THREE.Mesh(beamGeo, beamMat);
@@ -873,7 +845,6 @@ export class LaserGrid {
     const collarMat = LaserGrid.SUPPORT_COLLAR_MAT;
 
     if (shaft && this.x >= shaft.x0 - 0.1 && this.x + this.width <= shaft.x1 + 0.1) {
-      // 縦穴内: 両端の垂直ポスト + 壁から張り出す水平サポートアームと斜めブレース
       for (const px of [0, this.width]) {
         this.addSupportColumn(px, this.beamHeight, this.beamHeight / 2, 0.035, 0.15, 0.17);
       }
@@ -903,7 +874,7 @@ export class LaserGrid {
         const h = (this.y + this.beamHeight) - ground;
         this.addSupportColumn(px, h, this.beamHeight - h / 2, ground - this.y + 0.035);
       } else {
-        // 恒久的な足場がない箇所(崩れる足場や奈落の上)は奈落の底まで支柱を伸ばす
+        // 崩れる足場や奈落の上は画面外まで支柱を伸ばす
         const abyssDepth = 35;
         this.addSupportColumn(px, abyssDepth, this.beamHeight - abyssDepth / 2, 0.035);
       }
@@ -918,18 +889,15 @@ export class LaserGrid {
       const frac = (this.animTimer % this.period) / this.period;
       const rest = (frac - this.duty) / (1 - this.duty);
       if (frac < this.duty) {
-        // Active Danger Laser
         this.isActive = true;
         this.beamMesh.visible = true;
         (this.beamMesh.material as THREE.MeshBasicMaterial).color.setHex(0xff0033);
         this.beamMesh.scale.x = 0.8 + Math.sin(this.animTimer * 16) * 0.3;
         this.beamMesh.scale.z = 0.8 + Math.sin(this.animTimer * 16) * 0.3;
       } else if (rest < 0.5) {
-        // Cooldown Off
         this.isActive = false;
         this.beamMesh.visible = false;
       } else {
-        // Warning Blink (flashes yellow warning player that beam is recharging)
         this.isActive = false;
         this.beamMesh.visible = Math.sin(this.animTimer * 20) > 0;
         (this.beamMesh.material as THREE.MeshBasicMaterial).color.setHex(0xffea00);
@@ -958,7 +926,6 @@ export class LaserGrid {
   }
 }
 
-// 10. MOVING GONDOLA PLATFORM
 export class MovingPlatform {
   public mesh: THREE.Group;
   public startX: number;
@@ -985,7 +952,6 @@ export class MovingPlatform {
     this.speed = speed;
     this.mesh = new THREE.Group();
 
-    // Scaffold Deck
     const deckGeo = new THREE.BoxGeometry(w, this.height, 2.6);
     const deckMat = new THREE.MeshStandardMaterial({
       map: TextureGenerator.getCautionStripesTexture(),
@@ -1015,7 +981,6 @@ export class MovingPlatform {
       lamp.position.set(w - 0.2, 0.1, 0);
       this.mesh.add(lamp);
     } else {
-      // Twin suspension cables
       const cableGeo = new THREE.CylinderGeometry(0.02, 0.02, 8, 6);
       const cableMat = new THREE.MeshStandardMaterial({ color: 0x888888, metalness: 0.9 });
       const cableL = new THREE.Mesh(cableGeo, cableMat);
@@ -1053,8 +1018,6 @@ export class MovingPlatform {
   }
 }
 
-
-// 11. CRUMBLING PLATFORM (面3: 踏むと少し揺れて落ちる足場板。一定時間で復活する)
 export class CrumblingPlatform {
   public mesh: THREE.Group;
   public x: number;
@@ -1166,7 +1129,6 @@ export class CrumblingPlatform {
   }
 }
 
-// 12. CHECKPOINT (通過すると、ミスした時にここから再開できる旗)
 export class Checkpoint {
   public mesh: THREE.Group;
   public x: number;
@@ -1215,7 +1177,6 @@ export class Checkpoint {
   }
 }
 
-// 13. VERTICAL LASER TRAP (下から定期的にレーザーが飛んでくる砲台)
 export class VerticalLaserTrap {
   public mesh: THREE.Group;
   public x: number;
@@ -1244,7 +1205,6 @@ export class VerticalLaserTrap {
 
     this.mesh = new THREE.Group();
 
-    // 砲台・エミッター台座
     const emitterGeo = new THREE.CylinderGeometry(0.35, 0.55, 0.5, 8);
     const emitterMat = new THREE.MeshStandardMaterial({
       color: 0x1a1a1a,
@@ -1263,7 +1223,6 @@ export class VerticalLaserTrap {
     const prevTimer = this.timer;
     this.timer += dt;
 
-    // 周期の境目で発射
     if (Math.floor(prevTimer / this.period) !== Math.floor(this.timer / this.period)) {
       this.onFire?.(this);
     }

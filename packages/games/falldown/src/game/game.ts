@@ -1,6 +1,3 @@
-// ===========================================================
-//  ゲーム全体の状態（酸素・残機・スコア・深さ）
-// ===========================================================
 import { World, difficulty, DIFFICULTY_STEPS, type Kind, type WorldEvent } from './world.ts';
 import { Player, type ControlState, type DigAction } from './player.ts';
 
@@ -30,7 +27,6 @@ export interface ClearBonus {
 export const MAX_AIR = 100;
 export const START_LIVES = 3;
 const INVULN_TIME = 2.5;
-/** ゴール（黄金郷）の深さ。ここに立てばクリア */
 export const GOAL_DEPTH = 500;
 /** ゴール地点でプレイヤーが立つ行（この下が黄金郷の床） */
 export const GOAL_Y = 1 - GOAL_DEPTH;
@@ -124,7 +120,6 @@ export class Game {
       return;
     }
 
-    // 地層の生成・破棄
     w.ensure(Math.floor(p.y) - 30);
     if (w.top > Math.ceil(p.y) + 22) w.trim(Math.ceil(p.y) + 22);
 
@@ -140,19 +135,15 @@ export class Game {
 
     w.update(dt, this.depth);
 
-    // 酸素カプセル
     const got = w.collectAt(p.x, p.y);
     if (got.air > 0) {
-      // 酸素カプセルは1個で満タンまで回復
       this.air = MAX_AIR;
       this.addScore(p.x, p.y + 0.6, 100 * got.air, 'AIR FULL!');
     }
     for (let i = 0; i < got.life; i++) this.gainLife(p.x, p.y + 0.6);
 
-    // ブロックの中に埋まってしまったときの救済（動けなくなるのを防ぐ）
     this.unstick();
 
-    // 潰され判定
     const crush = w.crushingBlocks(p.x, p.y);
     if (crush.length) {
       const removed = w.removeFalling((b) => crush.includes(b));
@@ -162,7 +153,6 @@ export class Game {
       if (this.invuln <= 0 && !this.debug) this.loseLife('crush');
     }
 
-    // 深さ
     const d = this.depth;
     if (d > this.maxDepth) {
       this.score += (d - this.maxDepth) * 5 * (1 + this.layer);
@@ -178,14 +168,12 @@ export class Game {
       }
     }
 
-    // 黄金郷に到達でクリア
     if (this.phase === 'playing' && d >= GOAL_DEPTH && p.state === 'ground') {
       this.clear();
       this.flushWorldEvents();
       return;
     }
 
-    // 酸素減少
     if (this.phase === 'playing' && this.debug) this.air = MAX_AIR;
     if (this.phase === 'playing') {
       this.air -= difficulty(d).airDrain * dt;
@@ -211,7 +199,6 @@ export class Game {
     this.world.events.length = 0;
   }
 
-  /** 残り時間・酸素・残機をボーナスとしてスコアに加算 */
   private clear() {
     const bonus: ClearBonus = {
       clear: 50000,
@@ -240,7 +227,6 @@ export class Game {
     this.events.push({ type: 'clear', bonus });
   }
 
-  /** ハートを取った：残機+1（満タンならボーナス点） */
   private gainLife(x: number, y: number) {
     if (this.lives < START_LIVES) {
       this.lives++;
@@ -250,10 +236,7 @@ export class Game {
     }
   }
 
-  /**
-   * プレイヤーが止まっているブロックの中に入り込んでいたら、
-   * 真上が空いていれば押し上げる。空いていなければ潰されたあつかい（無敵中はブロックを壊す）。
-   */
+  /** 静止ブロックへの埋まり込み救済（脱出不能の防止） */
   private unstick() {
     const p = this.player;
     const w = this.world;
@@ -290,7 +273,6 @@ export class Game {
     else this.events.push({ type: 'suffocate', x: p.x, y: p.y });
     this.phase = 'dying';
     this.dyingTimer = 1.6;
-    // 最後の残機を失ったら、ドカーンと爆発する（ゲームオーバー）
     if (this.lives <= 0) {
       this.exploded = true;
       this.world.blastPlayer(p.x, p.y);
@@ -302,7 +284,7 @@ export class Game {
     const w = this.world;
     const col = p.col;
     const row = Math.round(p.y);
-    // 復活地点の周囲（頭上）を片付ける
+    // 復活直後の再圧死を防ぐため頭上を空ける
     for (let y = row; y <= row + 3; y++) {
       for (let x = col - 1; x <= col + 1; x++) {
         const b = w.get(x, y);

@@ -1,4 +1,3 @@
-// キャンバスで生成するテクスチャ類（外部アセット不要）
 import * as THREE from 'three';
 
 export function canvas(size: number) {
@@ -15,7 +14,6 @@ function rand(seed: number) {
   };
 }
 
-/** ひび割れ（透明） */
 export function crackTexture() {
   const S = 128;
   const [c, g] = canvas(S);
@@ -41,7 +39,6 @@ export function crackTexture() {
   return t;
 }
 
-/** 空のグラデーション */
 export function skyTexture() {
   const [c, g] = canvas(256);
   const grad = g.createLinearGradient(0, 0, 0, 256);
@@ -50,7 +47,6 @@ export function skyTexture() {
   grad.addColorStop(1, '#ffe6b0');
   g.fillStyle = grad;
   g.fillRect(0, 0, 256, 256);
-  // 雲
   g.fillStyle = 'rgba(255,255,255,0.85)';
   for (const [x, y, s] of [[50, 70, 1], [180, 110, 0.8], [120, 40, 0.6]]) {
     for (let i = 0; i < 5; i++) {
@@ -64,9 +60,6 @@ export function skyTexture() {
   return t;
 }
 
-// ===========================================================
-//  宝石・鉱石風テクスチャ
-// ===========================================================
 type Pt = [number, number];
 
 function poly(g: CanvasRenderingContext2D, pts: Pt[], fill: string) {
@@ -90,17 +83,13 @@ function grey(v: number, a = 1) {
   return `rgba(${c},${c},${c},${a})`;
 }
 
-/**
- * カット面のある宝石（プリンセスカット風）を、岩の縁取りに埋め込んだ見た目。
- * map は白基調（インスタンスカラーで着色）、normalMap でカット面に本物の陰影をつける。
- */
+/** map はインスタンスカラーで着色するため白基調で生成する */
 export function gemTextures() {
   const S = 256;
   const [mc, m] = canvas(S);
   const [nc, n] = canvas(S);
   const r = rand(23);
 
-  // ---- 岩の縁（原石っぽさ） ----
   m.fillStyle = grey(0.2);
   m.fillRect(0, 0, S, S);
   n.fillStyle = nrm(0, 0, 1);
@@ -117,7 +106,6 @@ export function gemTextures() {
     n.fill();
   }
 
-  // ---- 宝石本体 ----
   const lo = 22, hi = S - 22, c = S / 2, t = 46; // 外枠と中央テーブルの半径
   const O: Pt[] = [[lo, lo], [hi, lo], [hi, hi], [lo, hi]];
   const T: Pt[] = [[c - t, c - t], [c + t, c - t], [c + t, c + t], [c - t, c + t]];
@@ -143,7 +131,6 @@ export function gemTextures() {
       poly(m, f.pts, grey(f.b));
     }
   }
-  // テーブル面
   poly(n, T, nrm(0, 0, 1));
   const tg = m.createRadialGradient(c - 14, c - 14, 4, c, c, t * 1.4);
   tg.addColorStop(0, grey(1));
@@ -151,7 +138,6 @@ export function gemTextures() {
   tg.addColorStop(1, grey(0.72));
   poly(m, T, tg as unknown as string);
 
-  // 内部のきらめき（インクルージョン）
   for (let i = 0; i < 26; i++) {
     const x = lo + 10 + r() * (hi - lo - 20), y = lo + 10 + r() * (hi - lo - 20);
     m.fillStyle = `rgba(255,255,255,${0.15 + r() * 0.35})`;
@@ -160,7 +146,6 @@ export function gemTextures() {
     m.fill();
   }
 
-  // カットの稜線（明るい線）
   m.strokeStyle = 'rgba(255,255,255,0.4)';
   m.lineWidth = 2;
   m.beginPath();
@@ -174,12 +159,10 @@ export function gemTextures() {
   m.strokeStyle = 'rgba(255,255,255,0.8)';
   m.lineWidth = 2.5;
   m.strokeRect(c - t, c - t, t * 2, t * 2);
-  // 外枠のふち（宝石と岩の境目）
   m.strokeStyle = grey(0.15, 0.9);
   m.lineWidth = 4;
   m.strokeRect(lo, lo, hi - lo, hi - lo);
 
-  // 星形のハイライト
   const star = (x: number, y: number, s: number) => {
     m.fillStyle = 'rgba(255,255,255,0.95)';
     m.beginPath();
@@ -215,7 +198,6 @@ export function oreRockTextures() {
   rg.fillStyle = grey(0.95);
   rg.fillRect(0, 0, S, S);
 
-  // ごつごつした岩肌
   for (let i = 0; i < 260; i++) {
     const x = r() * S, y = r() * S, s = 6 + r() * 22;
     const v = 0.25 + r() * 0.2;
@@ -229,7 +211,6 @@ export function oreRockTextures() {
     n.fill();
   }
 
-  // 金属の鉱脈
   const vein = (x: number, y: number, ang: number, len: number, w: number) => {
     const pts: Pt[] = [[x, y]];
     for (let i = 0; i < 8; i++) {
@@ -254,7 +235,6 @@ export function oreRockTextures() {
     }
   };
   for (let i = 0; i < 4; i++) vein(r() * S, r() * S, r() * 6, 90 + r() * 80, 3 + r() * 4);
-  // 金属のつぶ
   for (let i = 0; i < 40; i++) {
     const x = r() * S, y = r() * S, s = 2 + r() * 4;
     m.fillStyle = r() < 0.3 ? '#ffd76a' : '#e3e8ef';
@@ -267,7 +247,6 @@ export function oreRockTextures() {
     rg.fill();
   }
 
-  // ×印の深いひび
   for (const [a, b] of [[[60, 60], [196, 196]], [[196, 60], [60, 196]]] as [Pt, Pt][]) {
     m.strokeStyle = '#1c1714';
     m.lineWidth = 14;
@@ -287,7 +266,6 @@ export function oreRockTextures() {
     n.lineTo(b[0], b[1]);
     n.stroke();
   }
-  // 縁を暗く
   const eg = m.createRadialGradient(S / 2, S / 2, S * 0.3, S / 2, S / 2, S * 0.75);
   eg.addColorStop(0, 'rgba(0,0,0,0)');
   eg.addColorStop(1, 'rgba(0,0,0,0.55)');
@@ -302,7 +280,6 @@ export function oreRockTextures() {
   return { map, normalMap, roughnessMap };
 }
 
-/** 黒曜石ブロック（壊せない・落ちない）：漆黒のガラス質＋鋼の枠＋錠前マーク */
 export function obsidianTextures() {
   const S = 256;
   const [mc, m] = canvas(S);
@@ -310,7 +287,6 @@ export function obsidianTextures() {
   const [rc, rg] = canvas(S);
   const r = rand(91);
 
-  // 漆黒のガラス質（紫がかった光沢の筋）
   m.fillStyle = '#100c16';
   m.fillRect(0, 0, S, S);
   n.fillStyle = nrm(0, 0, 1);
@@ -330,7 +306,6 @@ export function obsidianTextures() {
     m.lineTo(x + Math.cos(ang) * len, y + Math.sin(ang) * len);
     m.stroke();
   }
-  // 貝殻状の割れ面（黒曜石らしい曲面の陰影）
   for (let i = 0; i < 18; i++) {
     const x = r() * S, y = r() * S, s = 18 + r() * 34;
     n.fillStyle = nrm((r() - 0.5) * 0.9, (r() - 0.5) * 0.9, 1);
@@ -339,7 +314,6 @@ export function obsidianTextures() {
     n.fill();
   }
 
-  // 鋼の枠
   const F = 22;
   const frame = (ctx: CanvasRenderingContext2D, style: string | CanvasGradient) => {
     ctx.fillStyle = style;
@@ -354,7 +328,6 @@ export function obsidianTextures() {
   steel.addColorStop(1, '#2c313a');
   frame(m, steel);
   frame(rg, grey(0.3));
-  // 枠のベベル（法線）
   poly(n, [[0, 0], [S, 0], [S - F, F], [F, F]], nrm(0, 0.8, 1));
   poly(n, [[S, 0], [S, S], [S - F, S - F], [S - F, F]], nrm(0.8, 0, 1));
   poly(n, [[S, S], [0, S], [F, S - F], [S - F, S - F]], nrm(0, -0.8, 1));
@@ -362,7 +335,6 @@ export function obsidianTextures() {
   m.strokeStyle = '#2a2f38';
   m.lineWidth = 3;
   m.strokeRect(F, F, S - 2 * F, S - 2 * F);
-  // リベット
   for (const [x, y] of [[F / 2, F / 2], [S - F / 2, F / 2], [F / 2, S - F / 2], [S - F / 2, S - F / 2], [S / 2, F / 2], [S / 2, S - F / 2], [F / 2, S / 2], [S - F / 2, S / 2]]) {
     const g = m.createRadialGradient(x - 2, y - 2, 1, x, y, 7);
     g.addColorStop(0, '#ffffff');
@@ -373,7 +345,6 @@ export function obsidianTextures() {
     m.fill();
   }
 
-  // 錠前マーク（壊せない印）
   const cx = S / 2, cy = S / 2 + 10;
   m.strokeStyle = '#c9d2de';
   m.lineWidth = 11;
@@ -411,10 +382,7 @@ export function obsidianTextures() {
   return { map, normalMap, roughnessMap };
 }
 
-/**
- * 爆弾ブロック：黒い鋼の箱に、オレンジと黒の注意縞の枠と、導火線に火がついた爆弾のマーク。
- * 注意縞と導火線の火花は emissiveMap にも描いて、暗い坑道でも光って目立つようにする。
- */
+/** 注意縞と導火線の火花は emissiveMap にも描き、暗い坑道でも視認できるようにする */
 export function bombTextures() {
   const S = 256;
   const [mc, m] = canvas(S);
@@ -431,7 +399,6 @@ export function bombTextures() {
   rg.fillRect(0, 0, S, S);
   e.fillStyle = '#000';
   e.fillRect(0, 0, S, S);
-  // 鋼板のうっすらしたキズ
   for (let i = 0; i < 40; i++) {
     const x = r() * S, y = r() * S, len = 8 + r() * 30;
     m.strokeStyle = `rgba(255,255,255,${0.03 + r() * 0.05})`;
@@ -442,7 +409,6 @@ export function bombTextures() {
     m.stroke();
   }
 
-  // 注意縞の枠（オレンジ×黒）
   const F = 30;
   const ring = (ctx: CanvasRenderingContext2D, a: string, b: string) => {
     ctx.save();
@@ -469,13 +435,11 @@ export function bombTextures() {
   m.strokeStyle = '#0b0c0f';
   m.lineWidth = 4;
   m.strokeRect(F, F, S - 2 * F, S - 2 * F);
-  // 枠のベベル（法線）
   poly(n, [[0, 0], [S, 0], [S - F, F], [F, F]], nrm(0, 0.7, 1));
   poly(n, [[S, 0], [S, S], [S - F, S - F], [S - F, F]], nrm(0.7, 0, 1));
   poly(n, [[S, S], [0, S], [F, S - F], [S - F, S - F]], nrm(0, -0.7, 1));
   poly(n, [[0, S], [0, 0], [F, F], [F, S - F]], nrm(-0.7, 0, 1));
 
-  // 爆弾のマーク
   const cx = S / 2 - 6, cy = S / 2 + 14, R = 58;
   const body = m.createRadialGradient(cx - 20, cy - 22, 6, cx, cy, R);
   body.addColorStop(0, '#6a717c');
@@ -488,7 +452,6 @@ export function bombTextures() {
   m.strokeStyle = '#000';
   m.lineWidth = 4;
   m.stroke();
-  // ハイライト
   m.fillStyle = 'rgba(255,255,255,0.55)';
   m.beginPath();
   m.ellipse(cx - 22, cy - 26, 14, 8, -0.7, 0, Math.PI * 2);
@@ -497,7 +460,6 @@ export function bombTextures() {
   rg.beginPath();
   rg.arc(cx, cy, R, 0, Math.PI * 2);
   rg.fill();
-  // 球の丸みを法線に
   const ng = n.createRadialGradient(cx, cy, 4, cx, cy, R);
   ng.addColorStop(0, nrm(0, 0, 1));
   ng.addColorStop(1, nrm(0, 0, 0.35));
@@ -505,7 +467,6 @@ export function bombTextures() {
   n.beginPath();
   n.arc(cx, cy, R, 0, Math.PI * 2);
   n.fill();
-  // 口金
   m.fillStyle = '#8b929c';
   m.beginPath();
   m.roundRect(cx + 26, cy - R - 6, 30, 22, 5);
@@ -513,7 +474,6 @@ export function bombTextures() {
   m.strokeStyle = '#000';
   m.lineWidth = 3;
   m.stroke();
-  // 導火線
   m.strokeStyle = '#e8d8a0';
   m.lineWidth = 7;
   m.lineCap = 'round';
@@ -521,7 +481,6 @@ export function bombTextures() {
   m.moveTo(cx + 42, cy - R - 4);
   m.bezierCurveTo(cx + 44, cy - R - 28, cx + 66, cy - R - 26, cx + 72, cy - R - 46);
   m.stroke();
-  // 火花（ここが光る）
   const sx = cx + 74, sy = cy - R - 50;
   for (const [ctx, c1, c2] of [[m, '#fff7b0', '#ff7a1a'], [e, '#ffffff', '#ff8a2a']] as const) {
     const g = ctx.createRadialGradient(sx, sy, 1, sx, sy, 20);
@@ -542,7 +501,6 @@ export function bombTextures() {
       ctx.stroke();
     }
   }
-  // 球の中の「BOMB」マークをうっすら光らせる
   e.fillStyle = 'rgba(255,90,20,0.35)';
   e.beginPath();
   e.arc(cx, cy, R * 0.9, 0, Math.PI * 2);
@@ -558,7 +516,6 @@ export function bombTextures() {
   return { map, normalMap, roughnessMap, emissiveMap };
 }
 
-/** 黄金郷の神殿：金のレンガと太陽の刻印 */
 export function goldTempleTexture() {
   const S = 256;
   const [c, g] = canvas(S);
@@ -577,7 +534,6 @@ export function goldTempleTexture() {
       grad.addColorStop(1, '#a86a08');
       g.fillStyle = grad;
       g.fillRect(x, y, bw - 4, bh - 4);
-      // 刻印（ジグザグ・丸）
       g.strokeStyle = 'rgba(110,60,0,0.6)';
       g.lineWidth = 2;
       if (v < 0.25) {
@@ -594,7 +550,6 @@ export function goldTempleTexture() {
       }
     }
   }
-  // きらめき
   for (let i = 0; i < 40; i++) {
     g.fillStyle = `rgba(255,255,230,${0.4 + r() * 0.5})`;
     g.fillRect(r() * S, r() * S, 2, 2);
@@ -606,7 +561,6 @@ export function goldTempleTexture() {
   return t;
 }
 
-/** 黄金の太陽の紋章 */
 export function sunEmblemTexture() {
   const S = 256;
   const [c, g] = canvas(S);
@@ -631,7 +585,6 @@ export function sunEmblemTexture() {
   g.beginPath();
   g.arc(cx, cx, 64, 0, Math.PI * 2);
   g.fill();
-  // 顔
   g.strokeStyle = '#8a4a00';
   g.lineWidth = 5;
   g.lineCap = 'round';
@@ -647,9 +600,6 @@ export function sunEmblemTexture() {
   return t;
 }
 
-// ===========================================================
-//  土の壁に埋め込まれた、白い目盛り板
-// ===========================================================
 /** 5mぶんの目盛り(0.5m刻み)。縦に並べて繰り返す。上端が5mの区切り */
 export function rulerTileTexture() {
   const PX = 64; // 1mあたりのpx
@@ -676,7 +626,6 @@ export function rulerTileTexture() {
       g.stroke();
     }
   }
-  // 縁
   g.fillStyle = 'rgba(0,0,0,0.35)';
   g.fillRect(0, 0, 3, c.height);
   g.fillRect(61, 0, 3, c.height);
@@ -688,7 +637,6 @@ export function rulerTileTexture() {
   return t;
 }
 
-/** 目盛り板に刻む数字(透明地に暗い文字) */
 export function rulerNumberTexture(text: string, bold: boolean) {
   const [c, g] = canvas(128);
   c.height = 64;
@@ -703,10 +651,7 @@ export function rulerNumberTexture(text: string, bold: boolean) {
   return t;
 }
 
-// ===========================================================
-//  エリアごとの土・岩のテクスチャ(壁・奥の壁に使う。色は壁の色を乗せるので、ここは灰色基調)
-// ===========================================================
-/** 0:表土 1:赤土 2:岩盤 3:水晶洞 4:マグマ 5:黄金郷(神殿のレンガ) */
+/** 0:表土 1:赤土 2:岩盤 3:水晶洞 4:マグマ 5:黄金郷（壁色を乗算するため灰色基調で生成） */
 export function soilTexture(kind: number) {
   const S = 256;
   const [c, g] = canvas(S);
@@ -734,7 +679,6 @@ export function soilTexture(kind: number) {
       });
     }
   };
-  /** ぎざぎざに折れ曲がるひび */
   const crack = (x: number, y: number, len: number, w: number, color: string, branch = true) => {
     g.strokeStyle = color;
     g.lineWidth = w;
@@ -761,7 +705,6 @@ export function soilTexture(kind: number) {
 
   switch (kind) {
     case 0: {
-      // 表土: 粒の細かい土、小石、細い根
       blobs(60, 95, 150, 0.35, 14);
       grain(6000, 0.2);
       for (let i = 0; i < 26; i++) {
@@ -781,7 +724,6 @@ export function soilTexture(kind: number) {
       break;
     }
     case 1: {
-      // 赤土: 粘土の横縞(地層)
       blobs(40, 100, 150, 0.3, 18);
       for (let y = 0; y < S; ) {
         const h = 10 + r() * 26;
@@ -804,7 +746,6 @@ export function soilTexture(kind: number) {
       break;
     }
     case 2: {
-      // 岩盤: 角ばった岩の面と、深いひび
       for (let i = 0; i < 46; i++) {
         const v = 70 + Math.floor(r() * 120);
         g.fillStyle = `rgba(${v},${v},${v},0.5)`;
@@ -827,7 +768,6 @@ export function soilTexture(kind: number) {
       break;
     }
     case 3: {
-      // 水晶洞: 暗い岩に、小さな結晶のきらめき
       blobs(50, 80, 140, 0.35, 20);
       grain(2500, 0.14);
       for (let i = 0; i < 90; i++) {
@@ -846,7 +786,6 @@ export function soilTexture(kind: number) {
       break;
     }
     case 4: {
-      // マグマ層: 焼けた黒い岩と、割れ目の赤い光
       blobs(50, 60, 120, 0.4, 22);
       grain(2500, 0.12);
       for (let i = 0; i < 8; i++) crack(r() * S, r() * S, 14, 6, 'rgba(255,170,110,0.28)');
@@ -854,7 +793,6 @@ export function soilTexture(kind: number) {
       break;
     }
     default: {
-      // 黄金郷: 神殿のレンガ
       const bw = 64, bh = 32;
       for (let row = 0; row < S / bh; row++) {
         for (let col = 0; col < S / bw + 1; col++) {
@@ -892,7 +830,6 @@ export function soilTexture(kind: number) {
   return t;
 }
 
-/** 神殿の帯飾り：階段状の雷文（グレカ）と刻まれた金の帯 */
 export function friezeTexture() {
   const S = 256;
   const [c, g] = canvas(S);
@@ -903,11 +840,9 @@ export function friezeTexture() {
   grad.addColorStop(1, '#6e4200');
   g.fillStyle = grad;
   g.fillRect(0, 0, S, S);
-  // 上下のふち
   g.fillStyle = 'rgba(80,40,0,0.55)';
   g.fillRect(0, 22, S, 6);
   g.fillRect(0, S - 28, S, 6);
-  // 雷文（階段状のうず）
   g.strokeStyle = '#6a3a00';
   g.lineWidth = 9;
   g.lineJoin = 'miter';
@@ -954,7 +889,6 @@ export function glowTexture() {
   return new THREE.CanvasTexture(c);
 }
 
-/** 上から差しこむ光の筋（上が明るく、下と左右が消える） */
 export function rayTexture() {
   const S = 128;
   const [c, g] = canvas(S);

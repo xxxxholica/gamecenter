@@ -1,9 +1,6 @@
 import { getReplayId, getReplayMode, replayCheckpoint, replayRoundStart, replayWasFramed, untrackedClearTimeout, untrackedInterval, untrackedTimeout } from './arcadeReplay.ts';
 import { isOnlineFeaturesEnabled } from './onlineMode.ts';
-// (アナリティクスのタイマーは、操作の記録・再生で追わない。送信の都合で作られるもので、ゲームの進み方とは関係がないため)
-
-// クライアント側のアナリティクス・プレイデータ収集ヘルパー。
-// 端末ハードウェア詳細、パフォーマンス(FPS/ロード)、操作APM、ゲーム進行・死因を極限までディープに追跡する。
+// アナリティクスのタイマーは送信都合でゲーム進行に無関係なため、リプレイ記録の対象外とする
 
 export interface ClientDevice {
   os?: string;
@@ -32,12 +29,11 @@ export interface PerformanceMetrics {
 export interface InputMetrics {
   pauseCount?: number;
   blurCount?: number;
-  /** 主に使用された入力デバイス */
   primaryDevice?: 'keyboard' | 'gamepad' | 'touch';
 }
 
 export interface ProgressionMetrics {
-  /** プレイの結末。'clear' ならクリア扱い(完走率に反映)、'gameover' は失敗・終了 */
+  /** 'clear' は完走率に反映されるクリア扱い、'gameover' は失敗・終了 */
   result?: 'clear' | 'gameover';
   mode?: string;
   character?: string;
@@ -55,10 +51,7 @@ export interface ProgressionMetrics {
   extraStats?: Record<string, unknown>;
 }
 
-/**
- * ゲームの今の場面。離脱(閉じる・ブラウザ終了)がどの場面で起きたかを残すのに使う。
- * title / menu(キャラ・コース・難易度などの選択) / playing / paused / result / name_entry / lobby(オンラインの待合)
- */
+/** 離脱がどの場面で起きたかを残すためのフェーズ定義(menu=キャラ等の選択, lobby=オンライン待合) */
 export type PlayPhase = 'title' | 'menu' | 'playing' | 'paused' | 'result' | 'name_entry' | 'lobby';
 
 const PERF_SAMPLE_INTERVAL_MS = 5000;
@@ -71,7 +64,6 @@ export const GAME_ANALYTICS_MESSAGE = 'gamecenter:analytics';
 
 let cachedDevice: ClientDevice | null = null;
 
-/** WebGL から GPU 情報を安全に取得 */
 function getGpuInfo(): { vendor?: string; renderer?: string } {
   if (typeof document === 'undefined') return {};
   try {
@@ -85,7 +77,7 @@ function getGpuInfo(): { vendor?: string; renderer?: string } {
     }
     const vendor = gl.getParameter(ext.UNMASKED_VENDOR_WEBGL);
     const renderer = gl.getParameter(ext.UNMASKED_RENDERER_WEBGL);
-    // 読み取り専用に作った使い捨てのコンテキストは、すぐ手放す(ブラウザの WebGL コンテキストの上限は小さく、ゲーム本体のものを奪いかねない)
+    // ブラウザの WebGL コンテキスト上限を圧迫しないよう、読み取り用コンテキストは即座に解放する
     gl.getExtension('WEBGL_lose_context')?.loseContext();
     return {
       vendor: typeof vendor === 'string' ? vendor : undefined,
@@ -96,7 +88,6 @@ function getGpuInfo(): { vendor?: string; renderer?: string } {
   }
 }
 
-/** クライアント端末の環境＆ハードウェア情報をディープに収集する */
 export function detectClientDevice(): ClientDevice {
   if (cachedDevice) {
     if (!cachedDevice.hasGamepad && typeof navigator !== 'undefined' && typeof navigator.getGamepads === 'function') {
@@ -111,7 +102,7 @@ export function detectClientDevice(): ClientDevice {
             }
           }
         }
-      } catch { /* ignore */ }
+      } catch {}
     }
     return cachedDevice;
   }
@@ -136,10 +127,8 @@ export function detectClientDevice(): ClientDevice {
     (typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches) ||
     window.innerWidth <= 820;
 
-  // GPU
   const gpu = getGpuInfo();
 
-  // ゲームパッド
   let hasGamepad = false;
   let gamepadName: string | undefined = undefined;
   try {
@@ -155,7 +144,7 @@ export function detectClientDevice(): ClientDevice {
         }
       }
     }
-  } catch { /* ignore */ }
+  } catch {}
 
   cachedDevice = {
     os,
@@ -188,7 +177,6 @@ function randomToken(): string {
   return Date.now().toString(36);
 }
 
-/** 一意のセッションIDを取得 */
 export function getSessionId(): string {
   if (typeof window === 'undefined' || !window.sessionStorage) {
     return 'node-sess-' + randomToken();
@@ -201,11 +189,7 @@ export function getSessionId(): string {
   return id;
 }
 
-// ==========================================
-// 📮 送信キュー(取りこぼし防止)
-// ==========================================
-// 送信に失敗(オフライン・429・5xx)したイベントは localStorage に残し、あとで再送する。
-// 各イベントに eventId を付けるので、再送が重複してもサーバー側で二重には数えない。
+// 送信失敗(オフライン・429・5xx)時は localStorage に退避して再送する(サーバー側で eventId により重複排除)
 const QUEUE_KEY = 'gamecenter_analytics_queue';
 const MAX_QUEUE = 300;
 const FLUSH_BATCH = 20;
@@ -317,11 +301,7 @@ function ensureQueueFlusher(): void {
   void flushAnalyticsQueue();
 }
 
-/**
- * アナリティクスイベントをサーバーへ送信する。
- * 失敗したら端末に保存して再送する(戻り値は「今回すぐ届いたか」)。
- * beacon: ページを離れる直前に送るとき true。
- */
+/** 失敗時は端末に保存して再送する(戻り値は今回すぐ届いたか)。beacon は離脱直前送信時に true */
 export async function sendAnalyticsEvent(
   type: string,
   options: {
@@ -368,9 +348,6 @@ export function initSessionTracking(): void {
   void sendAnalyticsEvent('session_start', { device: detectClientDevice() });
 }
 
-// ==========================================
-// ⚡ パフォーマンス (FPS/ロード) トラッカー
-// ==========================================
 export class FpsTracker {
   private active = false;
   private rafId = 0;
@@ -439,8 +416,8 @@ export class FpsTracker {
 
     let minFps = avgFps;
     if (this.frameTimes.length > 0) {
-      const sorted = [...this.frameTimes].sort((a, b) => b - a); // 降順 (大きいdelta = 低fps)
-      const worstDelta = sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.05))]; // 95% tile
+      const sorted = [...this.frameTimes].sort((a, b) => b - a);
+      const worstDelta = sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.05))]; // 上位5%の遅延(95パーセンタイル)を下限FPSとする
       minFps = worstDelta > 0 ? Math.min(avgFps, Math.round((1000 / worstDelta) * 10) / 10) : avgFps;
     }
 
@@ -459,9 +436,6 @@ export class FpsTracker {
   }
 }
 
-// ==========================================
-// 🕹️ 操作・入力 (デバイス) トラッカー
-// ==========================================
 export class InputTracker {
   private active = false;
   private keyCount = 0;
@@ -543,7 +517,7 @@ export class InputTracker {
         if (this.onKey) win.removeEventListener('keydown', this.onKey, true);
         if (this.onTouch) win.removeEventListener('touchstart', this.onTouch, true);
         if (this.onBlur) win.removeEventListener('blur', this.onBlur);
-      } catch { /* ignore */ }
+      } catch {}
     }
     this.extraWindows = [];
     if (this.padTimer !== undefined) untrackedClearTimeout(this.padTimer);
@@ -565,9 +539,6 @@ export class InputTracker {
   }
 }
 
-// ==========================================
-// 🛡️ クライアントエラー・クラッシュ自動検知
-// ==========================================
 function hookWindowErrors(report: (data: Record<string, unknown>) => void): void {
   window.addEventListener('error', (e) => {
     report({
@@ -595,17 +566,14 @@ export function attachGlobalErrorTracker(gameId?: string): void {
 let framedFpsTracker: FpsTracker | null = null;
 let framedInitialPhaseSeen = false;
 
-/**
- * ハブのiframe内のゲームから、親(ハブ)へエラーとFPSを中継する。
- * iframe内のエラーは親windowには届かず、親のrequestAnimationFrameはゲームの描画を測れないため、ゲーム側で拾って渡す。
- */
+/** iframe内のエラーと描画FPSは親windowから直接測れないため、ゲーム側で拾って親ハブへ中継する */
 function relayFramedTelemetry(): void {
   if (!isOnlineFeaturesEnabled() || (window as any).__analytics_relay_hooked) return;
   (window as any).__analytics_relay_hooked = true;
   const post = (subType: string, data: Record<string, unknown>) => {
     try {
       window.parent.postMessage({ type: GAME_ANALYTICS_MESSAGE, subType, data }, window.location.origin);
-    } catch { /* ignore */ }
+    } catch {}
   };
   hookWindowErrors((data) => post('client_error', data));
   const replayId = getReplayId();
@@ -628,16 +596,13 @@ function relayFramedTelemetry(): void {
   window.addEventListener('pagehide', sample);
 }
 
-// ==========================================
-// 🎮 ゲーム - ハブ間連携メッセージ
-// ==========================================
-/** ゲーム側から親ハブへディープアナリティクスイベントを通知。直接開かれている(親がない)場合は自分で記録する */
-/** ゲームの側で覚えておく、今の場面(放置されたらハブへ戻す判定に使う。homeReturn.ts) */
+/** ゲーム側で保持する現在フェーズ(homeReturn.ts の放置復帰判定で使用) */
 let gameSidePhase = 'title';
 export function getGamePhase(): string {
   return gameSidePhase;
 }
 
+/** ゲーム側から親ハブへイベントを通知する(直接起動時は自己記録) */
 export function reportDeepAnalytics(type: string, data?: Record<string, unknown>): void {
   if (typeof window === 'undefined') return;
   if (type === 'phase' && typeof data?.phase === 'string') gameSidePhase = data.phase;
@@ -676,7 +641,6 @@ export function reportPhase(phase: PlayPhase, detail?: Record<string, unknown>):
   reportDeepAnalytics('phase', { ...detail, phase });
 }
 
-/** 1ラウンド(ゲームオーバー/クリアで終わる1回の挑戦)を始めた。やり直し・再挑戦のたびに呼ぶ。detail には stage・mode などを入れる */
 let gameRoundNo = 0;
 const roundStartListeners = new Set<() => void>();
 
@@ -686,6 +650,7 @@ export function onArcadeRoundStart(listener: () => void): () => void {
   return () => { roundStartListeners.delete(listener); };
 }
 
+/** 1ラウンド(ゲームオーバー/クリアで終わる1回の挑戦)開始時に呼ぶ。detail には stage・mode などを入れる */
 export function reportRoundStart(detail?: Record<string, unknown>): void {
   for (const listener of roundStartListeners) listener();
   // リプレイ: ラウンドごとに乱数を作り直す(タイトルのデモなどのずれを、ラウンドへ持ち込まない)
@@ -770,9 +735,6 @@ export function applyDeepAnalytics(type: string, data: Record<string, unknown> |
   }
 }
 
-// ==========================================
-// ライフサイクルトラッキング
-// ==========================================
 const HEARTBEAT_INTERVAL_MS = 20_000;
 const PROGRESSION_FLUSH_DELAY_MS = 2000;
 /** 同じラウンド終了の通知が続けて来ても二重に数えない時間 */
@@ -789,10 +751,8 @@ let progressionTimer: number | undefined;
 let lifecycleInstalled = false;
 let lastRound: { sig: string; at: number } | null = null;
 let lastRoundEndAt: number | undefined;
-/** 今の場面と、その場面になった時刻 */
 let currentPhase: { name: string; detail?: Record<string, unknown>; at: number } | null = null;
 let phaseBeforePause: { name: string; detail?: Record<string, unknown>; at: number } | null = null;
-/** このプレイで始めたラウンドの数と、今のラウンドを始めた時刻 */
 let roundNo = 0;
 let roundStartedAt: number | null = null;
 /** 起動から、ゲームが最初の場面(たいていタイトル)を知らせるまで(ロード時間) */
@@ -815,7 +775,6 @@ function playTime(): number {
   return activePlay ? Math.round((Date.now() - activePlay.startedAt) / 100) / 10 : 0;
 }
 
-/** このプレイに属するイベントを送る(プレイの何秒目か・何ラウンド目かを付ける) */
 function sendPlayEvent(type: string, data: Record<string, unknown> | undefined, gameId: string | undefined): void {
   void sendAnalyticsEvent(type, {
     gameId: gameId ?? activePlay?.gameId,
@@ -862,7 +821,6 @@ function elapsedSec(): number {
   return activePlay ? Math.max(0, Math.round((Date.now() - activePlay.startedAt) / 1000)) : 0;
 }
 
-/** 今この瞬間のプレイ状況(ハートビート・ラウンド終了・終了で共通) */
 function playSnapshot(): Record<string, unknown> {
   const now = Date.now();
   const perf = reportedPerformance ?? activeFpsTracker?.getMetrics();
@@ -870,7 +828,6 @@ function playSnapshot(): Record<string, unknown> {
     playId: activePlay?.playId,
     durationSec: elapsedSec(),
     t: playTime(),
-    // 今どの場面で、その場面に入って何秒か。何ラウンド目で、そのラウンドを始めて何秒か
     phase: currentPhase?.name,
     phaseDetail: currentPhase?.detail,
     phaseSec: currentPhase ? Math.round((now - currentPhase.at) / 100) / 10 : undefined,
@@ -943,7 +900,6 @@ function sendRoundEnd(data: Record<string, unknown>, gameId: string | undefined)
   roundStartedAt = null;
 }
 
-/** ゲーム起動を記録 */
 export function trackGameLaunch(
   gameId: string,
   variant?: string,
@@ -963,7 +919,7 @@ export function trackGameLaunch(
     try {
       window.sessionStorage.setItem(CURRENT_PLAY_KEY, playId);
       window.sessionStorage.setItem(CURRENT_PLAY_TIME_KEY, String(Date.now()));
-    } catch { /* ignore */ }
+    } catch {}
   }
 
   activePlay = { gameId, playId, startedAt: Date.now() };
@@ -1003,7 +959,6 @@ export function trackGameLaunch(
   return playId;
 }
 
-/** 計測中のプレイに、iframe内ゲームのwindowを入力計測の対象として追加する */
 export function attachGameInputSource(win: Window | null | undefined): void {
   if (win) activeInputTracker?.attachWindow(win);
 }
@@ -1012,9 +967,8 @@ let standaloneStarted = false;
 let standaloneGameId: string | undefined;
 
 /**
- * ハブを経由せずゲームのURLが直接開かれた場合に、ゲーム自身が起動・終了を記録する。
- * ハブのiframe内(window.parent !== window)ではハブ側が起動・終了を記録するので、ここではエラーとFPSを親へ中継するだけ。
- * ページを離れるとき(pagehide)に終了を送る。
+ * ハブを経由せず直接開かれたゲーム自身で起動・終了(pagehide)を記録する。
+ * ハブのiframe内では親側が管理するため、エラーとFPSの中継のみ行う。
  */
 export function startStandaloneTracking(): void {
   if (!isOnlineFeaturesEnabled() || typeof window === 'undefined' || standaloneStarted) return;
@@ -1035,7 +989,6 @@ export function startStandaloneTracking(): void {
   window.addEventListener('pagehide', () => trackGameClose(gameId, { unload: true, reason: exitRequest ? 'exit' : 'browser_close' }));
 }
 
-/** ゲーム内進行・ファネル状態の更新 */
 export function updateGameProgression(metrics: Partial<ProgressionMetrics>): void {
   activeProgression = { ...activeProgression, ...metrics };
 }
@@ -1068,13 +1021,13 @@ export function trackGameClose(
     try {
       const startMs = Number(window.sessionStorage.getItem(CURRENT_PLAY_TIME_KEY));
       if (Number.isFinite(startMs) && startMs > 0) durationSec = Math.max(0, Math.round((Date.now() - startMs) / 1000));
-    } catch { /* ignore */ }
+    } catch {}
   }
   if (typeof window !== 'undefined' && window.sessionStorage) {
     try {
       window.sessionStorage.removeItem(CURRENT_PLAY_KEY);
       window.sessionStorage.removeItem(CURRENT_PLAY_TIME_KEY);
-    } catch { /* ignore */ }
+    } catch {}
   }
 
   const perf = reportedPerformance ?? (activeFpsTracker ? activeFpsTracker.stop() : undefined);
@@ -1114,7 +1067,6 @@ export function trackGameClose(
   });
 }
 
-/** スコア送信イベントを記録 */
 export function trackScoreSubmit(
   gameId: string,
   data: {

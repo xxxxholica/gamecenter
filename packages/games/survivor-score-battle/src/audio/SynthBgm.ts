@@ -1,9 +1,5 @@
 import { createWhiteNoiseBuffer } from '../../../../shared/audioUtils';
-/**
- * Procedural EDM BGM Synthesizer using Web Audio API
- * High-energy 160 BPM Electro-Pop / Arcade EDM generator
- * Dynamically switches between Normal, Boss, Climax (Last 1 Min), and Victory modes.
- */
+
 export type BgmTrack = 'NORMAL' | 'BOSS' | 'CLIMAX' | 'VICTORY' | 'NONE';
 
 export class SynthBgm {
@@ -14,14 +10,12 @@ export class SynthBgm {
   private snareBuffer: AudioBuffer;
   private hiHatBuffer: AudioBuffer;
 
-  // Music sequencer state
   private bpm: number = 160;
   private currentStep: number = 0;
   private nextStepTime: number = 0;
-  private scheduleAheadTime: number = 0.15; // seconds
+  private scheduleAheadTime: number = 0.15; // 秒
 
-  // Musical scales (MIDI note frequencies)
-  // F minor pentatonic / cyber electro scale: F3, Ab3, Bb3, C4, Eb4, F4, G4, Ab4, Bb4, C5
+  // 通常・クライマックス用 Fマイナー音階（Hz）
   private readonly notesFm = [
     174.61, // F3 (0)
     207.65, // Ab3 (1)
@@ -37,7 +31,7 @@ export class SynthBgm {
     698.46, // F5 (11)
   ];
 
-  // Boss scale: D minor / Phrygian aggressive
+  // ボス用 Dマイナー / フリジアン音階（Hz）
   private readonly notesDm = [
     146.83, // D3
     155.56, // Eb3
@@ -105,7 +99,7 @@ export class SynthBgm {
     const secondsPerBeat = 60.0 / this.bpm;
     const secondsPer16th = secondsPerBeat * 0.25;
     this.nextStepTime += secondsPer16th;
-    this.currentStep = (this.currentStep + 1) % 64; // 4-bar loop (16 steps * 4)
+    this.currentStep = (this.currentStep + 1) % 64; // 4小節ループ（16ステップ × 4）
   }
 
   private scheduleStep(step: number, time: number) {
@@ -117,8 +111,6 @@ export class SynthBgm {
     const isBoss = this.currentTrack === 'BOSS';
     const isClimax = this.currentTrack === 'CLIMAX';
 
-    // 1. Kick Drum (Strong punchy 4-on-the-floor EDM kick)
-    // Plays on beats 0, 4, 8, 12 in every measure
     const beat16 = step % 16;
     const isKick = beat16 === 0 || beat16 === 4 || beat16 === 8 || beat16 === 12;
     const isBuildUp = isClimax && (step >= 48);
@@ -127,24 +119,19 @@ export class SynthBgm {
       this.triggerKick(time, isClimax ? 1.2 : 1.0);
     }
 
-    // 2. Offbeat Hi-hat & Snare
-    // Snare on 4 and 12 (beat 2 and 4)
     if (beat16 === 4 || beat16 === 12) {
       this.triggerSnare(time, isBoss ? 0.9 : 0.7);
     }
-    // Hi-hat on every off-beat 16th
     if (beat16 % 2 === 1 || isClimax) {
       this.triggerHiHat(time, beat16 % 4 === 2 ? 0.25 : 0.12);
     }
 
-    // 3. Bassline
     if (isBoss) {
       this.triggerBossBass(step, time);
     } else {
       this.triggerEdmBass(step, time, isClimax);
     }
 
-    // 4. Lead Arpeggio & Melodic Hook
     if (isBoss) {
       this.triggerBossLead(step, time);
     } else {
@@ -152,7 +139,6 @@ export class SynthBgm {
     }
   }
 
-  // --- Drum Elements ---
   private triggerKick(time: number, power: number = 1.0) {
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
@@ -172,7 +158,6 @@ export class SynthBgm {
   }
 
   private triggerSnare(time: number, vol: number = 0.6) {
-    // Noise snap
     const buffer = this.snareBuffer;
     const noise = this.ctx.createBufferSource();
     noise.buffer = buffer;
@@ -190,7 +175,6 @@ export class SynthBgm {
     gain.connect(this.bgmGain);
     noise.start(time);
 
-    // Body tone
     const osc = this.ctx.createOscillator();
     const oscGain = this.ctx.createGain();
     osc.type = 'triangle';
@@ -224,14 +208,11 @@ export class SynthBgm {
     noise.start(time);
   }
 
-  // --- Synth Basslines ---
   private triggerEdmBass(step: number, time: number, isClimax: boolean) {
-    // Rolling 16th-note sub bass (Fm progression: F -> Ab -> Bb -> C)
     const bar = Math.floor(step / 16);
-    const rootNotes = [174.61, 207.65, 233.08, 174.61]; // F3, Ab3, Bb3, F3
-    const baseFreq = rootNotes[bar % 4] * 0.5; // F2 range
+    const rootNotes = [174.61, 207.65, 233.08, 174.61]; // ルート音（F3, Ab3, Bb3, F3）
+    const baseFreq = rootNotes[bar % 4] * 0.5;
 
-    // Pulsing rhythm
     const beat16 = step % 16;
     if (beat16 % 2 === 0 || isClimax) {
       const osc = this.ctx.createOscillator();
@@ -259,9 +240,8 @@ export class SynthBgm {
   }
 
   private triggerBossBass(step: number, time: number) {
-    // Heavy detuned saw bass
     const bar = Math.floor(step / 16);
-    const rootNotes = [146.83, 146.83, 155.56, 174.61]; // D, D, Eb, F
+    const rootNotes = [146.83, 146.83, 155.56, 174.61]; // ルート音（D3, D3, Eb3, F3）
     const freq = rootNotes[bar % 4] * 0.5;
 
     const beat16 = step % 16;
@@ -289,9 +269,7 @@ export class SynthBgm {
     }
   }
 
-  // --- Lead Synths & Arpeggios ---
   private triggerEdmLead(step: number, time: number, isClimax: boolean) {
-    // 16th-note bright electro arpeggio pattern
     const arpPattern = [0, 3, 5, 7, 9, 7, 5, 3, 0, 5, 7, 11, 9, 7, 5, 3];
     const noteIdx = arpPattern[step % 16];
     const freq = this.notesFm[noteIdx % this.notesFm.length];
@@ -314,7 +292,6 @@ export class SynthBgm {
   }
 
   private triggerBossLead(step: number, time: number) {
-    // Urgent alarm melody
     const beat = step % 16;
     if (beat === 0 || beat === 2 || beat === 4 || beat === 7 || beat === 11 || beat === 14) {
       const bossPattern = [0, 2, 4, 7, 5, 3];
@@ -339,7 +316,6 @@ export class SynthBgm {
   }
 
   private playVictoryStep(step: number, time: number) {
-    // 8-step celebratory fanfare
     const fanfareNotes = [
       523.25, 523.25, 523.25, 659.25, 783.99, 1046.5, 0, 1318.51
     ];

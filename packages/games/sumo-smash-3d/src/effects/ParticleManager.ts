@@ -15,25 +15,22 @@ interface Particle {
 export class ParticleManager {
   public scene: THREE.Scene;
   private particles: Particle[] = [];
-  /** 粒子を出す時の作業用(毎回 new しない) */
+  // 毎回の確保を避ける作業用ベクトル
   private readonly tmpPos = new THREE.Vector3();
   private readonly tmpVel = new THREE.Vector3();
   private ringGeo: THREE.RingGeometry;
 
-  // 爆発(閃光・火球・煙・火花・衝撃波)
   public readonly fx: ExplosionFx;
 
-  // 爆発の位置に土俵の焦げ跡を付ける(土俵側が登録する)。radius は焦げの大きさ(m)
+  // 爆発位置へ土俵の焦げ跡を付けるコールバック（radius は m）
   public onScorch: ((pos: THREE.Vector3, radius: number, strength: number) => void) | null = null;
-  // 画面全体を一瞬染める(最大級の爆発用)。intensity は 0〜1
+  // 最大爆発時の画面フラッシュ用（intensity は 0〜1）
   public onScreenFlash: ((intensity: number) => void) | null = null;
-  // 時間差で起こす連鎖爆発
   private scheduled: Array<{ t: number; pos: THREE.Vector3; scale: number }> = [];
 
-  // ヒットストップ(強い当たりの一瞬、全体を止めて重さを出す)
+  // 強打時のヒットストップ残り時間（秒）
   public hitStopRemaining: number = 0;
 
-  // カメラシェイク
   public shakeIntensity: number = 0;
   public shakeDecay: number = 5.0;
 
@@ -63,10 +60,6 @@ export class ParticleManager {
     this.fx = new ExplosionFx(scene);
   }
 
-  /**
-   * 場外・客席への落下用の最大級の爆発。大きな爆発を中心に起こし、そのまわりで連鎖して誘爆する。
-   * 画面の大半が炎と煙で埋まる。
-   */
   public spawnMegaBlast(center: THREE.Vector3, scale: number) {
     this.fx.explode(center, scale);
     this.fx.explode(new THREE.Vector3(center.x, center.y + 1.5, center.z), scale * 0.7);
@@ -74,7 +67,6 @@ export class ParticleManager {
     this.triggerShake(2.4);
     this.requestHitStop(0.09);
 
-    // 連鎖: 中心のまわりで、短時間でテンポよく誘爆して素早く収まる
     const n = 4;
     for (let i = 0; i < n; i++) {
       const a = Math.random() * Math.PI * 2;
@@ -91,17 +83,14 @@ export class ParticleManager {
     }
   }
 
-  /** 爆発の跡が燃え続ける */
   public spawnBurn(pos: THREE.Vector3, seconds: number, scale: number) {
     this.fx.burn(pos, seconds, scale);
   }
 
-  /** 強い当たりの一瞬、動きを止める(秒) */
   public requestHitStop(seconds: number) {
     this.hitStopRemaining = Math.max(this.hitStopRemaining, seconds);
   }
 
-  /** 残留している爆発・連鎖予定・粒子・揺れをすべて消す */
   public clear() {
     this.fx.clear();
     this.scheduled.length = 0;
@@ -117,7 +106,6 @@ export class ParticleManager {
   public update(dt: number) {
     this.fx.update(dt);
 
-    // 連鎖爆発の時間を進める
     for (let i = this.scheduled.length - 1; i >= 0; i--) {
       const e = this.scheduled[i];
       e.t -= dt;
@@ -129,7 +117,6 @@ export class ParticleManager {
       }
     }
 
-    // 粒子の更新
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const p = this.particles[i];
       p.life += dt;
@@ -143,35 +130,25 @@ export class ParticleManager {
 
       const progress = p.life / p.maxLife;
 
-      // 移動
       p.mesh.position.addScaledVector(p.velocity, dt);
 
-      // スケール変化
       const currentScale = p.sizeStart + (p.sizeEnd - p.sizeStart) * progress;
       p.mesh.scale.set(currentScale, currentScale, currentScale);
 
-      // アルファ & カラーフェード
       const mat = p.mesh.material as THREE.MeshBasicMaterial;
       mat.opacity = (1 - progress) * 0.9;
       mat.color.lerpColors(p.colorStart, p.colorEnd, progress);
     }
 
-    // カメラシェイク減衰
     if (this.shakeIntensity > 0) {
       this.shakeIntensity = Math.max(0, this.shakeIntensity - this.shakeDecay * dt);
     }
   }
 
-  /**
-   * カメラシェイク発生
-   */
   public triggerShake(intensity: number = 0.5) {
     this.shakeIntensity = Math.max(this.shakeIntensity, intensity);
   }
 
-  /**
-   * すり足の土煙
-   */
   public spawnDust(pos: THREE.Vector3, dir: THREE.Vector3) {
     const p = this.tmpPos;
     const vel = this.tmpVel;
@@ -186,11 +163,7 @@ export class ParticleManager {
     }
   }
 
-  /**
-   * 張り手ヒット（鋭い火花・インパクト閃光）
-   */
   public spawnHariteHit(pos: THREE.Vector3) {
-    // 小さな爆発(閃光・火花・煙)を重ねる
     this.fx.explode(pos, 0.5);
     this.onScorch?.(pos, 0.45, 0.4);
     const vel = this.tmpVel;
@@ -202,11 +175,7 @@ export class ParticleManager {
     }
   }
 
-  /**
-   * 張り手（突っ張り）の掌風・気合エフェクト（スイング時）
-   */
   public spawnHariteSwing(pos: THREE.Vector3, dir: THREE.Vector3) {
-    // 掌の前方に発生する衝撃リング
     const ringMat = this.acquireMaterial({
       color: 0xffffff,
       transparent: true,
@@ -218,7 +187,6 @@ export class ParticleManager {
     ringMesh.position.copy(pos);
     ringMesh.position.y += 0.85;
     ringMesh.position.addScaledVector(dir, 0.8);
-    // リングを進行方向に向ける
     ringMesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir);
     this.scene.add(ringMesh);
 
@@ -233,7 +201,6 @@ export class ParticleManager {
       colorEnd: new THREE.Color(0xffe082),
     });
 
-    // 突きの風切り粒子
     const p = this.tmpPos;
     const vel = this.tmpVel;
     for (let i = 0; i < 3; i++) {
@@ -246,11 +213,7 @@ export class ParticleManager {
     }
   }
 
-  /**
-   * ガード成功時のシールド火花・硬質インパクト
-   */
   public spawnGuardSpark(pos: THREE.Vector3) {
-    // 青白い防御リング
     const ringMat = this.acquireMaterial({
       color: 0x66ccff,
       transparent: true,
@@ -274,7 +237,6 @@ export class ParticleManager {
       colorEnd: new THREE.Color(0x3399ff),
     });
 
-    // 散る火花
     const p = this.tmpPos.set(pos.x, pos.y + 0.8, pos.z);
     const vel = this.tmpVel;
     for (let i = 0; i < 8; i++) {
@@ -285,19 +247,12 @@ export class ParticleManager {
     }
   }
 
-
-
-  /**
-   * ぶちかましヒット（巨大な爆発的衝撃波リング＋閃光）
-   */
   public spawnBuchikamashiHit(pos: THREE.Vector3, power: number = 1.0) {
     this.triggerShake(0.7 * power);
-    // 強い当たり: 火球と煙を伴う爆発。ほんの一瞬だけ動きを止めて重さを出す
     this.fx.explode(pos, 0.75 + 0.9 * power);
     this.onScorch?.(pos, 0.9 + 0.7 * power, 0.7 + 0.3 * power);
     this.requestHitStop(0.04 + 0.025 * power);
 
-    // 衝撃波リング
     const ringMat = this.acquireMaterial({
       color: 0xffaa00,
       transparent: true,
@@ -321,7 +276,6 @@ export class ParticleManager {
       colorEnd: new THREE.Color(0xff2200),
     });
 
-    // 放射状の爆発粒子
     const count = Math.floor(25 * power);
     const vel = this.tmpVel;
     for (let i = 0; i < count; i++) {
@@ -337,11 +291,7 @@ export class ParticleManager {
     }
   }
 
-  /**
-   * チャージ中のオーラ粒子
-   */
   public spawnChargeParticle(centerPos: THREE.Vector3, progress: number) {
-    // 外側から中心に向かって集まる粒子
     const radius = 1.6 - progress * 0.6;
     const angle = Math.random() * Math.PI * 2;
     const spawnY = Math.random() * 1.5;

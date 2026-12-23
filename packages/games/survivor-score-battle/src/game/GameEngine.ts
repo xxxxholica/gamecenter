@@ -32,7 +32,6 @@ import logoUrl from '../../../../shared/logos/survivor-score-battle.webp';
 export class GameEngine {
   public state: GameState = 'TITLE';
 
-  // Subsystems
   public input: InputManager;
   public sound: SoundManager;
   public field: Field;
@@ -44,27 +43,22 @@ export class GameEngine {
   public damageNumbers: DamageNumbers;
   public screenEffects: ScreenEffects;
 
-  // Entities
   public player!: Player;
   public cpus: CpuPlayer[] = [];
   private readonly contendersBuf: (Player | CpuPlayer)[] = [];
   public enemies: Enemy[] = [];
 
-  // Camera
   public cameraX: number = 0;
   public cameraY: number = 0;
 
-  // UI Screens
   public hud: HudRenderer;
   public levelUpScreen: LevelUpScreen;
   public optionsScreen: OptionsScreen;
   public howToPlayScreen: HowToPlayScreen;
   public resultScreen: ResultScreen;
 
-  // Cached standings
   public standings: ContenderState[] = [];
 
-  // Sword Field Spawner
   private swordSpawnTimer: number = 4.0;
   private playerCleared5Min: boolean = false;
 
@@ -99,10 +93,8 @@ export class GameEngine {
 
   public initMatch() {
     this.dyingTimer = 0;
-    // 1. Create Player at arena center
     this.player = new Player(0, 0);
 
-    // 2. Create 7 CPUs positioned around arena (well-spaced in 3600x3600 arena)
     this.cpus = [];
     for (let i = 0; i < CPU_PROFILES.length; i++) {
       const angle = (i * Math.PI * 2) / CPU_PROFILES.length;
@@ -112,7 +104,6 @@ export class GameEngine {
       this.cpus.push(new CpuPlayer(CPU_PROFILES[i], x, y));
     }
 
-    // 3. Clear World & Pools
     this.enemies = [];
     this.enemyGrid.clear();
     this.bulletPool.clear();
@@ -125,7 +116,6 @@ export class GameEngine {
     this.cameraX = 0;
     this.cameraY = 0;
 
-    // 4. Initial Field Swords
     this.swordSpawnTimer = 3.5;
     for (let i = 0; i < 4; i++) {
       const angle = (i * Math.PI * 2) / 4 + Math.PI / 4;
@@ -141,7 +131,6 @@ export class GameEngine {
     this.updateLeaderboard();
   }
 
-  /** ポーズ(Backspace / SELECT): 止めて、やり直せる */
   private readonly pauseUi = new ArcadePause({
     accent: '#00f0ff',
     isPlaying: () => (this.state === 'PLAYING' || this.state === 'LEVEL_UP') && this.dyingTimer <= 0,
@@ -161,7 +150,6 @@ export class GameEngine {
     },
   });
 
-  // アナリティクス: タイトルから開くメニュー画面に入ったら、場面として知らせる
   private lastReportedState = '';
   private reportMenuPhase(): void {
     if (this.state === this.lastReportedState) return;
@@ -223,7 +211,6 @@ export class GameEngine {
         }
         if (this.countingDown) break;
 
-        // Special Attack Trigger
         if (inputState.special && this.player.isSpecialReady && this.player.alive) {
           this.triggerPlayerSpecial();
         }
@@ -271,11 +258,9 @@ export class GameEngine {
   }
 
   private updatePlayingWorld(dt: number, inputState: InputState) {
-    // Screen Effects (Shake & Freeze frame)
     this.screenEffects.update(dt);
     if (this.screenEffects.freezeTimer > 0) return;
 
-    // 1. Build Spatial Grid for active enemies
     this.enemyGrid.clear();
     for (let i = 0; i < this.enemies.length; i++) {
       if (this.enemies[i].alive) {
@@ -283,12 +268,10 @@ export class GameEngine {
       }
     }
 
-    // 2. Update Contenders list
     const allContenders = this.contendersBuf;           // 毎フレーム作り直さず、同じ配列を詰め直す
     allContenders.length = 0;
     allContenders.push(this.player, ...this.cpus);
 
-    // 3. Update Player
     const playerLeveled = this.player.updatePlayer(
       dt,
       inputState.moveX,
@@ -314,7 +297,6 @@ export class GameEngine {
       }
     }
 
-    // 4. Update CPUs
     for (const cpu of this.cpus) {
       cpu.updateAI(
         dt,
@@ -331,7 +313,6 @@ export class GameEngine {
       );
     }
 
-    // 4.5 Periodic Field Sword Spawner (tight arena competition)
     this.swordSpawnTimer -= dt;
     if (this.swordSpawnTimer <= 0) {
       this.swordSpawnTimer = 3.5 + Math.random() * 2.5;
@@ -345,7 +326,6 @@ export class GameEngine {
       }
     }
 
-    // 5. Update Wave Director (Spawns swarms and scheduled bosses)
     const waveResult = this.waveDirector.update(
       dt,
       this.enemies,
@@ -358,7 +338,6 @@ export class GameEngine {
       this.enemies.push(waveResult.spawnBoss);
     }
 
-    // Endless mode check: Game continues infinitely until player dies!
     if (!this.player.alive) {
       // 倒された直後は、弾け飛ぶ演出を始める。演出中は世界を動かし続ける
       if (this.dyingTimer <= 0) {
@@ -367,7 +346,6 @@ export class GameEngine {
       }
     }
 
-    // 5.5 Check 5-Minute Survival Milestone Clear
     if (this.waveDirector.gameTime >= 300 && !this.playerCleared5Min && this.player.alive) {
       this.playerCleared5Min = true;
       this.player.addScore(50000, false, this.sound, this.damageNumbers, false);
@@ -377,7 +355,6 @@ export class GameEngine {
       this.screenEffects.shake(20);
     }
 
-    // 6. Update Active Bosses and Enemies (movement & AI first)
     this.enemyGrid.clear();
     for (let i = this.enemies.length - 1; i >= 0; i--) {
       const enemy = this.enemies[i];
@@ -386,7 +363,6 @@ export class GameEngine {
         continue;
       }
 
-      // Find closest contender to chase
       let closestContender: any = this.player;
       let minDistSq = Infinity;
       for (const c of allContenders) {
@@ -417,9 +393,7 @@ export class GameEngine {
       }
     }
 
-    // 6.5 Swords Collisions with Enemies & Other Contenders (PvPvE)
-    // Run BEFORE enemy contact damage so swords cut/knockback lunging enemies before they touch the player
-    // A. Swords vs Enemies
+    // 突進中の敵を接触前に斬ってノックバックできるよう、敵の接触ダメージ判定より先に剣の当たり判定を行う
     for (const c of allContenders) {
       if (!c.alive || !c.swordSystem) continue;
       const hitboxes = c.swordSystem.getBladeHitboxes(c.x, c.y);
@@ -458,7 +432,6 @@ export class GameEngine {
 
               this.handleEnemyKilledDrops(enemy, c.isPlayer);
             } else {
-              // Knockback surviving enemy outward from contender
               const kx = enemy.x - c.x;
               const ky = enemy.y - c.y;
               const kDist = Math.hypot(kx, ky);
@@ -475,7 +448,6 @@ export class GameEngine {
       }
     }
 
-    // 6.6 Contender Contact Damage from Surviving Enemies
     for (let i = this.enemies.length - 1; i >= 0; i--) {
       const enemy = this.enemies[i];
       if (!enemy.alive) {
@@ -504,7 +476,6 @@ export class GameEngine {
               return;
             }
           } else {
-            // CPU contender: has invulnerability frame & takes real damage from swarms
             const cpu = c as CpuPlayer;
             if (cpu.invulnerableTimer > 0) continue;
             const mobDmg = Math.max(1, Math.round(enemy.attackDamage * 0.65));
@@ -518,7 +489,6 @@ export class GameEngine {
       }
     }
 
-    // B. Player's Swords vs CPUs (PvPvE)
     if (this.player.alive && this.player.swordSystem) {
       const playerBlades = this.player.swordSystem.getBladeHitboxes(this.player.x, this.player.y);
       for (const cpu of this.cpus) {
@@ -545,7 +515,6 @@ export class GameEngine {
       }
     }
 
-    // C. CPUs' Swords vs Player (PvPvE)
     if (this.player.alive && this.player.invulnerableTimer <= 0) {
       for (const cpu of this.cpus) {
         if (!cpu.alive || !cpu.swordSystem) continue;
@@ -574,7 +543,6 @@ export class GameEngine {
       }
     }
 
-    // D. CPUs' Swords vs other CPUs (PvPvE)
     for (let i = 0; i < this.cpus.length; i++) {
       const cpuA = this.cpus[i];
       if (!cpuA.alive || !cpuA.swordSystem) continue;
@@ -605,7 +573,6 @@ export class GameEngine {
       }
     }
 
-    // 7. Update Bullets & Collisions
     this.bulletPool.update(dt);
     const activeBullets = this.bulletPool.getActiveBullets();
 
@@ -613,7 +580,6 @@ export class GameEngine {
       if (!b.active) continue;
 
       if (b.isEnemy) {
-        // Deflect enemy bullets with SWORD STORM orbit
         if (this.player.alive && this.player.swordSystem.isStormActive) {
           const pdx = b.x - this.player.x;
           const pdy = b.y - this.player.y;
@@ -626,7 +592,6 @@ export class GameEngine {
           }
         }
 
-        // Enemy bullet hits player or CPUs
         for (const c of allContenders) {
           if (!c.alive || c.invulnerableTimer > 0) continue;
           const dx = c.x - b.x;
@@ -653,7 +618,6 @@ export class GameEngine {
           }
         }
       } else {
-        // Contender bullets hitting rival contenders (PvPvE)
         for (const c of allContenders) {
           if (!c.alive || c.id === b.ownerId || c.invulnerableTimer > 0) continue;
           if (b.hitEntities.has(c)) continue;
@@ -693,7 +657,6 @@ export class GameEngine {
         }
         if (!b.active) continue;
 
-        // Contender bullets hitting enemies
         const targets = this.enemyGrid.query(b.x, b.y, b.radius + 45);
         for (const enemy of targets) {
           if (!enemy.alive || b.hitEntities.has(enemy)) continue;
@@ -705,17 +668,14 @@ export class GameEngine {
           if (dx * dx + dy * dy <= combinedR * combinedR) {
             b.hitEntities.add(enemy);
 
-            // Critical hit calculation
             const isCrit = Math.random() < 0.1;
             const finalDamage = isCrit ? b.damage * 2.2 : b.damage;
 
             const isKilled = enemy.takeDamage(finalDamage);
 
-            // Visual effects
             this.damageNumbers.addDamage(enemy.x, enemy.y, finalDamage, isCrit);
             this.particleSystem.emitBurst(enemy.x, enemy.y, b.color, 5, 120, 3, 0.3);
 
-            // Scoring and drops
             const owner = allContenders.find((c) => c.id === b.ownerId);
             if (isKilled) {
               if (owner) {
@@ -729,7 +689,6 @@ export class GameEngine {
               this.handleEnemyKilledDrops(enemy, owner?.isPlayer === true);
             }
 
-            // Bullet pierce check
             b.hitsLeft -= 1;
             if (b.hitsLeft <= 0) {
               b.active = false;
@@ -740,16 +699,13 @@ export class GameEngine {
       }
     }
 
-    // 8. Update Pickups & Particles
     this.pickupPool.update(dt);
     this.particleSystem.update(dt);
     this.damageNumbers.update(dt);
 
-    // 9. Update Camera (Smoothly follows player)
     this.cameraX += (this.player.x - this.cameraX) * dt * 8;
     this.cameraY += (this.player.y - this.cameraY) * dt * 8;
 
-    // 10. Update Leaderboard & Rank changes
     this.updateLeaderboard();
     this.hud.update(dt, this.player.isSpecialReady && this.player.alive);
   }
@@ -792,11 +748,9 @@ export class GameEngine {
     return dead;
   }
 
-  /** 敵撃破時のドロップ・ボス撃破演出（プレイヤー弾/剣・CPU 共通） */
   private handleEnemyKilledDrops(enemy: Enemy, byPlayer: boolean) {
     this.pickupPool.spawn(enemy.x, enemy.y, enemy.expType);
 
-    // Generous sword drops & special items
     if (enemy.type === 'BERSERKER') {
       if (byPlayer) {
         this.damageNumbers.addPopup(enemy.x, enemy.y - 40, `突撃兵撃破 +${enemy.scoreValue}`, '#ff0033', 24);
@@ -847,7 +801,6 @@ export class GameEngine {
       ...this.cpus.map((c) => c.toContenderState()),
     ];
 
-    // Sort descending by score
     contenders.sort((a, b) => b.score - a.score);
 
     for (let i = 0; i < contenders.length; i++) {
@@ -883,13 +836,11 @@ export class GameEngine {
     if (cpu.swordsDropped) return;
     cpu.swordsDropped = true;
     cpu.alive = false;
-    cpu.respawnTimer = 3.5; // 3.5s respawn timer (returns to fight quickly!)
+    cpu.respawnTimer = 3.5;
 
-    // Burst drop swords on the field (plunder mechanic!)
     const dropCount = cpu.getDroppedSwordsCount();
     this.pickupPool.spawnSwordBurst(cpu.x, cpu.y, dropCount);
 
-    // Burst drop exp
     this.pickupPool.spawn(cpu.x, cpu.y, 'EXP_LARGE');
     this.pickupPool.spawn(cpu.x + 20, cpu.y - 15, 'EXP_LARGE');
 
@@ -907,7 +858,6 @@ export class GameEngine {
       }
     }
 
-    // Check if all CPUs are down at this moment (Domination bonus, game continues!)
     const aliveCpus = this.cpus.filter((c) => c.alive);
     if (aliveCpus.length === 0 && this.player.alive) {
       this.damageNumbers.addPopup(this.player.x, this.player.y - 90, 'ライバル全滅 +10,000', '#ffd700', 38);
@@ -974,7 +924,6 @@ export class GameEngine {
     this.sound.sfx.playSwordStorm();
     this.sound.sfx.playPlayerHurt();
 
-    // 体と剣が四方に弾け飛ぶ
     this.particleSystem.emitBurst(x, y, color, 90, 1100, 9, 1.2);
     this.particleSystem.emitBurst(x, y, '#ffffff', 60, 820, 6, 0.9);
     this.particleSystem.emitBurst(x, y, '#ffd700', 50, 640, 8, 1.1);
@@ -986,7 +935,6 @@ export class GameEngine {
     this.screenEffects.freeze(0.14);
   }
 
-  /** 演出が終わったあと、リザルトを出す */
   private showResult() {
     this.updateLeaderboard();
     this.sound.stopBgm();
@@ -1201,8 +1149,7 @@ export class GameEngine {
     }
   }
 
-  // ベンチマーク(?bench=1&scene=full): 5分間を最後まで通す(大群・ボス3体・残り45秒の総攻撃まで)。
-  // タイトルのデモと同じ動かし方で、体力は減らさず、レベルアップは自動で選び、必殺技は溜まりしだい撃つ。
+  // ベンチマーク(?bench=1&scene=full)用の5分間自動プレイ制御（無敵・自動強化・必殺即発動）
   private readonly benchAuto = benchParam('scene') === 'full';
   private benchClock = 0;
   private benchLevelUpWait = 0;
@@ -1295,19 +1242,15 @@ export class GameEngine {
   private renderWorld(ctx: CanvasRenderingContext2D, width: number, height: number) {
     ctx.save();
 
-    // Camera transform with Screen Shake offset
     const camX = this.cameraX + this.screenEffects.shakeOffsetX;
     const camY = this.cameraY + this.screenEffects.shakeOffsetY;
 
     ctx.translate(width / 2 - camX, height / 2 - camY);
 
-    // 1. Cyber Arena Field
     this.field.render(ctx, camX, camY, width, height);
 
-    // 2. Pickups
     this.pickupPool.render(ctx, camX, camY, width, height);
 
-    // 3. Enemies & Bosses
     for (let i = 0; i < this.enemies.length; i++) {
       const e = this.enemies[i];
       if (
@@ -1321,21 +1264,16 @@ export class GameEngine {
       e.render(ctx);
     }
 
-    // 4. CPUs
     for (let i = 0; i < this.cpus.length; i++) {
       this.cpus[i].render(ctx);
     }
 
-    // 5. Player
     this.player.render(ctx);
 
-    // 6. Bullets
     this.bulletPool.render(ctx, camX, camY, width, height);
 
-    // 7. Particles
     this.particleSystem.render(ctx);
 
-    // 8. Damage Numbers
     this.damageNumbers.render(ctx);
 
     ctx.restore();
@@ -1347,7 +1285,6 @@ export class GameEngine {
     this.levelUpScreen.warmUp(ctx, width, height, this.player);
     ctx.clearRect(0, 0, width, height);
 
-
     if (this.state === 'HOW_TO_PLAY') {
       this.howToPlayScreen.render(ctx, width, height);
       return;
@@ -1358,7 +1295,6 @@ export class GameEngine {
       return;
     }
 
-    // --- In-Game World Rendering ---
     this.renderWorld(ctx, width, height);
 
     // タイトルでは背面のデモとして世界だけを描く(HUD・演出オーバーレイは出さない)
@@ -1366,15 +1302,12 @@ export class GameEngine {
       return;
     }
 
-
-    // --- Screen Overlays (Flash, HUD, Modals) ---
     this.screenEffects.renderOverlay(ctx, width, height);
 
     if (this.inTutorial) {
       return;
     }
 
-    // In-game HUD
     this.hud.render(
       ctx,
       width,
@@ -1388,12 +1321,10 @@ export class GameEngine {
       this.cameraY
     );
 
-    // Level Up Modal
     if (this.state === 'LEVEL_UP') {
       this.levelUpScreen.render(ctx, width, height, this.player.level);
     }
 
-    // Paused Overlay
     if (this.state === 'PAUSED') {
       ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
       ctx.fillRect(0, 0, width, height);

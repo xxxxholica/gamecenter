@@ -37,7 +37,7 @@ function flushLoadingAudioGate(): void {
           try {
             entry.ctx.dispatchEvent(new Event('statechange'));
           } catch {
-            /* ignore */
+            /* statechange 発火非対応環境は無視 */
           }
         })
         .catch(() => {});
@@ -53,7 +53,7 @@ function flushLoadingAudioGate(): void {
           el.currentTime = 0;
         }
       } catch {
-        /* ignore */
+        /* 読み込み前は currentTime 設定不可の場合がある */
       }
       const p = playFn.call(el);
       if (p && typeof p.then === 'function') {
@@ -141,10 +141,7 @@ function trackAudioContextInstance(ctx: AudioContext): void {
   }
 }
 
-/**
- * 読み込み画面(オーバーレイ)が表示されている間、ゲームのBGMや効果音が先行して鳴り出さないように待機させ、
- * 読み込み画面が閉じた瞬間に冒頭から再生を開始させる。
- */
+/** 読み込み画面の表示中はゲームの BGM や効果音を待機させ、閉じた瞬間に冒頭から再生を開始させる。 */
 export function installLoadingAudioGate(): void {
   if (audioGateInstalled || typeof window === 'undefined') return;
   audioGateInstalled = true;
@@ -177,7 +174,7 @@ export function installLoadingAudioGate(): void {
           try {
             this.disconnect();
           } catch {
-            /* ignore */
+            /* 未接続時の disconnect 例外は無視 */
           }
         }
         return origStart.apply(this, args as [number?]);
@@ -280,17 +277,10 @@ function mapSelectToBackspace(): void {
 
 export function installHomeReturn(): void {
   installLoadingAudioGate();
-
-  // ?bench=1 のときだけ、フレーム時間・WebGL・GC の計測を有効にする(通常は何もしない)
   installBench();
-
-  // モバイル端末での直接アクセス時は紹介ページ(/)へ戻す
   if (redirectMobileToIntroduce()) return;
-
-  // ハブを経由せず直接開かれた場合の起動・終了を記録する(iframe内ではハブ側が記録するので何もしない)
+  // ハブを経由せず直接開かれた場合のみ記録する(iframe内ではハブ側が記録する)
   startStandaloneTracking();
-
-  // 全ゲーム共通のホーム操作として、Fキーの全画面切り替えもここで入れる
   mountFullscreenKey();
 
   // Escape は無効(Backspace に統合)。各ゲームのキー処理より先に受けて、止める。
@@ -325,7 +315,7 @@ const IDLE_RETURN_MS = 3 * 60 * 1000;
  */
 function watchIdleReturn(): void {
   if (isBenchEnabled() || new URLSearchParams(location.search).has('preview')) return;
-  const limitMs = (window as unknown as { __gcIdleReturnMs?: number }).__gcIdleReturnMs ?? IDLE_RETURN_MS;   // (確かめる時だけ短くする)
+  const limitMs = (window as unknown as { __gcIdleReturnMs?: number }).__gcIdleReturnMs ?? IDLE_RETURN_MS; // テスト時のみ短縮する上書き口
   let last = performance.now();
   const touch = (): void => { last = performance.now(); };
   for (const type of ['keydown', 'keyup', 'pointerdown', 'pointerup']) window.addEventListener(type, touch, { capture: true, passive: true });

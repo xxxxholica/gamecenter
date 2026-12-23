@@ -1,6 +1,4 @@
-// Collects each workspace's build output into a single deployable dist/ tree:
-//   dist/                  <- packages/hub/dist
-//   dist/games/<slug>/     <- packages/games/<slug>/dist
+// 各ワークスペースのビルド成果物を単一の dist/ 構成(ハブ直下 + games/<slug>/)へ集約する
 import { existsSync, rmSync, renameSync, mkdirSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';

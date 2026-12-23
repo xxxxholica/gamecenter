@@ -11,7 +11,7 @@ export interface MapMetadata {
   description: string;
   keySpots: string[];
   attribution?: string;
-  /** Short badge shown in the HUD (data source). */
+  /** HUD に表示するデータ出典の短いバッジ */
   tag?: string;
 }
 
@@ -22,44 +22,40 @@ export abstract class MapBase {
   public abstract readonly startRotationY: number;
   public roadSpline: THREE.CatmullRomCurve3 | null = null;
   public checkpoints: THREE.Vector3[] = [];
-  /** Extra polylines for the minimap: side routes and the opposite carriageway ([x, z] pairs). */
+  /** ミニマップ用の追加ルート（分岐・対向車線） */
   public overviewRoutes: { points: THREE.Vector2[]; drivable: boolean }[] = [];
-  /** Optional FogExp2 density override for this map. */
   public fogDensity?: number;
-  /** Camera far plane for this map (default 2000). */
+  /** カメラの描画距離（既定 2000） */
   public viewDistance?: number;
 
-  /** Race rules on: ghost / pace-bot rival, time-limit checkpoints, drift points and boost. Off = plain time attack. */
+  /** true でライバル・制限時間ゲート・ドリフトブーストを有効化（false は純粋なタイムアタック） */
   public readonly competitive: boolean = false;
 
-  /** Dense samples of the drivable closed route (~2 m apart) for the rival bot; null when the map has none. */
+  /** ライバル用の周回ルート点列（約2m間隔）。未対応マップは null */
   public getRoutePoints(): THREE.Vector3[] | null { return null; }
 
-  /** 欄干の間の路面の幅(m)。走行ルートに沿った演出(反射板・鋲)に使う。分からなければ null。 */
+  /** 欄干間の路面幅（m）。路肩演出に使用、不明時は null */
   public getRoadWidth(): number | null { return null; }
 
   /** 道沿いの反射板・鋲の間隔(走行ルートのサンプル数。1サンプル約2m)。 */
   public readonly roadsideStep: number = 4;
 
-  /** How much the road gradient works on the car (0 = not at all): the rival bot drives with the same physics. */
+  /** 勾配が車両速度に与える影響度（0=無効）。ライバルも同じ物理で走行する */
   public getGradeEffect(): number { return 0; }
 
-  /** How far the car origin rides above the route samples. */
+  /** ルート点列に対する車体原点の浮き高さ（m） */
   public getCarLift(): number { return 0; }
 
-  /** Returns the road surface elevation Y at coordinates (x, z). Returns 0 by default. */
   public getSurfaceY(_pos: { x: number; z: number }): number { return 0; }
 
-  /** Called when the car is (re)placed at the start: reset any road tracking and put it on the road surface. */
+  /** リスポーン時にルート追跡をリセットし路面へ接地させる */
   public onRespawn(_car: CarController): void {}
 
-  /** Shows / hides the goal hologram (maps without one ignore it). */
   public setGoalVisible(_on: boolean): void {}
 
-  /** ゴールの瞬間: ゴールのホログラムの旗が砕けて飛び散る。carVel は車の速度(m/s) */
+  /** ゴール時に旗を砕く（carVel は m/s） */
   public burstGoal(_carVel: THREE.Vector3): void {}
 
-  /** レースの準備: 砕けたゴールのホログラムを元に戻す */
   public resetGoal(): void {}
 
   /** 走行ルートの点 i の上に屋根(トンネル・洞門)があるか。ゴール後のカメラが上空へ上がってよいかの判断に使う */
@@ -69,14 +65,12 @@ export abstract class MapBase {
     this.group = new THREE.Group();
   }
 
-  /** Lets a map spread GPU uploads over several frames (called by DriveScene when the map is loaded). */
+  /** マップ読込時に呼ばれ、テクスチャの複数フレーム分割転送に使う */
   public attachRenderer(_renderer: THREE.WebGLRenderer): void {}
 
   public abstract buildMap(): void;
   public async loadOpenData?(): Promise<void>;
 
-  /** Called every frame after the car moved: keep it on the ground / inside the drivable area. */
-  /** Per-frame hook for map-owned animation (traffic, ...). */
   public update(_dt: number, _carPosition: THREE.Vector3): void {}
 
   public constrainCar(_car: CarController, _dt: number = 1 / 60): void {}

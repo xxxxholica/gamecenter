@@ -1,5 +1,4 @@
-// ハブのページの最下部に、WebGL が使っている GPU の名前を常に出す(筐体の実機で、内蔵 GPU やソフトウェア描画に落ちていないかを確かめるため)。
-// ゲームと同じ powerPreference で捨てのキャンバスを作って調べ、すぐ捨てる。
+// 筐体実機で内蔵 GPU やソフトウェア描画へのフォールバックを検知するため、ゲームと同じ powerPreference で GPU 名を調べて表示する
 
 import { classifyGpu } from '../../shared/arcadeBenchCore';
 

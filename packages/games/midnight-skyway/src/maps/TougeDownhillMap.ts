@@ -50,14 +50,6 @@ const SIGNS: SignSpec[] = [
   { kind: 'km', at: 2010, text: '2.0' },
 ];
 
-/**
- * "Tsukikage Onsen Touge Downhill" (月影・湯元 峠ダウンヒル)
- * Built from the 4 Nano Banana Pro visual targets:
- *  - View 1: Summit Start with Cylindrical Steel Water Tower, Retro Vending Machines & Overhead Highway Gantry
- *  - View 2: Famous 5 Consecutive Hairpins with Red Deceleration Strips, Inner Gutter Grating, Concrete Crib Wall & Curve Mirrors
- *  - View 3: Cliffside Concrete Snow Shed (洞門) -> Vermilion Red Steel Arch Bridge over the Onsen Resort Town Night Panorama
- *  - View 4: High-Speed Mountain Bypass Tunnel Hillclimb with White Tiled Walls, Twin Amber Sodium Strips, Jet Fans & Exit Signs
- */
 export class TougeDownhillMap extends StreamedCityMap {
   public readonly metadata: MapMetadata = {
     id: 'tsukikage_touge',
@@ -111,7 +103,7 @@ export class TougeDownhillMap extends StreamedCityMap {
     this.buildMap();
   }
 
-  /** Procedural touge course needs no external city chunk streaming; completes immediately. */
+  /** プロシージャル生成コースのため外部チャンク読み込みは不要 */
   public override async loadOpenData(): Promise<void> {
     this.onProgress?.(1, 1);
   }
@@ -122,7 +114,6 @@ export class TougeDownhillMap extends StreamedCityMap {
     this.roadSpline = new THREE.CatmullRomCurve3(pts, true, 'centripetal');
     this.checkpoints = pts.filter((_, i) => i % 10 === 0);
 
-    // 1. Complete Touge 3D Geometry (Road, Hairpin Strips, Gutters, Crib Walls, Snow Shed, Red Arch Bridge, Onsen Town, Tunnel, Cedar Forest)
     this.group.add(
       buildTougeCourse(this.road, {
         roadWidth: W,
@@ -131,16 +122,13 @@ export class TougeDownhillMap extends StreamedCityMap {
       }),
     );
 
-    // 2. Japanese Highway Gantry & Roadside Signs
     this.group.add(buildRoadSigns(this.road, W, SIGNS, JP_STYLE));
 
-    // 3. Goal Hologram on the Summit Finish Straight (u = 0.98)
     const gi = Math.floor(this.goalIndex!), gu = this.goalIndex! - gi, n = this.road.length;
     const a = this.road[gi % n], b = this.road[(gi + 1) % n];
     this.goal = new GoalHologram(a.clone().lerp(b, gu), Math.atan2(b.x - a.x, b.z - a.z), W);
     this.group.add(this.goal.group);
 
-    // 4. Deep Valley Ground Plane
     const base = new THREE.Mesh(
       new THREE.PlaneGeometry(8000, 8000),
       new THREE.MeshBasicMaterial({ color: 0x0b1017 }),
@@ -158,20 +146,17 @@ export class TougeDownhillMap extends StreamedCityMap {
     const idx = Math.min(n - 1, Math.max(0, Math.floor(prog * n)));
     const zone = this.zones[idx];
 
-    // 1. Tunnel Jet-Fan Tailwind (View 4): inside the high-speed mountain bypass tunnel (Zone 5),
-    //    compensate uphill gravity drag so the car rockets up the tunnel climb at 150-168 km/h!
+    // 高速バイパストンネル（Zone 5）ではジェットファン追い風として登坂抵抗を相殺する
     if (zone === 5 && car.canDrive && car.speed > 8) {
       car.speed = Math.min(car.maxSpeed * 1.24, car.speed + 9.8 * this.gradeEffect * 0.145 * dt);
     }
 
-    // 2. Gutter Run (側溝走り) Assist on S-Curves & 5 Consecutive Hairpins (Zone 1 & Zone 2):
-    //    When the car hooks its inner wheels over the concrete gutter grating (3.8m..5.15m from centre),
-    //    give a subtle cornering bite & slight inner-wheel drop!
+    // S字・5連ヘアピン（Zone 1〜2）でイン側側溝にタイヤを落とすと車体がわずかに沈み旋回力が増す
     if ((zone === 1 || zone === 2) && car.canDrive && Math.abs(car.currentSteerAngle) > 0.15 && car.speed > 12) {
       const r = this.road[idx];
       const d = Math.hypot(car.position.x - r.x, car.position.z - r.z);
       if (d > this.corridorHalfWidth - 1.35 && d <= this.corridorHalfWidth - 0.05) {
-        car.position.y -= 0.035; // Inner tire drops slightly into the gutter grating
+        car.position.y -= 0.035;
         const bite = Math.sign(car.currentSteerAngle) * 0.22 * dt;
         car.rotationY += bite;
         car.velocityHeading += bite;

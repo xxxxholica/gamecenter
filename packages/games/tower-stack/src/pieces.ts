@@ -1,13 +1,11 @@
-// 落ちてくるピースの定義。テトリス型のブロックに加えて、ほかのゲームにちなんだ形(車・机・だるまなど)がある。
-// 当たり判定は「箱」または「球」の組み合わせ(parts)で、重心が原点付近になるように置いてある。
-// オンライン対戦では、相手のタワーを描くためにピースを番号(PIECES の添字)で送るので、並びを変えるときはサーバーと揃える必要はないが、
-// 対戦中のクライアントどうしで同じ版を使うこと(packages/shared/towerProtocol.ts の PIECE_COUNT と数を合わせる)。
+// 当たり判定部品は重心が原点付近になるよう配置する。
+// オンライン対戦は PIECES 添字で同期するため、追加は末尾に行い shared/towerProtocol.ts の PIECE_COUNT と一致させる。
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 
 export type Cell = [number, number];
 
-/** 当たり判定の部品。round=true のときは半径 hw の球(だるま) */
+/** round=true のときは半径 hw の球として扱う */
 export interface Part {
   x: number;
   y: number;
@@ -20,7 +18,6 @@ export interface PieceDef {
   id: string;
   /** 次のピース表示に出す名前(テトリス型は空) */
   name: string;
-  /** どのゲームにちなんだ形か(説明用) */
   from?: string;
   color: number;
   parts: Part[];
@@ -64,7 +61,7 @@ function tetromino(id: string, color: number, cells: Cell[]): PieceDef {
   };
 }
 
-/** マス目の座標(左下が0,0の整数)から、重心が原点になるように並べ直したブロックを作る(いびつな形用) */
+/** 整数グリッド座標から重心が原点になるよう平行移動してポリオミノを作る */
 function poly(id: string, color: number, grid: Cell[]): PieceDef {
   const cx = grid.reduce((s, c) => s + c[0], 0) / grid.length;
   const cy = grid.reduce((s, c) => s + c[1], 0) / grid.length;
@@ -73,7 +70,7 @@ function poly(id: string, color: number, grid: Cell[]): PieceDef {
 
 const std = (color: number, roughness = 0.5, metalness = 0.05) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
 
-// ── 車 (ミッドナイト・スカイウェイ) ── 車体色 [body, roof]。ミッドナイト・スカイウェイのマシン色とは独立に持つ(あちらの車種入れ替えの影響を受けないため)
+// 車体色 [body, roof]。他ゲームの車種変更の影響を受けないよう独立して定義する
 const CAR_COLORS: [number, number][] = [
   [0xded235, 0x1a1c22],
   [0x243325, 0x1a1c22],
@@ -137,7 +134,6 @@ function buildCar(mat: THREE.MeshStandardMaterial): THREE.Group {
   return shadowed(g);
 }
 
-// ── 机 (テンパレラン) ──
 function buildDesk(mat: THREE.MeshStandardMaterial): THREE.Group {
   const g = new THREE.Group();
   const top = new THREE.Mesh(new RoundedBoxGeometry(2.5, 0.22, 1.2, 2, 0.05), mat);
@@ -159,7 +155,6 @@ function buildDesk(mat: THREE.MeshStandardMaterial): THREE.Group {
   return shadowed(g);
 }
 
-// ── だるま (えんにち射的) ── 球なので転がりやすい
 function buildDaruma(mat: THREE.MeshStandardMaterial): THREE.Group {
   mat.roughness = 0.25;
   const g = new THREE.Group();
@@ -182,7 +177,6 @@ function buildDaruma(mat: THREE.MeshStandardMaterial): THREE.Group {
   return shadowed(g);
 }
 
-// ── 消火栓 (ストリートビーボーイ) ──
 function buildHydrant(mat: THREE.MeshStandardMaterial): THREE.Group {
   const g = new THREE.Group();
   const body = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.38, 1.25, 20), mat);
@@ -203,7 +197,6 @@ function buildHydrant(mat: THREE.MeshStandardMaterial): THREE.Group {
   return shadowed(g);
 }
 
-// ── スマホ (極限ギリギリ選手権) ── 細長くて立てると不安定
 function buildPhone(mat: THREE.MeshStandardMaterial): THREE.Group {
   mat.roughness = 0.2;
   mat.metalness = 0.6;
@@ -220,7 +213,6 @@ function buildPhone(mat: THREE.MeshStandardMaterial): THREE.Group {
   return shadowed(g);
 }
 
-// ── 米俵 (剛体大相撲) ── 横に寝かせた俵
 function buildTawara(mat: THREE.MeshStandardMaterial): THREE.Group {
   mat.roughness = 0.95;
   const g = new THREE.Group();
@@ -281,7 +273,7 @@ export const PIECES: PieceDef[] = [
     parts: [{ x: 0, y: 0, hw: 1.0, hh: 0.45 }],
     build: buildTawara,
   },
-  // ── いびつな形のブロック(5〜8マス)。番号が変わらないよう、追加は必ず末尾に ──
+  // 既存ピースの添字をずらさないため、追加ピースは必ず末尾に並べる
   poly('U', 0xff8fab, [[0, 0], [1, 0], [2, 0], [0, 1], [2, 1]]),
   poly('plus', 0x2ec4b6, [[1, 0], [0, 1], [1, 1], [2, 1], [1, 2]]),
   poly('stairs', 0xff9f1c, [[0, 0], [1, 0], [1, 1], [2, 1], [2, 2]]),
@@ -291,15 +283,13 @@ export const PIECES: PieceDef[] = [
   poly('Y', 0x8ac926, [[0, 0], [1, 0], [2, 0], [3, 0], [1, 1]]),
 ];
 
-// 次のピースは「全種類を1個ずつ入れた袋」から順に取り出す。最初のひと回り(全種類の数)で全種類が必ず1回ずつ出て、袋が空になったら入れ直す。
+// 全種類を 1 周で必ず 1 回ずつ出すバッグ方式の抽選プール
 let bag: number[] = [];
 
-/** 袋を空にする(ゲームの開始時に呼ぶ) */
 export function resetPieceBag(): void {
   bag = [];
 }
 
-/** 次のピースの番号(PIECES の添字)を選ぶ */
 export function randomPieceIndex(rand: () => number = Math.random): number {
   if (bag.length === 0) {
     bag = PIECES.map((_, i) => i);
@@ -311,7 +301,7 @@ export function randomPieceIndex(rand: () => number = Math.random): number {
   return bag.pop()!;
 }
 
-/** 部品の中心と、指定の角度のときの上下・左右の半分の大きさ */
+/** 回転角 (sin=s, cos=c) における部品の AABB 半幅・半高を返す */
 export function partExtents(p: Part, s: number, c: number): { ex: number; ey: number } {
   if (p.round) return { ex: p.hw, ey: p.hw };
   const as = Math.abs(s);

@@ -136,14 +136,13 @@ export class ResultScreen {
     const score = player.score;
     const seq = ++this.showSeq;
 
-    // ランキング表は、サーバーから取得するまで「記録なし」の枠で出しておく。
-    // 順位の確認が終わるまでは、メニューの操作と名前登録の判断を保留する。
+    // 取得完了までは仮枠を出し、順位確定までメニュー操作と名前登録の判断を保留する
     this.nameEntryOpen = true;
     this.renderLeaderboard(padEmptyEntries(GAME_LEADERBOARD_DEFS[SLUG], [], 3));
 
     this.root.style.display = 'flex';
 
-    // 見出し、順位、スコア、ランキング、メニューの順に段階的に見せる(CSSのアニメーションを頭から再生し直す)
+    // リフローを挟んで CSS 段階表示アニメーションを先頭から再生し直す
     this.root.classList.remove('rs-play');
     void this.root.offsetWidth;
     this.root.classList.add('rs-play');
@@ -185,9 +184,7 @@ export class ResultScreen {
     });
   }
 
-  /** 殿堂入りハイスコアランキングの描画 */
   private renderLeaderboard(list: LeaderboardEntry[], highlightRank?: number) {
-    // 順位は文字と色(金・銀・銅)で示す
     const rankColors = ['#ffd700', '#d0e0f0', '#cd7f32'];
 
     this.elLeaderboardList.innerHTML = list

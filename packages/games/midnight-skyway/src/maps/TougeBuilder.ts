@@ -18,7 +18,7 @@ export interface TougeBuildOptions {
   zonePerSample: number[];
 }
 
-/** [lateral, height] cross-section segment */
+// 断面線分: [横位置, 高さ]
 type Segment = [[number, number], [number, number]];
 
 interface CornerRun {
@@ -29,11 +29,6 @@ interface CornerRun {
   turnSum: number;
 }
 
-// ============================================================================
-// 1. Procedural Canvas Textures (Road, Decel Strips, Walls, Foliage, Portals)
-// ============================================================================
-
-/** Standard Touge Wet Asphalt: double orange center line, white edge lines, wheel wear & concrete gutter grating on edges. */
 function makeTougeAsphaltTexture(roadWidth: number, repeatMetres: number): THREE.CanvasTexture {
   const W = 512, H = 1024;
   const c = document.createElement('canvas');
@@ -63,7 +58,6 @@ function makeTougeAsphaltTexture(roadWidth: number, repeatMetres: number): THREE
     g.fillRect(cx - 65, 0, 130, H);
   }
 
-  // Concrete drainage gutter & dark steel grating slots on both outer 0.65m edges (側溝走り用の側溝・グレーチング)
   const gutterW = Math.round(0.68 * pxPerM);
   g.fillStyle = '#484d54';
   g.fillRect(0, 0, gutterW, H);
@@ -83,13 +77,11 @@ function makeTougeAsphaltTexture(roadWidth: number, repeatMetres: number): THREE
     g.fillStyle = '#14171c';
   }
 
-  // Solid white shoulder lines just inside the gutters
   const lineW = Math.max(5, Math.round(0.16 * pxPerM));
   g.fillStyle = 'rgba(232, 238, 246, 0.88)';
   g.fillRect(gutterW + 2, 0, lineW, H);
   g.fillRect(W - gutterW - 2 - lineW, 0, lineW, H);
 
-  // Double amber/orange no-passing center line + glowing cat's-eye road studs
   const mid = W >> 1;
   const gap = Math.max(3, Math.round(0.11 * pxPerM));
   g.fillStyle = 'rgba(238, 146, 28, 0.92)';
@@ -110,10 +102,6 @@ function makeTougeAsphaltTexture(roadWidth: number, repeatMetres: number): THREE
   return tex;
 }
 
-/**
- * Corner Entry Braking Zone Asphalt Texture (strictly placed ONLY before sharp corners):
- * Reddish-brown anti-skid transverse deceleration bands, white zebra center markings, and black tire drift skid marks.
- */
 function makeHairpinAsphaltTexture(roadWidth: number): THREE.CanvasTexture {
   const W = 512, H = 1024;
   const c = document.createElement('canvas');
@@ -126,7 +114,6 @@ function makeHairpinAsphaltTexture(roadWidth: number): THREE.CanvasTexture {
   const gutterW = Math.round(0.68 * pxPerM);
   const lineW = Math.max(5, Math.round(0.16 * pxPerM));
 
-  // Reddish-brown anti-skid deceleration strips (赤茶色の減速帯)
   const bandStep = Math.round(H / 8);
   for (let y = 0; y < H; y += bandStep) {
     g.fillStyle = 'rgba(154, 48, 32, 0.80)';
@@ -135,7 +122,6 @@ function makeHairpinAsphaltTexture(roadWidth: number): THREE.CanvasTexture {
     g.fillRect(gutterW + lineW + 2, y + 4, W - 2 * (gutterW + lineW + 2), 4);
   }
 
-  // Twin black tire drift skid marks weaving across the lane
   g.strokeStyle = 'rgba(8, 9, 12, 0.72)';
   g.lineWidth = 14;
   for (const baseX of [W * 0.24, W * 0.36, W * 0.64, W * 0.76]) {
@@ -148,7 +134,6 @@ function makeHairpinAsphaltTexture(roadWidth: number): THREE.CanvasTexture {
     g.stroke();
   }
 
-  // Concrete drainage gutter & dark steel grating on outer edges
   g.fillStyle = '#484d54';
   g.fillRect(0, 0, gutterW, H);
   g.fillRect(W - gutterW, 0, gutterW, H);
@@ -159,12 +144,10 @@ function makeHairpinAsphaltTexture(roadWidth: number): THREE.CanvasTexture {
     g.fillRect(W - gutterW + 6, y, gutterW - 10, Math.round(grateStep * 0.68));
   }
 
-  // White shoulder edge lines
   g.fillStyle = 'rgba(236, 240, 248, 0.92)';
   g.fillRect(gutterW + 2, 0, lineW, H);
   g.fillRect(W - gutterW - 2 - lineW, 0, lineW, H);
 
-  // Center white zebra buffer zone + double orange line border
   const mid = W >> 1;
   const zebraHalf = Math.round(0.36 * pxPerM);
   g.save();
@@ -193,7 +176,6 @@ function makeHairpinAsphaltTexture(roadWidth: number): THREE.CanvasTexture {
   return tex;
 }
 
-/** Concrete Grid Crib Retaining Wall Texture (法枠コンクリート擁壁＋苔むした岩肌). */
 function makeCribWallTexture(): THREE.CanvasTexture {
   const W = 512, H = 512;
   const c = document.createElement('canvas');
@@ -233,7 +215,6 @@ function makeCribWallTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-/** Weathered White Ceramic Tunnel Tile Wall Texture (白いタイル張りのトンネル側壁). */
 function makeTunnelTileTexture(): THREE.CanvasTexture {
   const W = 512, H = 512;
   const c = document.createElement('canvas');
@@ -254,7 +235,6 @@ function makeTunnelTileTexture(): THREE.CanvasTexture {
     g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke();
   }
 
-  // Dark exhaust soot & orange reflector band along the bottom of the tiled wall
   const soot = g.createLinearGradient(0, 0, W, 0);
   soot.addColorStop(0, 'rgba(26, 28, 32, 0.78)');
   soot.addColorStop(0.28, 'rgba(42, 46, 52, 0.28)');
@@ -274,10 +254,6 @@ function makeTunnelTileTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-/**
- * Procedural Alpha-Tested Japanese Cedar Foliage Texture (リアルな杉の枝葉シルエット・透過テクスチャ).
- * Replaces flat geometric cones with multi-layered feathery needle boughs, dark interior occlusion, and ragged outer silhouettes.
- */
 function makeCedarFoliageTexture(): THREE.CanvasTexture {
   const W = 512, H = 512;
   const c = document.createElement('canvas');
@@ -288,27 +264,23 @@ function makeCedarFoliageTexture(): THREE.CanvasTexture {
   const rand = mulberry32(919);
   const cx = W * 0.5;
 
-  // Central dark bark trunk core inside the canopy
   g.fillStyle = '#1f1611';
   g.fillRect(cx - 8, H * 0.12, 16, H * 0.88);
 
-  // Draw 9 tiers of drooping Japanese Cedar (スギ) boughs from top to bottom
   const tiers = 9;
   for (let t = 0; t < tiers; t++) {
-    const u = t / (tiers - 1); // 0 = crown tip, 1 = lowest skirt bough
+    const u = t / (tiers - 1);
     const baseY = H * (0.07 + u * 0.78);
     const maxSpan = W * (0.09 + Math.pow(u, 0.78) * 0.39);
     const clusterCount = 28 + Math.floor(u * 36);
 
     for (let k = 0; k < clusterCount; k++) {
       const side = k % 2 === 0 ? -1 : 1;
-      const frac = Math.pow(rand(), 0.75); // radial distance 0..1 along bough
+      const frac = Math.pow(rand(), 0.75);
       const bx = cx + side * frac * maxSpan * (0.82 + rand() * 0.32);
-      // Cedar branches droop downward then curl slightly at the tip
       const droop = frac * (28 + u * 42) - Math.pow(frac, 2.2) * 12 + (rand() - 0.5) * 18;
       const by = baseY + droop;
 
-      // Darker near the trunk core, rich deep evergreen on outer needles
       const shade = 0.45 + frac * 0.55 * (0.75 + rand() * 0.4);
       const r = Math.round(14 * shade);
       const gr = Math.round(36 * shade);
@@ -316,7 +288,6 @@ function makeCedarFoliageTexture(): THREE.CanvasTexture {
       g.fillStyle = `rgba(${r}, ${gr}, ${b}, 0.96)`;
       g.strokeStyle = `rgba(${r + 4}, ${gr + 9}, ${b + 5}, 0.92)`;
 
-      // Draw a fan of 7 spiky cedar needle clusters
       const fanAngleBase = side < 0 ? Math.PI * 0.78 : Math.PI * 0.22;
       for (let n = 0; n < 7; n++) {
         const ang = fanAngleBase + (rand() - 0.5) * 1.15;
@@ -329,7 +300,6 @@ function makeCedarFoliageTexture(): THREE.CanvasTexture {
         g.lineTo(nx, ny);
         g.stroke();
 
-        // Dense needle tuft blob
         g.beginPath();
         g.ellipse(
           (bx + nx) * 0.5,
@@ -351,7 +321,6 @@ function makeCedarFoliageTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-/** Red-and-White Chevron Signboard Texture (赤白シェブロン矢印板). */
 function makeRedWhiteChevronTexture(pointLeft: boolean): THREE.CanvasTexture {
   const W = 256, H = 192;
   const c = document.createElement('canvas');
@@ -389,7 +358,6 @@ function makeRedWhiteChevronTexture(pointLeft: boolean): THREE.CanvasTexture {
   return tex;
 }
 
-/** Yellow Diamond Japanese Touge Warning Sign ("急勾配 / つづら折り"). */
 function makeYellowWarningSignTexture(): THREE.CanvasTexture {
   const W = 256, H = 256;
   const c = document.createElement('canvas');
@@ -429,7 +397,6 @@ function makeYellowWarningSignTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-/** Green Japanese Tunnel Emergency Exit Sign ("非常口 EXIT 150m"). */
 function makeEmergencyExitTexture(): THREE.CanvasTexture {
   const W = 128, H = 160;
   const c = document.createElement('canvas');
@@ -455,7 +422,6 @@ function makeEmergencyExitTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-/** Japanese Tunnel Portal Nameplate Texture (トンネル坑門の扁額「月影第一隧道」). */
 function makeTunnelPortalSignTexture(title: string, sub: string): THREE.CanvasTexture {
   const W = 512, H = 160;
   const c = document.createElement('canvas');
@@ -481,7 +447,6 @@ function makeTunnelPortalSignTexture(title: string, sub: string): THREE.CanvasTe
   return tex;
 }
 
-/** Vertical Onsen Kanji Neon Signboard Texture ("湯元温泉", "秘湯旅館", "大浴場"). */
 function makeOnsenNeonTexture(text: string, bg: string, fg: string): THREE.CanvasTexture {
   const W = 96, H = 320;
   const c = document.createElement('canvas');
@@ -508,7 +473,6 @@ function makeOnsenNeonTexture(text: string, bg: string, fg: string): THREE.Canva
   return tex;
 }
 
-/** Alpha-tested Autumn Foliage Texture: Crimson Momiji Maple (紅葉) or Golden Ginkgo (イチョウ並木). */
 function makeAutumnFoliageTexture(crimson: boolean): THREE.CanvasTexture {
   const W = 256, H = 512;
   const c = document.createElement('canvas');
@@ -560,7 +524,6 @@ function makeAutumnFoliageTexture(crimson: boolean): THREE.CanvasTexture {
   return tex;
 }
 
-/** Traditional Japanese Castle-Style Mossy Stone Masonry Wall Texture (野面積み石垣・苔むした城壁). */
 function makeStoneMasonryWallTexture(): THREE.CanvasTexture {
   const W = 512, H = 256;
   const c = document.createElement('canvas');
@@ -598,7 +561,6 @@ function makeStoneMasonryWallTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-/** Segmented Emerald Moso Bamboo Culm Texture with Node Rings & Fiber Grain (孟宗竹の幹と節テクスチャ). */
 function makeBambooCulmTexture(): THREE.CanvasTexture {
   const W = 128, H = 512;
   const c = document.createElement('canvas');
@@ -606,7 +568,6 @@ function makeBambooCulmTexture(): THREE.CanvasTexture {
   const g = c.getContext('2d')!;
   const rand = mulberry32(9182);
 
-  // Cylindrical emerald-jade shading across X
   const cylGrad = g.createLinearGradient(0, 0, W, 0);
   cylGrad.addColorStop(0, '#0f3d1e');
   cylGrad.addColorStop(0.28, '#289e4c');
@@ -616,22 +577,17 @@ function makeBambooCulmTexture(): THREE.CanvasTexture {
   g.fillStyle = cylGrad;
   g.fillRect(0, 0, W, H);
 
-  // Subtle vertical bamboo fiber striations
   for (let i = 0; i < 60; i++) {
     const x = rand() * W;
     g.fillStyle = i % 2 === 0 ? 'rgba(210, 255, 190, 0.08)' : 'rgba(5, 25, 10, 0.12)';
     g.fillRect(x, 0, 1 + rand() * 1.5, H);
   }
 
-  // Distinct horizontal bamboo node joints ("節") every 42px
   for (let y = 28; y < H; y += 42) {
-    // Dark sheath shadow below node
     g.fillStyle = 'rgba(6, 24, 10, 0.78)';
     g.fillRect(0, y - 3, W, 4);
-    // Bright pale-green/ivory node ring ridge
     g.fillStyle = 'rgba(205, 250, 175, 0.88)';
     g.fillRect(0, y + 1, W, 3.5);
-    // Upper ring rim
     g.fillStyle = 'rgba(18, 62, 28, 0.65)';
     g.fillRect(0, y + 4.5, W, 2.5);
   }
@@ -643,7 +599,6 @@ function makeBambooCulmTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-/** Alpha-Tested Feather-Like Bamboo Leaf Sprays Texture (笹の葉・竹林の葉群テクスチャ). */
 function makeBambooFoliageTexture(): THREE.CanvasTexture {
   const W = 512, H = 512;
   const c = document.createElement('canvas');
@@ -653,14 +608,12 @@ function makeBambooFoliageTexture(): THREE.CanvasTexture {
 
   g.clearRect(0, 0, W, H);
 
-  // Draw 95 radiating clusters of sharp, lance-shaped bamboo leaves ("笹の葉")
   for (let cl = 0; cl < 95; cl++) {
     const cx = W * (0.12 + rand() * 0.76);
     const cy = H * (0.08 + rand() * 0.78);
     const baseAngle = (rand() - 0.5) * 1.4 + Math.PI * 0.5;
     const leafCount = 5 + Math.floor(rand() * 4);
 
-    // Thin twig stem
     g.strokeStyle = 'rgba(35, 95, 42, 0.85)';
     g.lineWidth = 2;
     g.beginPath();
@@ -699,10 +652,6 @@ function makeBambooFoliageTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-// ============================================================================
-// 2. Main Touge Course Geometry, Continuous Mountain Terrain & Landmark Builder
-// ============================================================================
-
 export function buildTougeCourse(road: THREE.Vector3[], opts: TougeBuildOptions): THREE.Group {
   const n = road.length;
   const half = opts.roadWidth / 2;
@@ -712,7 +661,7 @@ export function buildTougeCourse(road: THREE.Vector3[], opts: TougeBuildOptions)
 
   const at = (i: number): THREE.Vector3 => road[(i + n * 4) % n];
 
-  // 1. Frame vectors + Heavily Smoothed Normals (prevents wall folding/creasing on tight R=21.5m hairpins!)
+  // 急ヘアピン（R=21.5m）で擁壁や法面が折れ込まないよう、平滑化法線（sNx/sNz）も算出する
   const nx = new Float32Array(n), nz = new Float32Array(n), yaw = new Float32Array(n), curv = new Float32Array(n);
   const sNx = new Float32Array(n), sNz = new Float32Array(n);
   const arcs = new Float32Array(n + 1);
@@ -720,14 +669,13 @@ export function buildTougeCourse(road: THREE.Vector3[], opts: TougeBuildOptions)
   for (let i = 0; i < n; i++) {
     const a = at(i - 1), b = at(i + 1);
     const tx = b.x - a.x, tz = b.z - a.z, len = Math.hypot(tx, tz) || 1;
-    nx[i] = -tz / len; // +1 = driver's right (valley/cliff side on clockwise loop), -1 = driver's left (mountain side)
+    nx[i] = -tz / len; // +1 が進行方向右（谷側）、-1 が左（山側）
     nz[i] = tx / len;
     yaw[i] = Math.atan2(tx, tz);
     if (i > 0) arcs[i] = arcs[i - 1] + Math.hypot(road[i].x - road[i - 1].x, road[i].z - road[i - 1].z);
   }
   arcs[n] = arcs[n - 1] + Math.hypot(road[0].x - road[n - 1].x, road[0].z - road[n - 1].z);
 
-  // Smooth normal vectors over a +-14 sample window so wall & slope offsets never pinch or crease on tight R=21.5m hairpins
   for (let i = 0; i < n; i++) {
     let sx = 0, sz = 0;
     for (let d = -14; d <= 14; d++) {
@@ -742,10 +690,9 @@ export function buildTougeCourse(road: THREE.Vector3[], opts: TougeBuildOptions)
     let dyaw = yaw[(i + 4) % n] - yaw[(i - 4 + n) % n];
     while (dyaw > Math.PI) dyaw -= 2 * Math.PI;
     while (dyaw < -Math.PI) dyaw += 2 * Math.PI;
-    curv[i] = dyaw; // +ve = turning left, -ve = turning right
+    curv[i] = dyaw; // 正=左カーブ、負=右カーブ
   }
 
-  // 2. Detect discrete sharp corners in Zone 1 & Zone 2 for STRICT braking-zone deceleration strips & corner props
   const isSharp = road.map((_, i) => (zoneOf[i] === 1 || zoneOf[i] === 2) && Math.abs(curv[i]) > 0.13);
   const cornerRuns: CornerRun[] = [];
   let curRun: CornerRun | null = null;
@@ -765,11 +712,10 @@ export function buildTougeCourse(road: THREE.Vector3[], opts: TougeBuildOptions)
   }
   if (curRun && curRun.b - curRun.a >= 5) cornerRuns.push(curRun);
 
-  // Strict Deceleration Strip Mask: ONLY 18 samples (~36m) before turn-in up to 4 samples past the apex!
-  // Straightaways between corners stay 100% clean dark wet asphalt!
+  // コーナー進入手前約36m〜エイペックス直後のみ赤色減速帯を敷き、直線区間は通常アスファルトを保つ
   const decelMask = new Uint8Array(n);
   for (const run of cornerRuns) {
-    if (run.maxC < 0.16) continue; // Only medium-sharp to hairpin corners get red deceleration strips
+    if (run.maxC < 0.16) continue;
     const startK = Math.max(20, run.a - 18);
     const endK = Math.min(n - 10, run.peak + 4);
     for (let k = startK; k <= endK; k++) {
@@ -777,7 +723,6 @@ export function buildTougeCourse(road: THREE.Vector3[], opts: TougeBuildOptions)
     }
   }
 
-  /** Sweep cross-section segments along a subset of samples where `pred(k)` is true. */
   const sweepWhere = (
     segments: Segment[],
     pred: (k: number) => boolean,
@@ -827,9 +772,6 @@ export function buildTougeCourse(road: THREE.Vector3[], opts: TougeBuildOptions)
     return g;
   };
 
-  // -------------------------------------------------------------------------
-  // A. Road Surfaces: Normal Touge Asphalt vs Corner-Entry Deceleration Strips
-  // -------------------------------------------------------------------------
   const isHairpinSample = (k: number): boolean => decelMask[k] === 1;
   const normalSurfGeo = sweepWhere([[[-half, 0.03], [half, 0.03]]], (k) => !isHairpinSample(k), 16, true);
   const hairpinSurfGeo = sweepWhere([[[-half, 0.035], [half, 0.035]]], (k) => isHairpinSample(k), 14, true);
@@ -865,7 +807,7 @@ export function buildTougeCourse(road: THREE.Vector3[], opts: TougeBuildOptions)
   hairpinSurfMesh.frustumCulled = false;
   root.add(normalSurfMesh, hairpinSurfMesh);
 
-  // Continuous Deep Roadbed Sub-structure & Valley Embankment Skirt (seals road underside into the mountain terrain!)
+  // 路盤下を山肌地形へ繋いで隙間を塞ぐ（橋区間は独自の鋼桁を使うため除外）
   const bedGeo = sweepWhere(
     [
       [[-half - 0.55, 0.01], [-half - 3.8, -8.5]],
@@ -875,7 +817,7 @@ export function buildTougeCourse(road: THREE.Vector3[], opts: TougeBuildOptions)
       [[half + 0.35, 0.01], [half + 4.8, -3.6]],
       [[half + 4.8, -3.6], [half + 11.5, -14.0]],
     ],
-    (k) => zoneOf[k] !== 4, // Bridge has its own red steel girder deck
+    (k) => zoneOf[k] !== 4,
     16,
     false,
     true,
@@ -884,19 +826,12 @@ export function buildTougeCourse(road: THREE.Vector3[], opts: TougeBuildOptions)
   bedMesh.frustumCulled = false;
   root.add(bedMesh);
 
-  // -------------------------------------------------------------------------
-  // B. Continuous 3D Mountain Terrain Heightfield (Eliminates all void / 奈落 while staying strictly below the road!)
-  // -------------------------------------------------------------------------
   const { terrainMesh, sampleTerrainY } = buildMountainTerrain(road, sNx, sNz, zoneOf, half);
   root.add(terrainMesh);
 
-  // -------------------------------------------------------------------------
-  // C. Zones 0, 1, 2: Smooth Concrete Grid Crib Retaining Wall (法枠擁壁) + Forested Upper Bank + End Caps + Guardrail
-  // -------------------------------------------------------------------------
   const isOpenTouge = (k: number): boolean => zoneOf[k] === 0 || zoneOf[k] === 1 || zoneOf[k] === 2;
   const cribStartIdx = 36;
   const cribEndIdx = road.findIndex((_, i) => zoneOf[i] === 3) - 1;
-  // Scenic alcoves & historic stone masonry sections along the consecutive curves:
   const inShrineAlcove = (k: number): boolean => k >= 452 && k <= 476;
   const inChayaAlcove = (k: number): boolean => k >= 534 && k <= 560;
   const inStoneMasonryZone = (k: number): boolean =>
@@ -913,7 +848,7 @@ export function buildTougeCourse(road: THREE.Vector3[], opts: TougeBuildOptions)
     !inGeothermalAlcove(k);
 
   const cribTex = makeCribWallTexture();
-  // Use smoothed normals + compact lateral offset (-2.85m) so it NEVER folds on hairpins!
+  // ヘアピンでの折れ込みを防ぐため平滑化法線と控えめな横オフセット（-2.85m）を使う
   const cribWallGeo = sweepWhere(
     [
       [[-half - 0.32, -0.2], [-half - 0.58, 0.55]],
@@ -930,7 +865,6 @@ export function buildTougeCourse(road: THREE.Vector3[], opts: TougeBuildOptions)
   cribWallMesh.receiveShadow = true;
   cribWallMesh.frustumCulled = false;
 
-  // Mossy Japanese Castle-Style Stone Masonry Wall (野面積み石垣) in the Shrine & Bamboo Grove sections
   const stoneWallTex = makeStoneMasonryWallTexture();
   const stoneWallGeo = sweepWhere(
     [
@@ -949,7 +883,6 @@ export function buildTougeCourse(road: THREE.Vector3[], opts: TougeBuildOptions)
   stoneWallMesh.frustumCulled = false;
   root.add(stoneWallMesh);
 
-  // Forested upper mountain bank directly behind the crib wall (-2.8m .. -12.5m) ONLY where hasLeftCribWall is active
   const mountainBankGeo = sweepWhere(
     [
       [[-half - 2.8, 6.35], [-half - 7.2, 9.6]],
@@ -965,7 +898,6 @@ export function buildTougeCourse(road: THREE.Vector3[], opts: TougeBuildOptions)
   mountainBankMesh.frustumCulled = false;
   root.add(mountainBankMesh);
 
-  // Recessed mountain backdrop behind the scenic alcoves & stone masonry walls so alcoves are open and unobstructed
   const alcoveBackBankGeo = sweepWhere(
     [
       [[-half - 6.6, 4.4], [-half - 11.8, 8.8]],
@@ -980,8 +912,7 @@ export function buildTougeCourse(road: THREE.Vector3[], opts: TougeBuildOptions)
   alcoveBackBankMesh.frustumCulled = false;
   root.add(alcoveBackBankMesh);
 
-  // Road-level plaza floor + masonry back face for the Shrine / Chaya / Geothermal alcoves
-  // (their lanterns, stairs & yagura stand at road level, so the 2.2m pit down to the terrain must be filled)
+  // アルコーブ内の灯籠・階段・櫓は路面高に立つため、地形までの段差（2.2m）を石垣床で埋める
   const inLeftAlcove = (k: number): boolean => inShrineAlcove(k) || inChayaAlcove(k) || inGeothermalAlcove(k);
   const alcoveFloorGeo = sweepWhere(
     [
@@ -998,7 +929,7 @@ export function buildTougeCourse(road: THREE.Vector3[], opts: TougeBuildOptions)
   alcoveFloorMesh.frustumCulled = false;
   root.add(alcoveFloorMesh);
 
-  // Solid Concrete End-Cap Wing Walls at every transition boundary of hasLeftCribWall so wall edges are never open
+  // 法枠擁壁の途切れ目が中空に見えないよう境界に端壁を閉じる
   const cribCapGeos: THREE.BufferGeometry[] = [cribWallGeo];
   for (let k = cribStartIdx; k <= cribEndIdx; k++) {
     if (hasLeftCribWall(k) && (!hasLeftCribWall(k - 1) || !hasLeftCribWall(k + 1))) {
@@ -1012,7 +943,6 @@ export function buildTougeCourse(road: THREE.Vector3[], opts: TougeBuildOptions)
   }
   cribWallMesh.geometry = mergeGeometries(cribCapGeos);
 
-  // Rockfall wire mesh fence above the concrete crib wall (落石防止ネット)
   const netGeo = sweepWhere(
     [[[-half - 2.8, 6.35], [-half - 2.45, 8.3]]],
     hasLeftCribWall,
@@ -1026,8 +956,7 @@ export function buildTougeCourse(road: THREE.Vector3[], opts: TougeBuildOptions)
   );
   netMesh.frustumCulled = false;
 
-  // White Corrugated W-Beam Guardrail (白い波形ガードレール) + Support Posts along the right cliff shoulder
-  // Pullout bays: Overlook deck (254..298) & the Chaya teahouse plinth only (500..509) so the rail never stops short of a drop
+  // 展望デッキと茶屋土台の退避エリアのみ右ガードレールを切り欠く
   const inRightPulloutBay = (k: number): boolean => (k >= 254 && k <= 298) || (k >= 500 && k <= 509);
   const wBeam = (s: number): Segment[] => [
     [[s * (half + 0.18), 0.35], [s * (half + 0.18), 0.58]],
@@ -1041,8 +970,7 @@ export function buildTougeCourse(road: THREE.Vector3[], opts: TougeBuildOptions)
     16,
     false,
   );
-  // Left-side guardrail on the Zone 0 summit straights (start & finish) wherever no crib wall or parking apron
-  // (apron = 66m centred on idx 11 → idx -5.5..27.5) seals the 2.2m drop to the terrain
+  // 山頂直線で駐車場エプロン（idx 11 中心 66m）と法枠擁壁がない区間の左端段差をガードレールで塞ぐ
   const onSummitApron = (k: number): boolean => k <= 27 || k >= n - 5;
   const guardrailLeftGeo = sweepWhere(
     wBeam(-1),
@@ -1056,63 +984,33 @@ export function buildTougeCourse(road: THREE.Vector3[], opts: TougeBuildOptions)
   guardrailMesh.frustumCulled = false;
   root.add(cribWallMesh, netMesh, guardrailMesh);
 
-  // -------------------------------------------------------------------------
-  // D. Zone 0: Summit Start Area Landmarks (給水塔・自販機コーナー・展望駐車場)
-  // -------------------------------------------------------------------------
   const startGroup = buildSummitStartArea(road, nx, nz, yaw, half);
   root.add(startGroup);
 
-  // -------------------------------------------------------------------------
-  // E. Zone 1 & 2 Touge Props + 5 Distinct Curve-Section Scenery Variations!
-  // -------------------------------------------------------------------------
   const propsGroup = buildTougeRoadsideProps(road, nx, nz, yaw, zoneOf, half, cornerRuns);
   root.add(propsGroup);
   const curveSceneryGroup = buildCurveSectionSceneryVariations(road, nx, nz, sNx, sNz, yaw, half, sweepWhere);
   root.add(curveSceneryGroup);
 
-  // -------------------------------------------------------------------------
-  // F. Zone 3: Cliffside Concrete Snow Shed / Rock Shed (スノーシェッド・洞門 + Entrance/Exit Portal Caps)
-  // -------------------------------------------------------------------------
   const snowShedGroup = buildSnowShed(road, nx, nz, yaw, zoneOf, half, sweepWhere);
   root.add(snowShedGroup);
 
-  // -------------------------------------------------------------------------
-  // G. Zone 4: Vermilion Red Steel Arch Bridge & Onsen Resort Town Panorama (赤いアーチ鉄橋＆温泉街夜景)
-  // -------------------------------------------------------------------------
   const bridgeAndOnsenGroup = buildRedArchBridgeAndOnsenTown(road, nx, nz, yaw, zoneOf, half, sweepWhere, sampleTerrainY);
   root.add(bridgeAndOnsenGroup);
 
-  // -------------------------------------------------------------------------
-  // H. Zone 5: High-Speed Mountain Bypass Tunnel + Concrete Mountain Portals (坑門・白タイル壁・ジェットファン・非常口)
-  // -------------------------------------------------------------------------
   const tunnelGroup = buildMountainBypassTunnel(road, nx, nz, yaw, zoneOf, half, sweepWhere);
   root.add(tunnelGroup);
 
-  // -------------------------------------------------------------------------
-  // I. Warm Amber Sodium Streetlights (open & bridge) + Tunnel/Shed Light Pools
-  // -------------------------------------------------------------------------
   const lightsGroup = buildTougeStreetLights(road, nx, nz, yaw, zoneOf, opts.roadWidth);
   root.add(lightsGroup);
 
-  // -------------------------------------------------------------------------
-  // J. Multi-Biome Touge Forest (杉林 + ライトアップ紅葉・イチョウ並木 + 青竹林) planted on the 3D Terrain
-  // -------------------------------------------------------------------------
   const forestGroup = buildRealisticCedarForest(road, sNx, sNz, zoneOf, half, sampleTerrainY);
   root.add(forestGroup);
 
   return root;
 }
 
-// ============================================================================
-// 3. Continuous 3D Mountain Terrain Heightfield Builder
-// ============================================================================
-
-/**
- * Generates a continuous, C1-smooth 3D mountain terrain heightfield covering the entire touge & gorge world.
- * - Strictly stays below the road corridor (`baseRoadY - 2.2m`) within `half + 9.0m` of the road centerline so terrain
- *   triangles NEVER poke across the asphalt or block tunnel portals.
- * - Smoothly rises outside the corridor into the central Mount Tsukikage peak on the inside of the loop and carves the Onsen Gorge under the bridge.
- */
+/** コース全域の連続山岳地形を生成する。道路中心から half+9m 以内は常に路面下（-2.2m）に保ち、路面突き抜けや坑口閉塞を防ぐ */
 function buildMountainTerrain(
   road: THREE.Vector3[],
   sNx: Float32Array,
@@ -1136,7 +1034,7 @@ function buildMountainTerrain(
     let yWeighted = 0;
     let gorgeWeighted = 0;
 
-    // Sample every 2nd road point for smooth Gaussian elevation blending (zero discrete zone jumps!)
+    // ガウス重みで路面高を滑らかに補間しゾーン境界の段差をなくす
     for (let k = 0; k < n; k += 2) {
       const r = road[k];
       const dx = x - r.x, dz = z - r.z;
@@ -1160,37 +1058,31 @@ function buildMountainTerrain(
     const dBest = Math.sqrt(bestD2);
     const baseRoadY = wSum > 1e-4 ? yWeighted / wSum : rBest.y;
     const gorgeFactor = wSum > 1e-4 ? gorgeWeighted / wSum : 0;
-    const lat = (x - rBest.x) * sNx[bestK] + (z - rBest.z) * sNz[bestK]; // < 0: inside loop (mountain), > 0: outside (valley)
+    const lat = (x - rBest.x) * sNx[bestK] + (z - rBest.z) * sNz[bestK]; // 負=ループ内側（山側）、正=外側（谷側）
     const noise = fbm(x, z);
 
-    // Under the Red Arch Bridge (gorgeFactor > 0): carve the smooth Onsen River Gorge!
     const gorgeDrop = gorgeFactor * 22.0;
 
-    // Keep the heightfield strictly below the roadbed within `half + 9.0m` (15m) of the road centerline!
-    // This mathematically guarantees zero triangles ever poke through the road or block tunnel entrances.
     const safeCorridor = half + 9.0;
     if (dBest <= safeCorridor) {
       return baseRoadY - 2.2 - gorgeDrop;
     }
 
     const outDist = dBest - safeCorridor;
-    // Smooth C^1 rational ramp: 0 at outDist = 0, derivative = 0 at outDist = 0, approaching 1 smoothly!
+    // outDist=0 で値・傾きとも 0 の C1 連続ランプで安全帯から山肌へ繋ぐ
     const ramp = (outDist * outDist) / (outDist * outDist + 22.0 * 22.0);
 
     if (lat < 0) {
-      // Inside the loop (mountain side): climb smoothly up into Mount Tsukikage's central peak
       const centralPeakBoost = Math.max(0, 1 - Math.hypot(x - (-40), z - 45) / 360) * 44.0;
       const mountainRise = Math.min(58.0, outDist * 0.48) + centralPeakBoost;
       return baseRoadY - 2.2 - gorgeDrop + ramp * (mountainRise + noise * 0.65);
     }
 
-    // Outside the loop (valley side): drop into the forested valley, then rise into distant horizon mountains
     const valleyDrop = Math.min(24.0, outDist * 0.32);
     const horizonRise = Math.max(0, outDist - 75.0) * 0.48;
     return baseRoadY - 2.2 - gorgeDrop + ramp * (-valleyDrop + horizonRise + noise * 0.55);
   };
 
-  // Build a continuous 152 x 172 grid mesh (~6.8m cell size) covering X in [-560, 480], Z in [-640, 580]
   const NX = 152, NZ = 172;
   const minX = -560, maxX = 480;
   const minZ = -640, maxZ = 580;
@@ -1212,7 +1104,6 @@ function buildMountainTerrain(
     }
   }
 
-  // Vertex colors based on local slope (rocky cliff face vs dark mossy cedar forest floor)
   const stepX = (maxX - minX) / NX;
   const stepZ = (maxZ - minZ) / NZ;
   for (let j = 0; j <= NZ; j++) {
@@ -1257,11 +1148,6 @@ function buildMountainTerrain(
   return { terrainMesh, sampleTerrainY };
 }
 
-// ============================================================================
-// 4. Zone & Landmark Builders
-// ============================================================================
-
-/** Warm amber/orange sodium streetlights along open touge & bridge, plus road light pools inside snow shed & tunnel. */
 function buildTougeStreetLights(
   road: THREE.Vector3[],
   nx: Float32Array,
@@ -1347,7 +1233,6 @@ function buildTougeStreetLights(
   return group;
 }
 
-/** Procedural backlit front texture for retro Japanese mountain-pass vending machines. */
 function makeVendingMachineFrontTexture(headerColor: string, glowTint: string): THREE.CanvasTexture {
   const W = 128, H = 256;
   const c = document.createElement('canvas');
@@ -1355,7 +1240,6 @@ function makeVendingMachineFrontTexture(headerColor: string, glowTint: string): 
   c.height = H;
   const g = c.getContext('2d')!;
 
-  // Cabinet frame
   g.fillStyle = headerColor;
   g.fillRect(0, 0, W, H);
   g.fillStyle = '#ffffff';
@@ -1365,11 +1249,9 @@ function makeVendingMachineFrontTexture(headerColor: string, glowTint: string): 
   g.textAlign = 'center';
   g.fillText('COLD / HOT', W / 2, 23);
 
-  // Backlit drink display window
   g.fillStyle = glowTint;
   g.fillRect(10, 36, W - 20, 128);
 
-  // 3 shelves of colorful miniature drink cans & bottles
   const canColors = ['#e52420', '#1c78d8', '#22a855', '#f29c18', '#ffffff', '#6b3fa0'];
   for (let row = 0; row < 3; row++) {
     const sy = 44 + row * 40;
@@ -1378,13 +1260,11 @@ function makeVendingMachineFrontTexture(headerColor: string, glowTint: string): 
     for (let col = 0; col < 6; col++) {
       g.fillStyle = canColors[(row * 3 + col) % canColors.length];
       g.fillRect(16 + col * 16, sy + 4, 12, 22);
-      // Little red/blue temperature button light
       g.fillStyle = row === 2 ? '#ff4422' : '#22ccff';
       g.fillRect(18 + col * 16, sy + 29, 8, 3);
     }
   }
 
-  // Coin slot + illuminated pickup flap at bottom
   g.fillStyle = '#18222c';
   g.fillRect(10, 172, W - 20, 72);
   g.fillStyle = '#88e8ff';
@@ -1397,7 +1277,6 @@ function makeVendingMachineFrontTexture(headerColor: string, glowTint: string): 
   return tex;
 }
 
-/** Builds View 1: Summit Parking Apron, Cylindrical Steel Water Tower (給水塔), and 3 Glowing Vending Machines (自販機). */
 function buildSummitStartArea(
   road: THREE.Vector3[],
   nx: Float32Array,
@@ -1415,7 +1294,6 @@ function buildSummitStartArea(
     return new THREE.Vector3(r.x + nx[k] * lat + tx * fwd, r.y + dy, r.z + nz[k] * lat + tz * fwd);
   };
 
-  // 1. Observation Parking Lot Apron + Low Perimeter Wall on the left of the start line
   const apronGeo = new THREE.BoxGeometry(11.5, 1.2, 66);
   const apronPos = placeAt(11, -(half + 5.4), -0.58, 0);
   const apronMesh = new THREE.Mesh(apronGeo, new THREE.MeshStandardMaterial({ color: 0x242830, roughness: 0.65 }));
@@ -1432,8 +1310,6 @@ function buildSummitStartArea(
   backWall.rotation.y = yaw[11];
   group.add(backWall);
 
-  // 2. Iconic Cylindrical Steel Water Tower (給水塔) at sample 18, lat = -(half + 7.8)
-  // Proportioned so the entire cylindrical tank, conical cap, and 6-legged truss tower frame cleanly in View 1!
   const wtPos = placeAt(18, -(half + 7.8), 0, 0);
   const wtGroup = new THREE.Group();
   wtGroup.position.copy(wtPos);
@@ -1472,9 +1348,8 @@ function buildSummitStartArea(
   wtGroup.add(new THREE.Mesh(mergeGeometries(trussParts), steelMat));
   group.add(wtGroup);
 
-  // 3. 3 Retro Glowing Vending Machines (自販機コーナー) facing the road & starting car!
   const vmBasePos = placeAt(9, -(half + 4.1), 0, 0);
-  // Rotate by yaw - 0.65*PI so the front (+Z) of the vending machines faces toward the road (+nx,+nz) and starting car!
+  // 自販機前面（+Z）が道路とスタート車両の方を向く角度
   const vmYaw = yaw[9] - Math.PI * 0.65;
   const vmConfigs = [
     { body: 0xd8ece8, header: '#d42020', glow: '#e8feff' },
@@ -1534,7 +1409,6 @@ function buildSummitStartArea(
   return group;
 }
 
-/** Builds View 2 Roadside Props: Orange Convex Curve Mirrors, Yellow Warning Signs, Red/White Chevrons & Stone Jizo. */
 function buildTougeRoadsideProps(
   road: THREE.Vector3[],
   nx: Float32Array,
@@ -1570,7 +1444,6 @@ function buildTougeRoadsideProps(
     const outSide = leftTurn ? 1 : -1;
     const inSide = -outSide;
 
-    // 1. Orange Convex Curve Mirror (オレンジのカーブミラー) at entry & apex on the outside of the bend
     for (const idx of [Math.max(0, run.a + 2), run.peak]) {
       const r = road[idx], yw = yaw[idx];
       const lat = outSide * (half + 0.65);
@@ -1595,7 +1468,6 @@ function buildTougeRoadsideProps(
       mirrorFaces.push(face);
     }
 
-    // 2. Yellow Diamond Japanese Warning Sign ("急カーブ") before the corner
     const warnIdx = Math.max(4, run.a - 7);
     const rw = road[warnIdx], wYaw = yaw[warnIdx];
     const wLat = -(half + 0.65);
@@ -1609,7 +1481,6 @@ function buildTougeRoadsideProps(
     diamondGeo.translate(wx, rw.y + 2.25, wz);
     warnSigns.push(diamondGeo);
 
-    // 3. Red-and-White Chevron Boards + Inner Apex Stone Jizo Statue on sharp corners
     if (run.maxC > 0.15) {
       const count = 4;
       for (let k = 0; k < count; k++) {
@@ -1660,7 +1531,6 @@ function buildTougeRoadsideProps(
   return group;
 }
 
-/** Builds View 3 Part A: Cliffside Concrete Snow Shed / Rock Shed Gallery (スノーシェッド・洞門 + Mountain Cover & Portal Frames). */
 function buildSnowShed(
   road: THREE.Vector3[],
   nx: Float32Array,
@@ -1674,7 +1544,6 @@ function buildSnowShed(
   const n = road.length;
   const inShed = (k: number): boolean => zoneOf[k] === 3;
 
-  // Inner concrete mountain wall (-lat) + sloped thick roof slab embedding into the mountain slope (-lat - 5m) + valley fascia beam (+lat)
   const H = 6.2;
   const shedGeo = sweepWhere(
     [
@@ -1696,7 +1565,6 @@ function buildSnowShed(
   shedMesh.frustumCulled = false;
   group.add(shedMesh);
 
-  // Forested cliff overburden slope behind & above the Snow Shed roof (seals into the 3D mountain terrain!)
   const shedCliffGeo = sweepWhere(
     [
       [[-half - 5.2, H + 5.2], [-half - 9.5, H + 9.2]],
@@ -1714,7 +1582,6 @@ function buildSnowShed(
   shedCliffMesh.frustumCulled = false;
   group.add(shedCliffMesh);
 
-  // Yellow hazard stripe band along the inner Snow Shed wall
   const stripeGeo = sweepWhere(
     [[[-half - 0.44, 1.2], [-half - 0.44, 1.75]]],
     inShed,
@@ -1724,7 +1591,6 @@ function buildSnowShed(
   );
   group.add(new THREE.Mesh(stripeGeo, new THREE.MeshBasicMaterial({ color: 0xe5a800, side: THREE.DoubleSide })));
 
-  // Row of heavy rectangular concrete columns along the valley side (+lat) + Portal Frames at entry & exit
   const cols: THREE.BufferGeometry[] = [];
   const lamps: THREE.BufferGeometry[] = [];
   const UP = new THREE.Vector3(0, 1, 0);
@@ -1746,7 +1612,7 @@ function buildSnowShed(
     lamps.push(l);
   }
 
-  // Solid Portal Arch Frames at the entrance and exit of the Snow Shed so the gallery never starts abruptly in mid-air
+  // 洞門の出入口が宙に浮かないよう端部にポータル枠を設ける
   for (const endIdx of [shedIndices[0], shedIndices[shedIndices.length - 1]]) {
     if (endIdx === undefined) continue;
     const r = road[endIdx], q = new THREE.Quaternion().setFromAxisAngle(UP, yaw[endIdx]);
@@ -1772,7 +1638,6 @@ function buildSnowShed(
   return group;
 }
 
-/** Builds View 3 Part B: Vermilion Red Steel Arch Bridge (赤いアーチ鉄橋) & Panoramic Onsen Town in the Gorge Below. */
 function buildRedArchBridgeAndOnsenTown(
   road: THREE.Vector3[],
   nx: Float32Array,
@@ -1792,7 +1657,6 @@ function buildRedArchBridgeAndOnsenTown(
 
   const redSteelMat = new THREE.MeshStandardMaterial({ color: 0xb8281e, roughness: 0.55, metalness: 0.45, side: THREE.DoubleSide });
 
-  // 1. Vermilion-Red Bridge Deck Girders & Parapet Railings
   const girderGeo = sweepWhere(
     [
       [[-half - 0.9, 0.2], [-half - 0.9, -2.2]],
@@ -1809,7 +1673,6 @@ function buildRedArchBridgeAndOnsenTown(
   girderMesh.frustumCulled = false;
   group.add(girderMesh);
 
-  // 2. Monumental Smooth Parabolic Through-Arch Bridge Superstructure + Lower Arch Ribs
   if (indices.length > 4) {
     const m = indices.length;
     const archParts: THREE.BufferGeometry[] = [];
@@ -1875,8 +1738,6 @@ function buildRedArchBridgeAndOnsenTown(
     group.add(new THREE.Mesh(mergeGeometries(archParts), redSteelMat));
   }
 
-  // 3. Onsen Resort Town in the Gorge Flanking Both Sides of the Bridge
-  // Every Ryokan building sits cleanly ON TOP of `sampleTerrainY(bx, bz)` with a stone plinth, warm shoji facade, and Japanese gable roof!
   const onsenGroup = new THREE.Group();
   const rand = mulberry32(888);
   const plinths: THREE.BufferGeometry[] = [];
@@ -1888,7 +1749,6 @@ function buildRedArchBridgeAndOnsenTown(
   const steamPts: number[] = [];
   const UP = new THREE.Vector3(0, 1, 0);
 
-  // Procedural multi-story Ryokan timber & glowing shoji window lattice texture
   const ryokanCanvas = document.createElement('canvas');
   ryokanCanvas.width = 256;
   ryokanCanvas.height = 256;
@@ -1940,7 +1800,7 @@ function buildRedArchBridgeAndOnsenTown(
         const bz = r.z + nz[idx] * lat;
         const bw = 9.5 + rand() * 5.0, bd = 10.0 + rand() * 4.5, bh = 8.5 + (bCount % 3) * 2.8;
         const groundY = sampleTerrainY(bx, bz);
-        // Elevate Ryokan buildings so their warm shoji facades and tiered roofs frame both sides of the bridge
+        // 橋の両脇から屋根と障子が見える高さに底上げする
         const by = Math.max(groundY + 0.5, r.y - 9.0 + tier * 5.5);
 
         const plinth = new THREE.BoxGeometry(bw + 0.8, 9.0, bd + 0.8);
@@ -1953,7 +1813,6 @@ function buildRedArchBridgeAndOnsenTown(
         wall.translate(bx, by + bh / 2, bz);
         woodWalls.push(wall);
 
-        // Traditional Japanese overhanging eave + pitched kawara gable roof ridge
         const eave = new THREE.BoxGeometry(bw + 2.4, 0.8, bd + 2.4);
         eave.applyQuaternion(q);
         eave.translate(bx, by + bh + 0.4, bz);
@@ -2061,10 +1920,6 @@ function buildRedArchBridgeAndOnsenTown(
   return group;
 }
 
-/**
- * Builds View 4: High-Speed Mountain Bypass Tunnel + Monumental Concrete Mountain Portals (坑門・アーチ巻き立て・扁額・ウイング擁壁・山体尾根).
- * - Uses an exact `THREE.Shape` + `THREE.ExtrudeGeometry` portal collar matching the 8-vertex tunnel vault opening with zero intrusion!
- */
 function buildMountainBypassTunnel(
   road: THREE.Vector3[],
   nx: Float32Array,
@@ -2082,10 +1937,9 @@ function buildMountainBypassTunnel(
   for (let i = n - 1; i >= 0; i--) {
     if (zoneOf[i] === 5) { iEnd = i; break; }
   }
-  // Sweep tunnel interior strictly inside [iStart..iEnd] so no segment ever sticks out in front of the concrete portal collar!
+  // 坑門カラーから内側メッシュが突き出さないよう端の1サンプルを除外してスイープする
   const inTunnelInterior = (k: number): boolean => k >= iStart + 1 && k <= iEnd - 1;
 
-  // 1. Lower White Ceramic Tiled Sidewalls + Concrete Curbs
   const tileTex = makeTunnelTileTexture();
   const W = half + 0.55;
   const tileWallsGeo = sweepWhere(
@@ -2107,7 +1961,6 @@ function buildMountainBypassTunnel(
   tileWallsMesh.receiveShadow = true;
   tileWallsMesh.frustumCulled = false;
 
-  // 2. Arched Dark Concrete Tunnel Vault Ceiling (3.5m..7.1m crown)
   const vaultGeo = sweepWhere(
     [
       [[-W, 3.5], [-W + 1.3, 5.7]],
@@ -2127,7 +1980,6 @@ function buildMountainBypassTunnel(
   );
   vaultMesh.frustumCulled = false;
 
-  // 3. Continuous Forested Mountain Ridge Overburden burying the entire Tunnel (strictly above the 14.5m portal lintel!)
   const tunnelRidgeGeo = sweepWhere(
     [
       [[-38.0, -8.0], [-16.5, 14.2]],
@@ -2145,7 +1997,7 @@ function buildMountainBypassTunnel(
   const tunnelRidgeMesh = new THREE.Mesh(tunnelRidgeGeo, mountainCapMat);
   tunnelRidgeMesh.frustumCulled = false;
 
-  // 4. Twin Continuous Rows of Glowing Amber/Orange Sodium Tunnel Lights (inset by 2 samples from portals so they never poke out!)
+  // 坑門からはみ出さないよう両端2サンプル内側に収める
   const stripLightsGeo = sweepWhere(
     [
       [[-W + 1.15, 5.25], [-W + 1.45, 5.55]],
@@ -2163,7 +2015,6 @@ function buildMountainBypassTunnel(
   stripLightsMesh.frustumCulled = false;
   group.add(tileWallsMesh, vaultMesh, tunnelRidgeMesh, stripLightsMesh);
 
-  // 5. Monumental Concrete Tunnel Portals ( exact ExtrudeGeometry arch cutout + protruding arch ring + 扁額「月影第一隧道」 )
   const portalConcreteMat = new THREE.MeshStandardMaterial({
     color: 0x7e858e,
     emissive: 0x1e2228,
@@ -2179,8 +2030,7 @@ function buildMountainBypassTunnel(
   const portalSignMat = new THREE.MeshBasicMaterial({ map: makeTunnelPortalSignTexture('月影第一隧道', 'TSUKIKAGE BYPASS TUNNEL — 380m'), fog: false });
   const UP = new THREE.Vector3(0, 1, 0);
 
-  // Explicit 7-segment convex arch-frame prism builder between `innerPts` (exact 8-vertex tunnel vault contour)
-  // and `outerPts` from z0 to z1 — guarantees 100% open tunnel mouth with zero triangles ever crossing inside `innerPts`!
+  // トンネル断面外周のみを四角柱で組み、坑口開口部へ三角形が張り出すのを防ぐ
   const buildArchFrameGeo = (
     innerPts: [number, number][],
     outerPts: [number, number][],
@@ -2200,10 +2050,8 @@ function buildMountainBypassTunnel(
     for (let m = 0; m < innerPts.length - 1; m++) {
       const [ix0, iy0] = innerPts[m], [ix1, iy1] = innerPts[m + 1];
       const [ox0, oy0] = outerPts[m], [ox1, oy1] = outerPts[m + 1];
-      // Front face (z0) & Back face (z1)
       pushQuad(ix0, iy0, z0, ox0, oy0, z0, ox1, oy1, z0, ix1, iy1, z0);
       pushQuad(ix1, iy1, z1, ox1, oy1, z1, ox0, oy0, z1, ix0, iy0, z1);
-      // Inner arch reveal & outer perimeter wall
       pushQuad(ix0, iy0, z1, ix0, iy0, z0, ix1, iy1, z0, ix1, iy1, z1);
       pushQuad(ox1, oy1, z1, ox1, oy1, z0, ox0, oy0, z0, ox0, oy0, z1);
     }
@@ -2262,31 +2110,27 @@ function buildMountainBypassTunnel(
     pGroup.add(ringMesh);
 
     for (const side of [-1, 1]) {
-      // Flared 35-deg concrete wing retaining walls (ウイング擁壁) embedding into the mountainside
       const wing = new THREE.Mesh(new THREE.BoxGeometry(14.0, 12.5, 2.6), portalConcreteMat);
       wing.position.set(side * (W + 10.5), 4.8, -3.6);
       wing.rotation.y = -side * 0.52;
       pGroup.add(wing);
 
-      // Wide forested mountain flank behind each wing wall (eliminates any sky gap beside the portal!)
+      // 坑門脇に空の隙間ができないよう山体側面で塞ぐ
       const flank = new THREE.Mesh(new THREE.BoxGeometry(26.0, 26.0, 16.0), mountainCapMat);
       flank.position.set(side * (W + 20.5), 8.5, 4.5);
       flank.rotation.z = -side * 0.28;
       pGroup.add(flank);
     }
 
-    // Decorative concrete portal cornice ledge at top of headwall
     const cornice = new THREE.Mesh(new THREE.BoxGeometry(33.6, 1.0, 6.2), archRingMat);
     cornice.position.set(0, 14.5, 0.2);
     pGroup.add(cornice);
 
-    // Traditional Japanese Tunnel Nameplate (扁額「月影第一隧道」) resting cleanly above the 8.05m protruding arch collar
     const signBoard = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 1.72), portalSignMat);
     signBoard.position.set(0, 8.95, -2.52);
     signBoard.rotation.y = Math.PI;
     pGroup.add(signBoard);
 
-    // Broad forested mountain headwall sitting strictly ON TOP of the 14.5m cornice (y = 14.4m .. 30.4m)
     const headwallCap = new THREE.Mesh(new THREE.BoxGeometry(56.0, 16.0, 14.0), mountainCapMat);
     headwallCap.position.set(0, 22.4, 4.8);
     pGroup.add(headwallCap);
@@ -2294,7 +2138,6 @@ function buildMountainBypassTunnel(
     group.add(pGroup);
   }
 
-  // 6. Ceiling Twin Jet Fan Turbines, Green Emergency Exit Signs & Sidewall Orange Reflectors
   const jetFans: THREE.BufferGeometry[] = [];
   const reflectors: THREE.BufferGeometry[] = [];
   const exitSigns: THREE.BufferGeometry[] = [];
@@ -2345,14 +2188,6 @@ function buildMountainBypassTunnel(
   return group;
 }
 
-/**
- * Builds 5 Distinct Scenic Variations across the Consecutive Curves Section (Zone 1 & Zone 2: idx = 180..865):
- * 1. Zone 1 Upper Ridge (idx = 200..310): 44m Red/White Microwave Relay Tower + Cliffside Night Panorama Overlook Deck & Spectator Cars
- * 2. Zone 2A S-Curves (idx = 375..580): Vermilion Shinto Shrine O-Torii Gate & Stone Lanterns + Roadside Touge Chaya Teahouses & Red Paper Lanterns
- * 3. Zone 2B Hairpin #1 (idx = 595..658): Drift Spectator Gallery Turnout & Tire Barriers
- * 4. Zone 2B Hairpin #2 (idx = 716..766): Bamboo Grove Lanterns & Uplights
- * 5. Zone 2B Hairpin #3 (idx = 772..855): Jigokudani Geothermal Hot-Spring Source Yagura Towers, Overhead Steam Pipeline & Onsen Welcome Arch
- */
 function buildCurveSectionSceneryVariations(
   road: THREE.Vector3[],
   nx: Float32Array,
@@ -2374,7 +2209,6 @@ function buildCurveSectionSceneryVariations(
     return new THREE.Vector3(r.x + N * lat + tx * fwd, r.y + dy, r.z + Z * lat + tz * fwd);
   };
 
-  // Shared geometry accumulators for fast batch rendering
   const vermilionParts: THREE.BufferGeometry[] = [];
   const darkWoodParts: THREE.BufferGeometry[] = [];
   const stoneParts: THREE.BufferGeometry[] = [];
@@ -2391,7 +2225,6 @@ function buildCurveSectionSceneryVariations(
   const warmLanternPts: number[] = [];
   const steamPlumePts: number[] = [];
 
-  // Helper to spawn a parked JDM Spectator Car with glowing headlights, red tailbar, amber hazards & underglow
   const carBodyColors = [0xf2f6fa, 0xf5b800, 0x1888e8, 0xd82228, 0x22c866, 0x9838e8];
   const carBodyParts: THREE.BufferGeometry[][] = carBodyColors.map(() => []);
   const addSpectatorCar = (pos: THREE.Vector3, carYaw: number, colorIdx: number) => {
@@ -2412,12 +2245,7 @@ function buildCurveSectionSceneryVariations(
     warmLanternPts.push(pos.x + Math.sin(carYaw) * 2.6, pos.y + 0.7, pos.z + Math.cos(carYaw) * 2.6);
   };
 
-  // =========================================================================
-  // 1. ZONE 1 UPPER RIDGE (idx = 205..310):
-  //    46m Red/White Microwave Relay Towers + Cliffside Night Panorama Overlook Deck
-  // =========================================================================
   {
-    // 1A. 46m Red-and-White Steel Lattice Microwave Relay Towers on the ridge peaks (idx = 212 & idx = 276)
     const buildMicrowaveRelayTower = (towerIdx: number, latOff: number, baseDy: number) => {
       const tBase = placeAt(towerIdx, latOff, baseDy, 0, true);
       const tiers = 7;
@@ -2428,13 +2256,11 @@ function buildCurveSectionSceneryVariations(
         const y0 = t * tierH;
         const targetArr = t % 2 === 0 ? redSteelParts : whiteSteelParts;
 
-        // Horizontal perimeter frame at top of tier
         const ring = new THREE.CylinderGeometry(r1, r1, 0.36, 4);
         ring.rotateY(Math.PI / 4);
         ring.translate(tBase.x, tBase.y + y0 + tierH, tBase.z);
         targetArr.push(ring);
 
-        // 4 corner lattice legs
         for (let c = 0; c < 4; c++) {
           const a = (c + 0.5) * (Math.PI / 2);
           const leg = new THREE.CylinderGeometry(0.18, 0.24, tierH + 0.3, 6);
@@ -2455,7 +2281,6 @@ function buildCurveSectionSceneryVariations(
           }
         }
       }
-      // Spire & 4 white parabolic microwave relay dishes
       const spire = new THREE.CylinderGeometry(0.08, 0.25, 8.5, 8);
       spire.translate(tBase.x, tBase.y + tiers * tierH + 4.2, tBase.z);
       redSteelParts.push(spire);
@@ -2474,7 +2299,6 @@ function buildCurveSectionSceneryVariations(
     buildMicrowaveRelayTower(264, half + 11.8, -1.5);
     buildMicrowaveRelayTower(276, -(half + 12.8), 4.2);
 
-    // 1B. Cliffside Cantilevered Night Panorama Overlook Deck (idx = 252..302, +lat cliff side)
     for (let k = 254; k <= 300; k += 6) {
       const pDeck = placeAt(k, half + 4.8, -0.28, 0, true);
       const q = new THREE.Quaternion().setFromAxisAngle(UP, yaw[k]);
@@ -2489,25 +2313,18 @@ function buildCurveSectionSceneryVariations(
       strut.translate(pDeck.x + sNx[k] * 2.2, pDeck.y - 5.2, pDeck.z + sNz[k] * 2.2);
       concreteParts.push(strut);
 
-      // Glowing cyan observation deck bollard post & outer safety rail
       const bollard = new THREE.CylinderGeometry(0.16, 0.18, 1.35, 8);
       bollard.translate(pDeck.x + sNx[k] * 4.1, pDeck.y + 1.0, pDeck.z + sNz[k] * 4.1);
       cyanGlowParts.push(bollard);
     }
 
-    // 4 Parked Spectator Cars at the Overlook Pullout Bay (unobstructed by guardrail!)
     [258, 268, 280, 292].forEach((k, idx) => {
       const cPos = placeAt(k, half + 3.6, 0.08, 0, true);
       addSpectatorCar(cPos, yaw[k] - Math.PI * 0.62, idx);
     });
   }
 
-  // =========================================================================
-  // 2. ZONE 2A S-CURVES (idx = 375..580):
-  //    Vermilion Shinto Shrine O-Torii Gate, Stone Toro Lanterns & Touge Chaya Teahouses
-  // =========================================================================
   {
-    // 2A-1. Spanning Roadside Vermilion O-Torii Gate (参道一の鳥居) at idx = 446
     const buildToriiGate = (center: THREE.Vector3, gateYaw: number, spanW: number, pillarH: number) => {
       const rCol = 0.52;
       for (const side of [-1, 1]) {
@@ -2522,7 +2339,6 @@ function buildCurveSectionSceneryVariations(
         stoneParts.push(basePed);
       }
 
-      // Upper Kasagi (笠木) & Nuki (貫) crossbeams
       const kasagi = new THREE.BoxGeometry(spanW + 4.8, 0.78, 1.15);
       kasagi.translate(0, pillarH - 0.15, 0);
       kasagi.applyMatrix4(new THREE.Matrix4().compose(center, new THREE.Quaternion().setFromAxisAngle(UP, gateYaw), new THREE.Vector3(1, 1, 1)));
@@ -2539,10 +2355,8 @@ function buildCurveSectionSceneryVariations(
       vermilionParts.push(nuki);
     };
 
-    // Spanning First O-Torii Gate over the road at idx = 446 (clear width = 14.4m, height = 8.8m)
     buildToriiGate(road[446], yaw[446], (half + 2.4) * 2, 8.8);
 
-    // Second Inner Shrine Torii + Stone Stairway climbing the left mountain alcove at idx = 463
     const shrineAlcovePos = placeAt(463, -(half + 6.8), 0.5, 0, true);
     buildToriiGate(shrineAlcovePos, yaw[463] - Math.PI * 0.5, 6.8, 6.8);
     for (let st = 0; st < 6; st++) {
@@ -2553,7 +2367,6 @@ function buildCurveSectionSceneryVariations(
       stoneParts.push(step);
     }
 
-    // 14 Glowing Stone Toro Lanterns (石灯籠) lining the S-Curves (idx = 440..490)
     for (let k = 440; k <= 490; k += 6) {
       for (const side of [-1, 1]) {
         const lat = side * (half + (side === -1 && k >= 452 && k <= 476 ? 3.2 : 1.15));
@@ -2571,7 +2384,6 @@ function buildCurveSectionSceneryVariations(
       }
     }
 
-    // 2A-2. Traditional Roadside Touge Chaya Teahouses (峠の茶屋「月影庵」) at idx = 505 (+lat) & idx = 546 (-lat alcove)
     const buildChayaTeahouse = (idx: number, side: number) => {
       const basePos = placeAt(idx, side * (half + 6.4), -0.2, 0, true);
       const cYaw = yaw[idx] + (side === 1 ? -Math.PI * 0.5 : Math.PI * 0.5);
@@ -2595,13 +2407,11 @@ function buildCurveSectionSceneryVariations(
       ridge.translate(basePos.x, basePos.y + 5.8, basePos.z);
       darkRoofParts.push(roof, ridge);
 
-      // Glowing Shoji Front & Side Windows protruding slightly outside body so they glow warmly
       const shoji = new THREE.BoxGeometry(14.0, 2.7, 7.35);
       shoji.applyQuaternion(q);
       shoji.translate(basePos.x, basePos.y + 1.95, basePos.z);
       warmGlowParts.push(shoji);
 
-      // Row of 7 Glowing Red Paper Chochin Lanterns (赤提灯) + 2 Outdoor Nodate Parasols (野点傘) & Red Benches (床几)
       for (let m = -3; m <= 3; m++) {
         const lPos = placeAt(idx, side * (half + 2.5), 3.45, m * 2.1, true);
         const chochin = new THREE.SphereGeometry(0.38, 10, 8);
@@ -2628,7 +2438,6 @@ function buildCurveSectionSceneryVariations(
     buildChayaTeahouse(505, 1);
     buildChayaTeahouse(546, -1);
 
-    // Warm Crimson & Gold Ground Uplight Pools illuminating the Autumn Momiji & Ginkgo Trees (idx = 375..580)
     const upTex = glowTexture();
     const goldPools: THREE.BufferGeometry[] = [];
     const crimsonPools: THREE.BufferGeometry[] = [];
@@ -2653,12 +2462,7 @@ function buildCurveSectionSceneryVariations(
     }
   }
 
-  // =========================================================================
-  // 3. ZONE 2B HAIRPIN #1 (idx = 594..658):
-  //    Drift Spectator Gallery Turnout & Tire Barriers
-  // =========================================================================
   {
-    // Red/White Tire Barriers & 5 Parked Drift Spectator Cars along Hairpin #1 (idx = 606..654)
     for (let k = 604; k <= 656; k += 2) {
       const tPos = placeAt(k, half + 0.85, 0.45, 0, true);
       const tireStack = new THREE.CylinderGeometry(0.48, 0.48, 0.95, 10);
@@ -2676,14 +2480,9 @@ function buildCurveSectionSceneryVariations(
     });
   }
 
-  // =========================================================================
-  // 4. ZONE 2B HAIRPIN #2 (idx = 716..768):
-  //    Bamboo Grove Lanterns (竹灯籠)
-  // =========================================================================
   {
     const mossyRockParts: THREE.BufferGeometry[] = [];
 
-    // Glowing Cut-Bamboo Footlight Lanterns (竹灯籠), Mossy Garden Stones & Emerald Uplight Pools along the Bamboo Grove (idx = 720..766)
     const upTex = glowTexture();
     const bambooPoolsLeft: THREE.BufferGeometry[] = [];
     const bambooPoolsRight: THREE.BufferGeometry[] = [];
@@ -2694,7 +2493,6 @@ function buildCurveSectionSceneryVariations(
         const lat = side * (half + (side === -1 ? 2.15 : 1.75));
         const lPos = placeAt(k, lat, baseDy, 0, true);
 
-        // Dark stone base & mossy garden boulder next to the bamboo lantern (竹灯籠の台石・苔石)
         const basePad = new THREE.CylinderGeometry(0.24, 0.28, 0.18, 8);
         basePad.translate(lPos.x, lPos.y + 0.09, lPos.z);
         stoneParts.push(basePad);
@@ -2704,7 +2502,6 @@ function buildCurveSectionSceneryVariations(
         mossBoulder.translate(lPos.x + side * 0.45, lPos.y + 0.18, lPos.z + 0.35);
         mossyRockParts.push(mossBoulder);
 
-        // Deep emerald bamboo outer cylinder (竹灯籠の外筒) + warm glowing inner candle window
         const outerTube = new THREE.CylinderGeometry(0.15, 0.16, 0.92, 8);
         outerTube.translate(lPos.x, lPos.y + 0.54, lPos.z);
         bambooSleeveParts.push(outerTube);
@@ -2750,12 +2547,7 @@ function buildCurveSectionSceneryVariations(
     }
   }
 
-  // =========================================================================
-  // 5. ZONE 2B HAIRPIN #3 (idx = 768..855):
-  //    Jigokudani Geothermal Hot-Spring Source Yagura Towers, Steam Pipelines & Text-Free Traditional Onsen Gate
-  // =========================================================================
   {
-    // 5A. 5 Traditional Wooden Hot-Spring Source Yagura Towers (源泉櫓・湯畑) with rising sulfur steam plumes
     for (const [yIdx, side, latDist] of [
       [774, 1, half + 5.8],
       [780, -1, half + 5.4],
@@ -2787,7 +2579,6 @@ function buildCurveSectionSceneryVariations(
       }
     }
 
-    // 5B. Roadside Silver Insulated Geothermal Hot-Water Pipelines (idx = 768..838) + Twin Overhead Pipe Bridges at idx = 772 & 796
     const pipeGeo = sweepWhere(
       [
         [[half + 1.35, 1.4], [half + 1.85, 1.9]],
@@ -2817,7 +2608,6 @@ function buildCurveSectionSceneryVariations(
       }
     }
 
-    // 5C. Text-Free Traditional Japanese Onsen Town Vermilion Gate (温泉街の朱塗り太鼓門・反り瓦屋根・赤提灯7連) at idx = 846
     const wCenter = road[846], wYaw = yaw[846], wQ = new THREE.Quaternion().setFromAxisAngle(UP, wYaw);
     const wSpan = (half + 2.0) * 2;
     const wH = 6.8;
@@ -2825,7 +2615,6 @@ function buildCurveSectionSceneryVariations(
       const cx = wCenter.x + nx[846] * side * (wSpan * 0.5);
       const cz = wCenter.z + nz[846] * side * (wSpan * 0.5);
 
-      // Main vermilion pillar + stone foundation plinth (礎石)
       const plinth = new THREE.CylinderGeometry(0.68, 0.78, 1.1, 12);
       plinth.translate(cx, wCenter.y + 0.55, cz);
       stoneParts.push(plinth);
@@ -2834,7 +2623,6 @@ function buildCurveSectionSceneryVariations(
       col.translate(cx, wCenter.y + (wH + 1.4) * 0.5, cz);
       vermilionParts.push(col);
 
-      // Fore & aft auxiliary wooden pillars (控柱)
       for (const fOff of [-1.15, 1.15]) {
         const subPos = placeAt(846, side * (wSpan * 0.5), 0, fOff);
         const subCol = new THREE.CylinderGeometry(0.26, 0.3, wH + 0.4, 10);
@@ -2843,7 +2631,6 @@ function buildCurveSectionSceneryVariations(
       }
     }
 
-    // Lower Nuki tie-beam (貫) & Upper Kasagi lintel beam (冠木) with traditional vertical struts (束) & bracket blocks (斗栱)
     const lowerBeam = new THREE.BoxGeometry(wSpan + 3.2, 0.52, 0.68);
     lowerBeam.applyQuaternion(wQ);
     lowerBeam.translate(wCenter.x, wCenter.y + wH - 0.35, wCenter.z);
@@ -2862,7 +2649,6 @@ function buildCurveSectionSceneryVariations(
       darkWoodParts.push(strut);
     }
 
-    // Layered Traditional Dark-Tiled Roof (反り瓦屋根・垂木・棟飾り)
     const lowerRoof = new THREE.BoxGeometry(wSpan + 5.4, 0.48, 2.2);
     lowerRoof.applyQuaternion(wQ);
     lowerRoof.translate(wCenter.x, wCenter.y + wH + 1.52, wCenter.z);
@@ -2871,7 +2657,6 @@ function buildCurveSectionSceneryVariations(
     upperRoof.translate(wCenter.x, wCenter.y + wH + 2.02, wCenter.z);
     darkRoofParts.push(lowerRoof, upperRoof);
 
-    // Copper-gold ridge beam (大棟) & eaves fascia trim so the traditional roof silhouette stands out against the night sky
     const ridgeCrest = new THREE.BoxGeometry(wSpan + 3.8, 0.22, 0.36);
     ridgeCrest.applyQuaternion(wQ);
     ridgeCrest.translate(wCenter.x, wCenter.y + wH + 2.38, wCenter.z);
@@ -2880,7 +2665,6 @@ function buildCurveSectionSceneryVariations(
     eavesTrim.translate(wCenter.x, wCenter.y + wH + 1.26, wCenter.z);
     yellowHazardParts.push(ridgeCrest, eavesTrim);
 
-    // Golden Onigawara ridge-end ornaments (金色の鬼瓦・棟飾り)
     for (const side of [-1, 1]) {
       const oPos = placeAt(846, side * ((wSpan + 3.6) * 0.5), wH + 2.52, 0);
       const ornament = new THREE.BoxGeometry(0.48, 0.62, 0.68);
@@ -2889,7 +2673,6 @@ function buildCurveSectionSceneryVariations(
       yellowHazardParts.push(ornament);
     }
 
-    // Full Row of 7 Glowing Red Paper Chochin Lanterns (赤提灯7連 + 上下黒枠) hanging beneath the Nuki tie-beam
     for (let m = -3; m <= 3; m++) {
       const lPos = placeAt(846, m * 1.95, wH - 1.25, 0);
       const chochin = new THREE.SphereGeometry(0.42, 12, 10);
@@ -2908,7 +2691,6 @@ function buildCurveSectionSceneryVariations(
     }
   }
 
-  // Merge batch geometries by material
   if (vermilionParts.length) {
     group.add(new THREE.Mesh(mergeGeometries(vermilionParts), new THREE.MeshStandardMaterial({ color: 0xd42418, emissive: 0x2c0604, roughness: 0.48 })));
   }
@@ -2979,12 +2761,6 @@ function buildCurveSectionSceneryVariations(
   return group;
 }
 
-/**
- * Builds Multi-Biome Touge Forest:
- * 1. Deep Evergreen Japanese Cedar Forest (スギ林) in normal sections
- * 2. Illuminated Crimson Momiji Maple (紅葉) & Golden Ginkgo (イチョウ並木) in the S-Curves (idx = 365..585)
- * 3. High-Detail Segmented Emerald Moso Bamboo Grove (孟宗竹の青竹林：節付き竹幹クラスター＋笹の葉キャノピー) (idx = 716..768)
- */
 function buildRealisticCedarForest(
   road: THREE.Vector3[],
   sNx: Float32Array,
@@ -2997,11 +2773,9 @@ function buildRealisticCedarForest(
   const n = road.length;
   const rand = mulberry32(515);
 
-  // 1. Cedar / Autumn Bark Trunk Geometry (buried 1.5m into ground up to 10.5m)
   const trunkGeo = new THREE.CylinderGeometry(0.11, 0.32, 12.0, 6);
   trunkGeo.translate(0, 4.5, 0);
 
-  // 2. Multi-Plane Crossed Foliage Canopy Geometry for Cedar & Autumn Trees (3 vertical star planes at 0°, 60°, 120°)
   const foliagePlanes: THREE.BufferGeometry[] = [];
   for (let a = 0; a < 3; a++) {
     const p = new THREE.PlaneGeometry(6.4, 15.2);
@@ -3011,7 +2785,6 @@ function buildRealisticCedarForest(
   }
   const foliageGeo = mergeGeometries(foliagePlanes);
 
-  // 3. High-Detail 9-Culm Segmented Moso Bamboo Cluster Geometry (孟宗竹の幹・節リング・自然な傾き)
   const bambooClusterParts: THREE.BufferGeometry[] = [];
   const culmSpecs = [
     { bx: 0.0, bz: 0.0, bh: 14.8, r: 0.095, rx: 0.02, rz: -0.02 },
@@ -3026,7 +2799,7 @@ function buildRealisticCedarForest(
   ];
   for (const cs of culmSpecs) {
     const stalk = new THREE.CylinderGeometry(cs.r * 0.72, cs.r, cs.bh, 8, 1, false);
-    // Scale V coordinate so bamboo node rings repeat every ~0.48m along the 14m stalk
+    // 約0.48m間隔で竹の節が並ぶようV座標を拡大
     const uvAttr = stalk.attributes.uv as THREE.BufferAttribute;
     for (let u = 0; u < uvAttr.count; u++) {
       uvAttr.setY(u, uvAttr.getY(u) * 3.2);
@@ -3037,7 +2810,6 @@ function buildRealisticCedarForest(
     stalk.translate(cs.bx, 0, cs.bz);
     bambooClusterParts.push(stalk);
 
-    // Physical 3D raised node rings (竹の節) along the lower 6.5m of each culm for crisp 3D silhouette detail
     for (let ny = 0.8; ny <= 6.2; ny += 0.9) {
       const nodeRing = new THREE.CylinderGeometry(cs.r * 1.08, cs.r * 1.08, 0.055, 8);
       nodeRing.translate(0, ny, 0);
@@ -3049,7 +2821,7 @@ function buildRealisticCedarForest(
   }
   const bambooStalkGeo = mergeGeometries(bambooClusterParts);
 
-  // 4. Upper-Canopy Lance-Shaped Bamboo Leaf Sprays Geometry (y = 5.8m..14.8m so lower culms & nodes stay clearly visible!)
+  // 下部の竹幹と節が見えるよう葉群は高さ 5.8m〜14.8m の上部のみに配置
   const bambooLeafPlanes: THREE.BufferGeometry[] = [];
   for (let a = 0; a < 3; a++) {
     const p = new THREE.PlaneGeometry(5.6, 8.8);
@@ -3065,10 +2837,9 @@ function buildRealisticCedarForest(
   const bambooMatrices: THREE.Matrix4[] = [];
   const dummy = new THREE.Object3D();
 
-  // Helper to check if a candidate tree position (tx, tz) is safely outside the road & walls everywhere
   const isClearOfRoad = (tx: number, tz: number, minClearance: number): boolean => {
     for (let k = 0; k < n; k += 2) {
-      if (zoneOf[k] === 5) continue; // Trees CAN grow on top of the mountain ridge above the tunnel!
+      if (zoneOf[k] === 5) continue; // トンネル区間は山体屋根の上に植樹できるため除外
       const dx = tx - road[k].x, dz = tz - road[k].z;
       if (dx * dx + dz * dz < minClearance * minClearance) return false;
     }
@@ -3077,14 +2848,14 @@ function buildRealisticCedarForest(
 
   for (let i = 0; i < n; i += 2) {
     const z = zoneOf[i];
-    if (z === 4) continue; // Keep the Onsen Gorge around the Red Arch Bridge open for the Ryokan view
+    if (z === 4) continue; // 橋周辺の温泉街景観を遮らないよう植樹しない
     const r = road[i];
     const inParkingBay = z === 0 && i < 36;
     const inAutumnZone = i >= 365 && i <= 585;
     const inBambooZone = i >= 716 && i <= 768;
 
     for (const side of [-1, 1]) {
-      // Keep immediate roadside clear where scenic decks, teahouses, or spectator bays sit
+      // 展望デッキ・茶屋・観戦エリアの路肩最前列は植樹しない
       const inScenicLandmark =
         (side === 1 && i >= 250 && i <= 306) ||
         (side === -1 && i >= 452 && i <= 476) ||
@@ -3093,7 +2864,6 @@ function buildRealisticCedarForest(
         (side === 1 && i >= 604 && i <= 656) ||
         (i >= 772 && i <= 832);
 
-      // In the Bamboo Grove (716..768), plant a dense roadside row of bamboo culms right along the stone wall & right shoulder!
       if (inBambooZone) {
         for (const bRow of [0, 1]) {
           const latDist = side === -1

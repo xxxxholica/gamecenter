@@ -2,7 +2,6 @@
 //   レバー/WASD: ボタンを選ぶ / A・Enter: 決定 / B・Backspace: 戻る
 import { PadEdge, startPadLoop } from '../arcadePad';
 
-/** props 付きで要素を作る小さな DOM ヘルパー。 */
 export function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
   props: Partial<HTMLElementTagNameMap[K]> & { cls?: string } = {},
@@ -16,7 +15,6 @@ export function el<K extends keyof HTMLElementTagNameMap>(
 }
 
 export interface ButtonCardNavOptions {
-  /** 操作対象のボタンを含むカード。 */
   getCard: () => HTMLElement | null;
   /** false の間は入力を無視する(非表示中・他の画面が操作を受け持つ間)。 */
   isActive: () => boolean;
@@ -59,7 +57,6 @@ export class ButtonCardNav {
       else if (p.any(0)) b[this.focus]?.click();
       else if (p.any(1)) this.opts.onBack();
     });
-    // キーボード: WASD でボタンを選ぶ / Enter で決定 / Backspace で戻る
     const armAt = performance.now() + 150;
     this.keyHandler = (e: KeyboardEvent) => {
       if (!this.opts.isActive() || performance.now() < armAt) return;

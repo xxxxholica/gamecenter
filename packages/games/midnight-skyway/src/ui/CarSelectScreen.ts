@@ -32,7 +32,6 @@ interface CarCardData {
   sub: string;
   gauges: GaugeData[];
   specMain: string;
-  /** 特性の文の頭に付けるアイコン */
   specIcon: string;
 }
 
@@ -176,7 +175,6 @@ export class CarSelectScreen {
     this.container.querySelector('#cs-btn-next')?.addEventListener('click', () => this.events.onNext());
   }
 
-  /** オンライン対戦の待機中の表示にする(決定ボタンを隠し、戻るは「退出」)。 */
   public setOnlineMode(on: boolean): void {
     this.onlineMode = on;
     const back = this.container.querySelector<HTMLElement>('#cs-btn-back');
@@ -224,7 +222,6 @@ export class CarSelectScreen {
     this.emitPick();
   }
 
-  /** 選択中の色が他の参加者と被っていたら、空いている次の色へ進める。 */
   private skipTakenColor(carType: CarType): void {
     if (!this.onlineMode) return;
     const colors = this.getColorsForCar(carType);
@@ -275,12 +272,10 @@ export class CarSelectScreen {
   }
 
   public updateSpecs(_specs: CarSpecs): void {
-    // Preserved for compatibility
+    // 呼び出し元の互換性維持のため残している
   }
 
-  // ==========================================
-  // Gamepad (レバー: マシン選択 / X・Y・LB・RB: 色変更 / A・START: 決定 / B: 戻る)
-  // ==========================================
+  // パッド操作: レバーで車種選択、X/Y/LB/RB(2-5)で色変更、A(0)で決定、B(1)で戻る
   private handlePad(p: PadPress): void {
     if (p.up || p.left) this.selectPrevCar();
     else if (p.down || p.right) this.selectNextCar();

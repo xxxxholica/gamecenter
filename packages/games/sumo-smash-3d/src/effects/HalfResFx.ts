@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { FX_LAYER, type ExplosionFx } from './ExplosionFx';
 
-const COMPOSITE_VERT = /* glsl */ `
+const COMPOSITE_VERT = `
   varying vec2 vUv;
   void main() {
     vUv = uv;
@@ -10,7 +10,7 @@ const COMPOSITE_VERT = /* glsl */ `
 `;
 
 // 描画先には「粒を重ねた色(不透明度を掛けたもの)」と「後ろを隠す割合」が入っているので、そのまま上に重ねる
-const COMPOSITE_FRAG = /* glsl */ `
+const COMPOSITE_FRAG = `
   uniform sampler2D uFx;
   varying vec2 vUv;
   void main() {
@@ -88,14 +88,12 @@ export class HalfResFx {
       renderer.setClearColor(0x000000, 0);
       renderer.clear(true, true, false);
 
-      // 奥行きだけ(色は書かない)
       this.hideTransparent(scene);
       scene.overrideMaterial = this.depthOnly;
       renderer.render(scene, camera);
       scene.overrideMaterial = null;
       this.restoreHidden();
 
-      // 粒だけ
       camera.layers.set(FX_LAYER);
       renderer.render(scene, camera);
       camera.layers.set(0);

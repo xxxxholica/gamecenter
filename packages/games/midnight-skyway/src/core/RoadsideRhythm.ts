@@ -83,7 +83,6 @@ export class RoadsideRhythm {
     else search(this.lastIdx - 30, this.lastIdx + 30);
     if (best < 0 || bestD > 40 * 40) { if (this.lastIdx >= 0) { this.lastIdx = -1; } return; }
 
-    // 大きな反射板を通り過ぎたか
     if (this.lastIdx >= 0 && this.onBeaconPass) {
       const fwd = (best - this.lastIdx + n) % n;
       if (fwd > 0 && fwd < 30) {
@@ -92,7 +91,6 @@ export class RoadsideRhythm {
     }
     this.lastIdx = best;
 
-    // 置き直す
     let slot = 0;
     const step = this.step, bigEvery = this.bigEvery;
     const start = best - BEHIND - ((best - BEHIND) % step + step) % step;

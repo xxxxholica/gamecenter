@@ -166,7 +166,6 @@ export class CorkSystem {
     const BLAST_RADIUS = 1.1;
     const BLAST_POWER = 7.5;
 
-    // Shelf prizes AOE
     for (const prize of prizes) {
       if (prize.isDefeated) continue;
       const d = prize.currentPos.distanceTo(center);
@@ -175,9 +174,7 @@ export class CorkSystem {
       }
     }
 
-    // Dynamic targets AOE
     if (dynamicTargets) {
-      // Balloons
       for (const b of dynamicTargets.balloons) {
         if (!b.isPopped && b.pos.distanceTo(center) <= BLAST_RADIUS) {
           const hitPos = b.pop();
@@ -185,7 +182,6 @@ export class CorkSystem {
           if (onBlastHit) onBlastHit('お祭り風船', b.points, hitPos);
         }
       }
-      // Ducks
       for (const d of dynamicTargets.ducks) {
         if (!d.isDown && d.pos.distanceTo(center) <= BLAST_RADIUS) {
           const hitPos = d.hit();
@@ -193,7 +189,6 @@ export class CorkSystem {
           if (onBlastHit) onBlastHit('射的アヒル', d.points, hitPos);
         }
       }
-      // UFO
       const ufo = dynamicTargets.ufo;
       const ufoLive = ufo.external ? ufo.externalActive : !ufo.isHit;       // 共有の的は、出現中だけ爆風に当たる
       if (ufoLive && ufo.pos.distanceTo(center) <= BLAST_RADIUS) {
@@ -224,14 +219,12 @@ export class CorkSystem {
     }
   }
 
-  // Collision testing against both shelf prizes and moving/flying targets
   public update(
     dt: number,
     prizes: PrizeEntity[],
     dynamicTargets: DynamicTargetsManager,
     onHit?: (targetName: string, points: number, hitPoint: THREE.Vector3, isExplosive: boolean) => void
   ) {
-    // 1. Update active cork bullets
     for (let i = this.bullets.length - 1; i >= 0; i--) {
       const b = this.bullets[i];
       b.age += dt;
@@ -268,7 +261,6 @@ export class CorkSystem {
       let closestDynamic: { type: 'balloon' | 'duck' | 'ufo'; obj: any } | null = null;
       let minDist = segmentDist;
 
-      // Check Shelf Prizes
       for (const prize of prizes) {
         if (prize.isDefeated) continue;
         const box = prize.getBoundingBox();
@@ -284,7 +276,6 @@ export class CorkSystem {
         }
       }
 
-      // Check Floating Balloons
       for (const balloon of dynamicTargets.balloons) {
         if (balloon.isPopped) continue;
         const box = balloon.getBoundingBox();
@@ -300,7 +291,6 @@ export class CorkSystem {
         }
       }
 
-      // Check Moving Ducks
       for (const duck of dynamicTargets.ducks) {
         if (duck.isDown) continue;
         const box = duck.getBoundingBox();
@@ -316,7 +306,6 @@ export class CorkSystem {
         }
       }
 
-      // Check Flying UFO
       if (!dynamicTargets.ufo.isHit) {
         const box = dynamicTargets.ufo.getBoundingBox();
         const hitTarget = this.hitScratch;
@@ -331,14 +320,12 @@ export class CorkSystem {
         }
       }
 
-      // Handle Collision
       if (closestHitPoint) {
         b.hasHit = true;
         b.pos.copy(closestHitPoint);
         b.mesh.position.copy(b.pos);
 
         if (b.type === 'explosive') {
-          // Explode!
           this.triggerExplosion(closestHitPoint, prizes, dynamicTargets, (name, pts, pos) => {
             if (onHit) onHit(name, pts, pos, true);
           });
@@ -349,7 +336,6 @@ export class CorkSystem {
             onHit(closestPrize.config.name, 0, closestHitPoint, true);
           }
         } else {
-          // Normal bullet hit
           if (closestPrize) {
             closestPrize.applyHitImpulse(closestHitPoint, b.velocity, this.NORMAL_MASS);
             this.spawnImpactChips(closestHitPoint, new THREE.Vector3(0, 0, 1));
@@ -375,7 +361,6 @@ export class CorkSystem {
           b.velocity.x = (Math.random() - 0.5) * 2.0;
         }
       } else if (b.pos.z < -1.38 && !(this.skyOpen && b.pos.y > CorkSystem.WALL_TOP)) {
-        // Wall hit
         b.hasHit = true;
         b.pos.z = -1.38;
 
@@ -393,7 +378,6 @@ export class CorkSystem {
       }
     }
 
-    // 2. Update explosions
     for (let i = this.explosions.length - 1; i >= 0; i--) {
       const exp = this.explosions[i];
       exp.life += dt;
@@ -424,7 +408,6 @@ export class CorkSystem {
       }
     }
 
-    // 3. Update debris chips
     for (let i = this.chips.length - 1; i >= 0; i--) {
       const chip = this.chips[i];
       chip.life += dt;

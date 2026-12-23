@@ -1,7 +1,5 @@
-// 全画面のままゲームを遊ぶための、ハブの中のiframe表示。
-// 別ページへ移動すると全画面が解除されるので、ゲームをハブ自身のiframeで開き、ハブのページを入れ替えずに保つ。
-// ゲーム側の「ホームへ戻る」は ../../play/ への移動のままで、iframeの中にハブが読み込まれたら
-// ハブ自身が親へ閉じるよう伝える(initFramedHub)。ゲームのコードは変えなくてよい。
+// ページ遷移による全画面解除を防ぐため、ハブ上の iframe でゲームを開く。
+// ゲーム側が ../../play/ へ遷移すると iframe 内のハブ自身が親へ終了を通知する(initFramedHub)。
 
 import { FULLSCREEN_TOGGLE_MESSAGE, toggleFullscreen } from '../../shared/fullscreenKey';
 import {
@@ -20,13 +18,11 @@ import {
 } from '../../shared/hubLoadingOverlay';
 
 const CLOSE_MESSAGE = 'gamecenter:close-game';
-/** 万が一ゲーム側から phase 通知が来なかった場合のフォールバック(load 後の ms) */
+/** ゲーム側から phase 通知が届かない場合のフォールバック上限(ms) */
 const LOAD_FALLBACK_MS = 10000;
 
-/** このページがゲームのiframeの中に読み込まれたハブか。 */
 export const isFramedHub = window.self !== window.top;
 
-/** iframeの中のハブは何も表示せず、親へゲームを閉じるよう伝える。 */
 export function initFramedHub(): void {
   document.documentElement.style.visibility = 'hidden';
   window.parent.postMessage({ type: CLOSE_MESSAGE }, window.location.origin);
@@ -35,7 +31,7 @@ export function initFramedHub(): void {
 let frame: HTMLIFrameElement | null = null;
 let onClosed: (() => void | Promise<void>) | null = null;
 let activeGameId: string | undefined = undefined;
-/** ハブが表示された(開いた・ゲームから戻った)時刻。ゲームを選ぶまでに何秒見ていたかに使う */
+// ゲーム選択までの閲覧秒数(hubBrowseSec)の計測起点
 let hubShownAt = Date.now();
 let gamesOpened = 0;
 
@@ -56,15 +52,11 @@ export function isGameFrameOpen(): boolean {
   return frame !== null || opening || closing;
 }
 
-/**
- * 常にiframeで開く。
- * 全画面状態をゲーム起動中・終了後も完全に維持し、ゲームから戻る際のリロードや遅延をなくす。
- */
+/** 全画面状態の維持と復帰時のリロード回避のため、常に iframe 起動を使う */
 export function shouldOpenInFrame(): boolean {
   return true;
 }
 
-/** ゲーム側の最初の画面(タイトル等)の準備ができたら「読み込み中」を閉じてゲームを見せる */
 function revealGameFrame(seq: number): void {
   if (seq !== frameSeq || revealed || closing) return;
   revealed = true;
@@ -101,7 +93,7 @@ export function openGameFrame(url: string, closed: () => void | Promise<void>, g
     el.src = url;
     el.setAttribute('allow', 'fullscreen; gamepad; autoplay; keyboard-map');
     el.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:2147483000;background:#000';
-    // 読み込めたら入力計測をつなぎ、万が一 phase が届かない場合のフォールバックタイマーを置く(フォーカスは読み込み画面が閉じてから渡す)
+    // フォーカスはローディング解除後に渡すため、load 時は計測接続とフォールバック計測のみ行う
     el.addEventListener('load', () => {
       if (seq !== frameSeq) return;
       // iframe内のキー・タッチ入力は親windowに届かないので、計測の対象に加える
@@ -148,14 +140,11 @@ export function closeGameFrame(): void {
   })();
 }
 
-// ゲームを開いたままハブごとページを離れた場合も、終了(プレイ時間・FPSなど)を送る
-// ハブの画面のままページを離れた場合は、ハブを最後に見てからの秒数と、開いたゲームの数を送る
 window.addEventListener('pagehide', () => {
   if (frame) trackGameClose(activeGameId, { unload: true, reason: 'browser_close' });
   else if (!isFramedHub) void sendAnalyticsEvent('hub_leave', { beacon: true, data: { hubSec: Math.round((Date.now() - hubShownAt) / 100) / 10, gamesOpened } });
 });
 
-/** iframeのゲームからのメッセージ(閉じる・全画面切り替え・フェーズ遷移)を受ける。 */
 export function listenGameFrameMessages(): void {
   const refocusGameFrame = () => {
     if (!frame || closing) return;

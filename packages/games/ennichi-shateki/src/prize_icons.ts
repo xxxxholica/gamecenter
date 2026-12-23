@@ -1,5 +1,3 @@
-// Vector SVG illustrations and display names for shooting gallery prizes
-
 export function getPrizeShortName(name: string, type: string): string {
   switch (type) {
     case 'daruma':

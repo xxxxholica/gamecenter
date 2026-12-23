@@ -6,7 +6,7 @@ export class HowToPlayScreen {
   public update(input: InputState, soundManager: SoundManager): boolean {
     if (input.confirm || input.cancel) {
       soundManager.sfx.playMenuConfirm();
-      return true; // Return to title
+      return true;
     }
     return false;
   }
@@ -14,14 +14,12 @@ export class HowToPlayScreen {
   public render(ctx: CanvasRenderingContext2D, width: number, height: number) {
     ctx.save();
 
-    // Dark Background
     ctx.fillStyle = '#050811';
     ctx.fillRect(0, 0, width, height);
 
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
 
-    // Title
     ctx.font = "900 48px 'Hiragino Kaku Gothic StdN', 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic UI', 'Meiryo', system-ui, sans-serif";
     ctx.fillStyle = '#00f0ff';
     ctx.shadowColor = '#00f0ff';
@@ -37,7 +35,6 @@ export class HowToPlayScreen {
       ? 'ゲージ100%で必殺技ボタン(Y/LB/RB/RT)。超巨大化した無数の剣が高速回転し、周囲の敵群とライバルを一瞬で薙ぎ払う。'
       : 'ゲージ100%で必殺技キー(Space)。超巨大化した無数の剣が高速回転し、周囲の敵群とライバルを一瞬で薙ぎ払う。';
 
-    // 4 Explanation Cards
     const cardW = 380;
     const cardH = 340;
     const cards = [

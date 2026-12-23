@@ -19,13 +19,11 @@ export class Stage1Drink implements Stage {
   private effects!: EffectsManager;
   private stageGroup = new THREE.Group();
 
-  // Glass dimensions
   private readonly glassHeight = 3.0;
   private readonly glassRadius = 0.9;
   private readonly maxSafeHeight = this.glassHeight; // グラスの上端(フチ)。これを超えるとこぼれる
 
-  // State
-  private liquidHeight = 0.2; // starts slightly filled
+  private liquidHeight = 0.2;
   private completed = false;
   private failed = false;
   private timeLeft = 8.0;
@@ -35,12 +33,10 @@ export class Stage1Drink implements Stage {
   // 毎回わずかに違う(±10%程度)。同じタイミングの暗記だけでは通らないようにする
   private readonly pourSpeed = 0.55 * (0.9 + Math.random() * 0.2);
 
-  // あふれた時の演出
   private spillTime = -1; // あふれてからの経過(秒)。未発生は負
   private spillRivulets: { group: THREE.Group; mesh: THREE.Mesh; delay: number; reach: number }[] = [];
   private puddleMesh!: THREE.Mesh;
 
-  // Meshes
   private glassMesh!: THREE.Mesh;
   private liquidMesh!: THREE.Mesh;
   private liquidBasePos!: Float32Array; // 半径1・高さ1の円柱の頂点(液面に合わせて毎回作り直す元)
@@ -57,19 +53,17 @@ export class Stage1Drink implements Stage {
     this.stageGroup = new THREE.Group();
     this.scene.add(this.stageGroup);
 
-    // Optimized camera: eye-level with the glass rim for precise edge judgment
+    // フチの見極めがしやすいようグラス上端の目線にカメラを合わせる
     this.effects.setCameraBase(
       new THREE.Vector3(0, 2.7, 3.2),
       new THREE.Vector3(0, 2.1, 0)
     );
 
-    // Lighting
     const amb = new THREE.AmbientLight(0xffffff, 0.8);
     const dir = new THREE.DirectionalLight(0xffffff, 1.4);
     dir.position.set(3, 8, 5);
     this.stageGroup.add(amb, dir);
 
-    // Table / Counter
     const tableGeom = new THREE.BoxGeometry(10, 1, 6);
     const tableMat = new THREE.MeshStandardMaterial({
       color: 0x181a1f,
@@ -80,7 +74,6 @@ export class Stage1Drink implements Stage {
     table.position.set(0, -0.5, 0);
     this.stageGroup.add(table);
 
-    // Dispenser machine nozzle at top
     this.nozzleGroup = new THREE.Group();
     const nozzleHead = new THREE.Mesh(
       new THREE.CylinderGeometry(0.35, 0.4, 0.8, 16),
@@ -95,7 +88,6 @@ export class Stage1Drink implements Stage {
     this.nozzleGroup.add(nozzleHead, nozzleTip);
     this.stageGroup.add(this.nozzleGroup);
 
-    // Stream from nozzle to glass
     // ノズルの先(y=3.7)からコップの底(y=0.1)まで届く長さ
     const streamGeom = new THREE.CylinderGeometry(0.1, 0.1, 3.6, 8);
     const streamMat = new THREE.MeshBasicMaterial({
@@ -108,7 +100,6 @@ export class Stage1Drink implements Stage {
     this.streamMesh.visible = false;
     this.stageGroup.add(this.streamMesh);
 
-    // Transparent Glass
     const glassGeom = new THREE.CylinderGeometry(
       this.glassRadius,
       this.glassRadius * 0.8,
@@ -130,7 +121,6 @@ export class Stage1Drink implements Stage {
     this.glassMesh.position.set(0, this.glassHeight / 2, 0);
     this.stageGroup.add(this.glassMesh);
 
-    // Glass Base Bottom
     const baseGeom = new THREE.CylinderGeometry(this.glassRadius * 0.8, this.glassRadius * 0.82, 0.1, 32);
     const baseMat = new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.5, roughness: 0.2 });
     const glassBase = new THREE.Mesh(baseGeom, baseMat);
@@ -140,7 +130,6 @@ export class Stage1Drink implements Stage {
     this.buildStraw();
     this.buildSpill();
 
-    // Liquid Mesh (melon soda bright green)
     const liquidGeom = new THREE.CylinderGeometry(1, 1, 1, 32);
     const liquidMat = new THREE.MeshStandardMaterial({
       color: 0x11ff60,
@@ -156,7 +145,6 @@ export class Stage1Drink implements Stage {
     this.liquidMesh.position.set(0, 0, 0);
     this.stageGroup.add(this.liquidMesh);
 
-    // Internal soda bubbles
     const bubbleCount = 40;
     const bubblePos = new Float32Array(bubbleCount * 3);
     for (let i = 0; i < bubbleCount; i++) {
@@ -178,7 +166,6 @@ export class Stage1Drink implements Stage {
     this.updateVisuals();
   }
 
-  /** 2点を結ぶ円柱(ストロー用) */
   private makeSegment(from: THREE.Vector3, to: THREE.Vector3, radius: number, mat: THREE.Material): THREE.Mesh {
     const dir = new THREE.Vector3().subVectors(to, from);
     const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, dir.length(), 10), mat);
@@ -187,7 +174,7 @@ export class Stage1Drink implements Stage {
     return mesh;
   }
 
-  /** 飲み口が折れ曲がったストロー。ノズルと重ならないよう、コップの奥側・右寄りに挿す */
+  // ノズルと干渉しないようコップ奥側・右寄りに配置する
   private buildStraw() {
     const white = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 });
     const red = new THREE.MeshStandardMaterial({ color: 0xff3b5c, roughness: 0.4 });
@@ -195,14 +182,12 @@ export class Stage1Drink implements Stage {
     const bend = new THREE.Vector3(0.6, 3.25, -0.25);
     const mouth = new THREE.Vector3(1.1, 3.5, -0.25);
 
-    // まっすぐな部分は赤白の縞
     const stripes = 12;
     for (let i = 0; i < stripes; i++) {
       const a = bottom.clone().lerp(bend, i / stripes);
       const b = bottom.clone().lerp(bend, (i + 1) / stripes);
       this.stageGroup.add(this.makeSegment(a, b, 0.06, i % 2 === 0 ? white : red));
     }
-    // 折れ曲がり(蛇腹)と、外へ向く飲み口
     const joint = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 10), white);
     joint.position.copy(bend);
     this.stageGroup.add(joint);
@@ -213,14 +198,12 @@ export class Stage1Drink implements Stage {
     }
   }
 
-  /** あふれた時の演出(コップの外側を伝う液と、テーブルに広がる水たまり)を、見えない状態で用意する */
   private buildSpill() {
     const mat = new THREE.MeshBasicMaterial({ color: 0x86ffa8, transparent: true, opacity: 0.95 });
     const topR = this.glassRadius + 0.03;
     const botR = this.glassRadius * 0.8 + 0.03;
     const len = this.maxSafeHeight - 0.05;
     const tilt = Math.atan((topR - botR) / len);
-    // 手前側(カメラ側)に数本、時間差で流れ落ちる
     const angles = [-0.9, -0.45, 0, 0.45, 0.9, 1.4, -1.4];
     angles.forEach((ang, i) => {
       const group = new THREE.Group();
@@ -252,18 +235,16 @@ export class Stage1Drink implements Stage {
 
   start() {
     this.active = true;
-    // ドリンクは開始と同時に、勝手にゆっくり注がれる。プレイヤーは止めるタイミングだけを狙う
     this.streamMesh.visible = true;
     sound.startPourSound();
   }
 
-  /** 高さ y でのグラスの内側の半径(グラスは下ほど細い) */
   private glassRadiusAt(y: number): number {
     const bottom = this.glassRadius * 0.8;
     return bottom + (this.glassRadius - bottom) * (y / this.glassHeight) - 0.03;
   }
 
-  /** 液体をグラスの内側にぴったり沿う形にする(液面が上がるほど上の方が太くなる) */
+  // テーパー形状のグラス内壁に合わせるため円柱頂点を毎フレーム再配置する
   private updateVisuals() {
     const h = Math.max(0.01, Math.min(this.liquidHeight, this.maxSafeHeight));
     const rTop = this.glassRadiusAt(h);
@@ -286,15 +267,13 @@ export class Stage1Drink implements Stage {
     for (const r of this.spillRivulets) {
       const k = Math.min(1, Math.max(0, (t - r.delay) / 0.45));
       r.group.visible = k > 0;
-      r.mesh.scale.y = Math.max(0.001, k * r.reach);   // 伝う長さは1本ずつ違う(途中で止まるものもある)
+      r.mesh.scale.y = Math.max(0.001, k * r.reach);
     }
-    // 液が根元まで届いたころから、テーブルに広がる
     const p = Math.min(1, Math.max(0, (t - 0.4) / 0.7));
     this.puddleMesh.visible = p > 0;
     const eased = 1 - Math.pow(1 - p, 3);
     const radius = this.glassRadius * 0.8 + eased * 1.9;
     this.puddleMesh.scale.set(radius, radius, 1);
-    // しばらく縁からも溢れ続ける
     if (t < 1.0 && Math.random() < 0.6) {
       this.effects.spawnLiquidSplash(new THREE.Vector3(0, this.maxSafeHeight, 0.7), 0x11ff60, 2);
     }
@@ -307,7 +286,6 @@ export class Stage1Drink implements Stage {
     this.timeLeft -= dt;
     this.stopGrace = Math.max(0, this.stopGrace - dt);
 
-    // 内部の泡粒を揺らす
     const posAttr = this.bubbleParticles.geometry.attributes.position as THREE.BufferAttribute;
     for (let i = 0; i < posAttr.count; i++) {
       let y = posAttr.getY(i) + dt * 0.8;
@@ -316,14 +294,12 @@ export class Stage1Drink implements Stage {
     }
     posAttr.needsUpdate = true;
 
-    // 止める操作: Enter / A ボタンを押した瞬間(押しっぱなしでは反応しない)
+    // 押しっぱなしによる誤停止を防ぐため押下エッジのみ判定する
     const stopPressed = input.wasButton0Pressed();
 
-    // 液面は一定の速さで勝手に上がる
     this.liquidHeight += this.pourSpeed * dt;
     this.nozzleGroup.position.x = (Math.random() - 0.5) * 0.02;
 
-    // フチに近づくほど緊張感のある音を鳴らす
     const proximity = this.liquidHeight / this.maxSafeHeight;
     if (proximity > 0.9) {
       if (Math.random() < 0.25) sound.playTick(1800 + Math.random() * 400);
@@ -334,7 +310,6 @@ export class Stage1Drink implements Stage {
       this.effects.spawnLiquidSplash(new THREE.Vector3(0, Math.min(this.liquidHeight, this.maxSafeHeight), 0), 0x11ff60, 2);
     }
 
-    // 1. あふれた(止めるのが遅すぎた・時間切れ)
     if (this.liquidHeight > this.maxSafeHeight || this.timeLeft <= 0) {
       this.failed = true;
       this.stopPouring();
@@ -344,7 +319,6 @@ export class Stage1Drink implements Stage {
       return { completed: true, success: false, scorePercent: 0, judgmentText: '大惨事' };
     }
 
-    // 2. 止めた: その時点の液面で確定
     if (stopPressed && this.stopGrace <= 0) {
       this.completed = true;
       this.stopPouring();
@@ -357,7 +331,6 @@ export class Stage1Drink implements Stage {
         sound.playSuccessChime(scorePercent);
         return { completed: true, success: true, scorePercent, judgmentText: '成功' };
       }
-      // 早すぎる(足りない)
       sound.playFailBuzzer();
       return { completed: true, success: false, scorePercent, judgmentText: '大惨事' };
     }
@@ -376,7 +349,6 @@ export class Stage1Drink implements Stage {
     sound.playFailBuzzer();
     sound.playExplosion();
     this.effects.addTrauma(0.85);
-    // Green soda overflow cascade
     this.effects.spawnLiquidSplash(
       new THREE.Vector3(0, this.maxSafeHeight, 0),
       0x11ff60,

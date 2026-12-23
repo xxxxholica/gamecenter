@@ -15,7 +15,7 @@ export interface CarSpecs {
 const CONTACT_SHADOW_NAME = 'contact_shadow';
 let contactShadowMaterial: THREE.MeshBasicMaterial | null = null;
 
-/** 車の下に敷く、ぼかした黒い影(全車で1つの素材を共有する)。影マップとは別に、車が路面に接地している感じを出す。 */
+// 影マップとは別に接地感を出す共通の接地影マテリアル
 function getContactShadowMaterial(): THREE.MeshBasicMaterial {
   if (contactShadowMaterial) return contactShadowMaterial;
   const canvas = document.createElement('canvas');
@@ -47,7 +47,6 @@ export abstract class CarBase {
   public group: THREE.Group;
   public abstract readonly specs: CarSpecs;
 
-  // Materials
   public bodyMaterial!: THREE.MeshPhysicalMaterial;
   public roofMaterial!: THREE.MeshPhysicalMaterial;
   public glassMaterial!: THREE.MeshPhysicalMaterial;
@@ -55,15 +54,9 @@ export abstract class CarBase {
   public wheels: THREE.Group[] = [];
   /** フロントガラス。一人称視点では完全に消して、素通しで見えるようにする(DriveScene が切り替える) */
   public windshield: THREE.Object3D | null = null;
-  /**
-   * Everything except the wheels, wrapped so pitch/roll can tilt the body around a pivot at body height while the
-   * wheels stay planted on the road (created by initSuspension()).
-   */
+  /** 車輪を路面に残したまま車体だけピッチ・ロールさせるピボット（initSuspension で生成） */
   public bodyPivot: THREE.Group | null = null;
-  /**
-   * Yaw each wheel was built with: left wheels are turned by PI so their outer face points outward. Steering must be
-   * applied relative to this, otherwise the front wheels end up inside-out (rim, brake and hub facing the car).
-   */
+  /** 各車輪の初期ヨー角。左輪は外向きのため PI 回転しており、操舵はこれを基準にしないと裏返る */
   public wheelBaseYaw: number[] = [];
   public lightsEnabled: boolean = true;
   /** コクピット視点時のカメラ位置オフセット [右+, 上+, 前+] */
@@ -78,7 +71,6 @@ export abstract class CarBase {
 
   private wetBackup: Map<THREE.MeshStandardMaterial, { roughness: number; envMapIntensity: number }> | null = null;
 
-  /** 雨で濡れた塗装: 粗さを下げ、環境の映り込みを強める(ツヤが出て、水を被った感じになる)。 */
   public setWet(wet: boolean): void {
     const mats: THREE.MeshStandardMaterial[] = [this.bodyMaterial, this.roofMaterial, this.glassMaterial].filter(Boolean);
     if (wet === (this.wetBackup !== null)) return;
@@ -101,11 +93,7 @@ export abstract class CarBase {
 
   public abstract setLights(enabled: boolean): void;
 
-  /**
-   * Splits the model into a body pivot and planted wheels. Rotating the whole car around its ground-level origin sinks
-   * the low side into the road as soon as it rolls; tilting only the body around `pivotHeight` does not.
-   * Idempotent; keeps every world transform unchanged.
-   */
+  /** 車輪を路面に固定し車体のみ pivotHeight 中心に傾ける構造へ分離する（地面原点回転だとロール時に片側が沈むため）。べき等 */
   public initSuspension(pivotHeight: number = 0.5): void {
     if (this.bodyPivot) return;
     const pivot = new THREE.Group();
@@ -116,19 +104,19 @@ export abstract class CarBase {
     for (const child of [...this.group.children]) {
       if (child === pivot || wheelSet.has(child) || child.name === CONTACT_SHADOW_NAME) continue;   // 接地影は車体の傾きに合わせず、路面に置いたままにする
       if (this.wheels.some((w) => w.parent === child)) {
-        // model root that holds the wheels next to the body parts: pull only the body parts out of it
+        // 車輪と同居するモデルルートから車体パーツだけをピボットへ移す
         for (const part of [...child.children]) if (!wheelSet.has(part)) pivot.attach(part);
       } else {
         pivot.attach(child);
       }
     }
-    // wheels: steering (Y) is the outer rotation and spin (X) the inner one, otherwise a steered wheel wobbles
+    // 操舵(Y)を外側・回転(X)を内側にしないと操舵時に車輪が首振りする
     this.wheels.forEach((w) => { w.rotation.order = 'YXZ'; });
     this.wheelBaseYaw = this.wheels.map((w) => w.rotation.y);
     this.bodyPivot = pivot;
   }
 
-  /** 車の下に接地影を置く(幅・長さは車体より少し大きく)。initSuspension() の前に呼ぶこと。 */
+  /** 車体下に接地影を配置する（initSuspension より前に呼ぶこと） */
   protected addContactShadow(width: number, length: number, centerZ = 0): void {
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, length), getContactShadowMaterial());
     mesh.name = CONTACT_SHADOW_NAME;

@@ -1,6 +1,3 @@
-// ===========================================================
-//  FALL DOWN — 無限降下型サバイバル・掘削アクションパズル
-// ===========================================================
 import '../../../shared/arcadeReplayBoot';   // 最初に読み込む: 操作の記録・再生の差し替え(ゲームのコードより先に)
 import * as THREE from 'three';
 import { Game, GOAL_DEPTH, MAX_AIR, START_LIVES, type ClearBonus } from './game/game.ts';
@@ -76,7 +73,6 @@ const ui = {
   resultRanking: $('result-ranking'),
 };
 
-// ---------------- ハイスコア（localStorage は失敗しても動くように） ----------------
 const STORE_KEY = 'falldown.best';
 interface Best {
   score: number;
@@ -89,7 +85,7 @@ function loadBest(): Best {
     const v = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
     if (v && typeof v.score === 'number') return { score: v.score, depth: v.depth || 0, time: v.time || 0 };
   } catch {
-    /* ignore */
+    // ストレージ利用不可時は無視
   }
   return { score: 0, depth: 0, time: 0 };
 }
@@ -97,7 +93,7 @@ function saveBest(b: Best) {
   try {
     localStorage.setItem(STORE_KEY, JSON.stringify(b));
   } catch {
-    /* ignore */
+    // ストレージ利用不可時は無視
   }
 }
 function fmtTime(sec: number) {
@@ -107,7 +103,6 @@ function fmtTime(sec: number) {
 }
 let best = loadBest();
 
-/** ゲーム終了時（ゲームオーバー / クリア）に記録を更新。自己ベスト更新なら true */
 function recordResult(cleared: boolean) {
   if (DEBUG || BENCH) return false;
   const isNew = game.score > best.score;
@@ -120,7 +115,6 @@ function recordResult(cleared: boolean) {
   return isNew;
 }
 
-// ---------------- 画面左下の共通ボタンガイド（場面ごとに差し替える） ----------------
 const guideTitle = () => mountArcadeGuide({ buttons: [{ indices: [0, 1, 2, 3, 9], label: 'スタート' }], showHomeHint: true, backLabel: 'ホームへ戻る' });
 const guidePlay = () => mountArcadeGuide({
   moveLabel: '移動',
@@ -138,7 +132,6 @@ const guideMenu = () => mountArcadeGuide({
   backLabel: 'タイトルへ',
 });
 
-// ---------------- 状態 ----------------
 let paused = false;
 let inTutorial = false;
 let tutorialLastStep = -1;
@@ -154,7 +147,6 @@ let lastLives = START_LIVES;
 let airHalfWarned = false;
 let lastClankPopup = 0;
 
-// ---------------- タイトル (全ゲーム共通の画面) ----------------
 const titleScreen = new ArcadeTitleScreen({
   slug: SLUG,
   accentColor: ACCENT,
@@ -399,10 +391,8 @@ function blockColor(kind: string, color: number) {
   return tmpColor.setHex(BLOCK_COLORS[color] ?? 0xffffff);
 }
 
-// ---------------- 爆発の演出 ----------------
 /** 時間差で起こす演出（連鎖する爆発・最期の花火） */
 const fxQueue: { t: number; fn: () => void }[] = [];
-/** 爆発の瞬間にゲームの進行をほぼ止めて、衝撃を強く見せる残り秒数 */
 /** ハブのホバー動画用(?preview): タイトルを飛ばして、左右に振りながら掘り進む自動プレイ。無敵で、記録は残さない */
 function previewInput(now: number): FrameInput {
   return { ...benchBot(game, now), start: false, cancel: false, anyPressed: false, padDx: 0, padDy: 0 };
@@ -420,7 +410,6 @@ function timeScale() {
   return SLOWMO_SPEED + (1 - SLOWMO_SPEED) * (1 - ease);
 }
 
-/** 1回の爆発の演出：火の玉と衝撃波、破片、火の粉、煙、画面の揺れ。scale が大きいほど派手 */
 function blastFx(x: number, y: number, scale: number, back = false) {
   const wx = view.wx(x);
   const k = Math.sqrt(scale);
@@ -433,7 +422,6 @@ function blastFx(x: number, y: number, scale: number, back = false) {
   view.shake(Math.min(0.5 + scale * 0.45, 2.2));
 }
 
-// ---------------- イベント処理（音・演出） ----------------
 function handleEvents() {
   const p = game.player;
   for (const e of game.events) {
@@ -456,8 +444,6 @@ function handleEvents() {
         break;
       }
       case 'explode': {
-        // 爆弾：火の玉・衝撃波・火の粉・煙と、大きな画面の揺れ。連鎖すると爆発が時間差で続く
-        // プレイヤーが力尽きたとき(big)は、さらに特大で、そのあと小さな爆発が続けて起きる
         const big = e.big;
         benchMark(big ? 'explode-big' : 'explode');
         const near = big || Math.abs(e.centers[0].y - p.y) < 14;
@@ -525,7 +511,6 @@ function handleEvents() {
         break;
       }
       case 'clank': {
-        // 黒曜石は壊せない：火花と金属音で跳ね返す
         sound.clank();
         const b = game.world.get(e.x, e.y);
         if (b) view.pulse(b.id);
@@ -618,7 +603,6 @@ function handleEvents() {
         });
         view.shake(0.6);
         flash('fire');
-        // 黄金郷に着いた瞬間、スローモーションで壊れていくブロックの中に、爆発が次々と起きる
         slowmo = SLOWMO_SEC;
         sound.bigExplosion();
         blastFx(p.x, p.y + 0.5, 2.2, true);
@@ -631,7 +615,6 @@ function handleEvents() {
             },
           });
         }
-        // 金貨と宝石が降りそそぐ
         for (let i = 0; i < 8; i++) {
           const x = Math.random() * 8;
           const y = game.player.y + 1 + Math.random() * 3;
@@ -648,7 +631,6 @@ function handleEvents() {
   game.events.length = 0;
 }
 
-// ---------------- HUD ----------------
 // 毎フレーム呼ばれるので、値が変わっていないときは DOM に書かない(書くだけでスタイルの再計算が走る)
 const lastStyle = new WeakMap<HTMLElement, Record<string, string>>();
 function setStyle(el: HTMLElement, prop: 'width' | 'minWidth' | 'transform', value: string) {
@@ -661,7 +643,6 @@ function setStyle(el: HTMLElement, prop: 'width' | 'minWidth' | 'transform', val
 
 function updateHud(dt: number) {
   if (game.phase === 'title' || inTutorial) return;
-  // 目盛り板に重ねた表示ボックス: プレイヤーの深さに追従して、高さをデジタル表示する
   setText(ui.depth, String(game.depth));
   const tag = view.rulerTagPos(1 - game.player.y);
   ui.depthTag.classList.remove('hidden');
@@ -701,7 +682,6 @@ function updateHud(dt: number) {
   }
 }
 
-/** 頭上で揺れているブロックがあれば警告音 */
 function rumbleCheck(dt: number) {
   rumbleTimer -= dt;
   if (rumbleTimer > 0 || game.phase !== 'playing') return;
@@ -718,7 +698,6 @@ function rumbleCheck(dt: number) {
   }
 }
 
-// ---------------- メニュー (リザルト・ポーズ共通の操作) ----------------
 const menuNav = new MenuNav();
 let resultOpen = false;
 let nameEntryOpen = false; // 順位の確認中・名前入力中は、リザルトの操作を止める
@@ -753,7 +732,6 @@ function stepMenu(items: ResultMenuItem[], focus: number, inp: FrameInput): numb
   return focus;
 }
 
-/** ポーズ(Backspace / アケコンの SELECT)。他のゲームと共通の画面で、再開・やり直す・ゲームを終了を選べる */
 new ArcadePause({
   accent: ACCENT,
   isPlaying: () => game.phase === 'playing' && !resultOpen,
@@ -775,7 +753,6 @@ new ArcadePause({
   },
 });
 
-// ---------------- リザルト (共通メニュー + 共通ランキング) ----------------
 function openResult(cleared: boolean, _isNew: boolean, bonus: ClearBonus | null) {
   resultOpen = true;
   resultFocus = 0;
@@ -820,7 +797,6 @@ function renderRanking(list: LeaderboardEntry[] | null, highlightRank?: number) 
   renderRankingList(ui.resultRanking, list, highlightRank);
 }
 
-/** 共通ランキング(上位3位)を出す。上位に入ったら名前を登録する */
 function showRanking(cleared: boolean) {
   if (BENCH) return; // ベンチでは、サーバーに問い合わせない
   if (DEBUG) {
@@ -881,7 +857,6 @@ function updateResult(inp: FrameInput, now: number) {
   }
 }
 
-// ---------------- メインループ ----------------
 let last = performance.now();
 function frame(now: number) {
   // 前のフレームより前の時刻が来たときは、0 として扱う。
@@ -903,7 +878,6 @@ function frame(now: number) {
     if (resultOpen) updateResult(inp, now);
   }
 
-  // 時間差の演出を進める
   for (let i = fxQueue.length - 1; i >= 0; i--) {
     fxQueue[i].t -= dt;
     if (fxQueue[i].t <= 0) fxQueue.splice(i, 1)[0].fn();

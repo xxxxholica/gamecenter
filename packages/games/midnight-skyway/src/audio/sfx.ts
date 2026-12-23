@@ -1,4 +1,3 @@
-// 効果音: UI・カウントダウン・エンジン音・ドリフト音・衝突・ゴールなど。すべてWeb Audioで合成する。
 import type { AudioEngine } from './engine';
 import { audioRandom } from '../../../../shared/arcadeReplay';   // 音の乱数は、操作の記録・再生で追う乱数と分ける
 
@@ -19,7 +18,6 @@ export class Sfx {
   private get ctx(): AudioContext { return this.eng.ctx; }
   private get dest(): AudioNode { return this.eng.sfxBus; }
 
-  /** 短い音程つきの音。freqをfrom→toへ動かしながら鳴らす */
   private tone(type: OscillatorType, from: number, to: number, t: number, dur: number, vol: number, dest: AudioNode = this.dest): void {
     if (!this.eng.running) return;
     const osc = this.ctx.createOscillator();
@@ -55,7 +53,6 @@ export class Sfx {
     src.stop(t + dur + 0.02);
   }
 
-  // ---------- メニュー ----------
   public uiMove(): void {
     const t = this.ctx.currentTime;
     this.tone('triangle', 900, 1250, t, 0.06, 0.16);
@@ -77,7 +74,6 @@ export class Sfx {
     this.tone('triangle', open ? 700 : 1000, open ? 1000 : 700, t, 0.1, 0.16);
   }
 
-  // ---------- レース ----------
   public countdown(step: number | 'GO'): void {
     const t = this.ctx.currentTime;
     if (step === 'GO') {
@@ -88,7 +84,6 @@ export class Sfx {
     }
   }
 
-  /** 視点の切り替え。front: 前方の視点へ(上がる音) / back: 戻る(下がる音) / cycle: 三人称⇔運転席(2音) */
   public cameraSwitch(kind: 'front' | 'back' | 'cycle'): void {
     const t = this.ctx.currentTime;
     if (kind === 'cycle') {
@@ -122,7 +117,6 @@ export class Sfx {
     [79, 84, 88, 91].forEach((n, i) => this.tone('triangle', midiHz(n), midiHz(n), t + i * 0.05, 0.28, 0.13));
   }
 
-  /** 衝突。impact: 0〜1 */
   public crash(impact: number): void {
     const t = this.ctx.currentTime;
     if (t - this.lastCrash < 0.3) return;
@@ -142,7 +136,6 @@ export class Sfx {
     for (const n of [84, 88, 91]) this.tone('sawtooth', midiHz(n), midiHz(n), t + 0.9, 1.3, 0.07);
   }
 
-  /** ゴールの瞬間(スローモーションに入る): 低い衝撃と、吸い込まれるような余韻 */
   public finishImpact(): void {
     const t = this.ctx.currentTime;
     this.noiseHit(t, 0.7, 'lowpass', 5200, 180, 0.55, 0.002);
@@ -150,14 +143,12 @@ export class Sfx {
     this.tone('triangle', 880, 220, t + 0.02, 0.6, 0.06);
   }
 
-  /** タイムの数字が画面中央に打ち込まれる音 */
   public stamp(): void {
     const t = this.ctx.currentTime;
     this.tone('sine', 190, 70, t, 0.2, 0.55);
     this.noiseHit(t, 0.12, 'bandpass', 2400, 900, 0.3, 0.001);
   }
 
-  /** ランキング入り(リザルトに順位が出る) */
   public rankIn(): void {
     const t = this.ctx.currentTime;
     [84, 88, 91, 96].forEach((n, i) => this.tone('triangle', midiHz(n), midiHz(n), t + i * 0.07, 0.4, 0.1));
@@ -168,8 +159,6 @@ export class Sfx {
     [67, 64, 60, 55].forEach((n, i) => this.tone('sawtooth', midiHz(n), midiHz(n) * 0.97, t + i * 0.2, 0.34, 0.11));
   }
 
-  // ---------- 雨 ----------
-  /** 雨音を鳴らし続ける(高域のさあっという音と、低域の遠い雨音の2層) */
   public startRain(): void {
     if (this.rainLoop || !this.eng.running) return;
     const ctx = this.ctx;
@@ -210,14 +199,12 @@ export class Sfx {
     window.setTimeout(() => { r.src.stop(); r.low.stop(); r.gain.disconnect(); }, 1500);
   }
 
-  /** 遠雷 */
   public thunder(): void {
     const t = this.ctx.currentTime;
     this.noiseHit(t, 2.6, 'lowpass', 420, 70, 0.5, 0.25);
     this.noiseHit(t + 0.35, 1.8, 'lowpass', 240, 60, 0.35, 0.4);
   }
 
-  // ---------- エンジン・ドリフト ----------
   public startEngine(): void {
     if (this.engine || !this.eng.running) return;
     const ctx = this.ctx;
@@ -253,7 +240,6 @@ export class Sfx {
     skidGain.connect(this.dest);
     skidSrc.start();
 
-    // 風切り音: 速いほど大きく、高くなる
     const windSrc = this.eng.noiseSource(true);
     const windFilter = ctx.createBiquadFilter();
     windFilter.type = 'bandpass';
@@ -270,7 +256,6 @@ export class Sfx {
     this.engineMuted = false;
   }
 
-  /** 毎フレーム呼ぶ: 回転数・速度・ドリフトに合わせて音を変える */
   public updateEngine(rpm: number, speedKmH: number, drifting: boolean): void {
     const e = this.engine;
     if (!e) return;
@@ -287,7 +272,6 @@ export class Sfx {
     e.skidFilter.frequency.setTargetAtTime(1500 + speedKmH * 8, t, 0.1);
   }
 
-  /** 毎フレーム呼ぶ: 速度(0〜1)とブースト(0〜1)に合わせた風切り音 */
   public setWind(speed: number, boost: number): void {
     const e = this.engine;
     if (!e || this.engineMuted) return;
@@ -297,7 +281,6 @@ export class Sfx {
     e.windFilter.frequency.setTargetAtTime(380 + k * 1800 + boost * 700, t, 0.1);
   }
 
-  /** 路肩の反射板(約32mごと)が脇を通り過ぎる音: 小さく短い「ヒュッ」。速いほど高く強い */
   public whoosh(speed: number): void {
     const k = Math.min(1, Math.max(0, speed));
     if (k < 0.25) return;
@@ -305,7 +288,6 @@ export class Sfx {
     this.noiseHit(t, 0.16, 'bandpass', 1500 + k * 2200, 500, 0.008 + k * 0.02, 0.015);
   }
 
-  /** 車とすれ違う音: 近いほど、相対速度が大きいほど強い。音程が下がる(ドップラー) */
   public passBy(relSpeed: number, closeness: number): void {
     const k = Math.min(1, Math.max(0, relSpeed / 60));
     const c = Math.min(1, Math.max(0, closeness));
@@ -314,7 +296,6 @@ export class Sfx {
     this.tone('sawtooth', 220 + k * 120, 90, t, 0.4, 0.012 * c);
   }
 
-  /** ブースト開始: 吸気の音が高まり、低い衝撃が入る */
   public boostStart(): void {
     const t = this.ctx.currentTime;
     this.noiseHit(t, 0.7, 'bandpass', 400, 4200, 0.08, 0.08);
@@ -322,7 +303,6 @@ export class Sfx {
     this.tone('sawtooth', 180, 520, t, 0.5, 0.02);
   }
 
-  /** ブースト終了・アクセルを戻した時の、マフラーからの破裂音 */
   public backfire(): void {
     const t = this.ctx.currentTime;
     for (let i = 0; i < 3; i++) {
@@ -331,7 +311,6 @@ export class Sfx {
     this.tone('square', 150, 60, t, 0.1, 0.02);
   }
 
-  /** ポーズ中などにエンジン音とスキール音を止める */
   public setEngineSuspended(suspended: boolean): void {
     this.engineMuted = suspended;
     const e = this.engine;
@@ -342,13 +321,9 @@ export class Sfx {
     e.windGain.gain.setTargetAtTime(0, t, 0.04);
   }
 
-  // ---------- 対戦相手のエンジン音(距離で小さく、左右に振る) ----------
   private remoteEngines = new Map<number, { saw: OscillatorNode; square: OscillatorNode; filter: BiquadFilterNode; gain: GainNode; pan: StereoPannerNode }>();
 
-  /**
-   * 相手の車のエンジン音を毎フレーム更新する(なければ作る)。speedKmH: 相手の速度、dist: 自車からの距離(m)、
-   * pan: 自車から見て左(-1)〜右(1)。遠い相手は無音にして止める。
-   */
+  /** 対戦相手のエンジン音を更新する（dist: 自車からの距離m, pan: 左-1〜右1） */
   public updateRemoteEngine(id: number, speedKmH: number, dist: number, pan: number): void {
     if (!this.eng.running) return;
     const MAX_DIST = 90;
@@ -383,7 +358,7 @@ export class Sfx {
       this.remoteEngines.set(id, e);
     }
     const t = ctx.currentTime;
-    // 速度から、自車と同じ形で回転数を推定する(アイドリング〜全開)
+    // 相手車両は回転数を持たないため速度から推定する
     const r = Math.min(1, Math.max(0, speedKmH / 220));
     const f = 40 + r * 135;
     e.saw.frequency.setTargetAtTime(f, t, 0.05);

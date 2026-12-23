@@ -5,16 +5,11 @@ import { WaitScreen as SharedWaitScreen } from '../../../../shared/online/WaitSc
 import type { SumoNet } from './net';
 
 export interface WaitDeps {
-  /** 退出して戻る(モード選択へ)。 */
   onBack: () => void;
-  /** 接続エラー・閉鎖・満員などで入れない時: 案内を出してタイトルへ戻る。 */
   onErrorToTitle: (message: string) => void;
 }
 
-/**
- * オンライン対戦の待機画面(共通部品を、このゲームの赤で使う)。
- * 参加順がそのまま力士の番号(1P=東方 蒼天龍・2P=西方 紅炎山 …)になる。名前は対戦中に出る力士名と同じ。
- */
+/** 参加順をそのまま力士スロット（1P〜4P）へ対応づけた待機画面 */
 export class WaitScreen extends SharedWaitScreen<ServerMsg, ClientMsg> {
   constructor(client: SumoNet, deps: WaitDeps) {
     super(client, {

@@ -39,7 +39,6 @@ export class RemoteInput {
     this.pressed = this.released = this.grab = false;
   }
 
-  /** 何も押していない状態に戻す。 */
   public reset(): void {
     this.moveX = this.moveZ = 0;
     this.isMoving = this.strike = false;

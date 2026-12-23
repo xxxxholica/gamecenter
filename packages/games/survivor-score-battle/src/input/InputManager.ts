@@ -5,7 +5,7 @@ import { readGamepads } from '../../../../shared/gamepadFrame';
 export class InputManager {
   private static instance: InputManager | null = null;
 
-  // Prevent browser scroll and shortcuts for game controls
+  // ゲーム操作キーによるブラウザのスクロールやショートカットを抑制する
   private keyboard = new KeyboardTracker({
     preventDefaultKeys: ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Tab'],
   });
@@ -16,7 +16,7 @@ export class InputManager {
   private gamepadIndex: number | null = null;
   private gamepadName: string = '';
 
-  // Tap states (single-frame triggers)
+  // 押下開始フレームのみ true になるエッジトリガー状態
   private confirmTriggered: boolean = false;
   private cancelTriggered: boolean = false;
   private specialTriggered: boolean = false;
@@ -55,9 +55,6 @@ export class InputManager {
     });
   }
 
-  /**
-   * Called once per frame in the main game loop
-   */
   public update(): InputState {
     let moveX = 0;
     let moveY = 0;
@@ -69,14 +66,12 @@ export class InputManager {
     const rawAxes: number[] = [];
     let gamepadConnected = false;
 
-    // 1. Poll Gamepad
     const gamepads = readGamepads();
     let activePad: Gamepad | null = null;
 
     if (this.gamepadIndex !== null && gamepads[this.gamepadIndex]) {
       activePad = gamepads[this.gamepadIndex];
     } else {
-      // Auto find first connected pad
       for (const pad of gamepads) {
         if (pad && pad.connected) {
           activePad = pad;
@@ -89,17 +84,14 @@ export class InputManager {
 
     if (activePad) {
       gamepadConnected = true;
-      // Record raw buttons
       for (let i = 0; i < activePad.buttons.length; i++) {
         const btn = activePad.buttons[i];
         rawButtons[i] = typeof btn === 'object' ? btn.pressed : btn > 0.5;
       }
-      // Record raw axes
       for (let i = 0; i < activePad.axes.length; i++) {
         rawAxes[i] = activePad.axes[i];
       }
 
-      // Stick X/Y (Axis 0 and 1)
       const deadzone = 0.2;
       let stickX = activePad.axes[0] || 0;
       let stickY = activePad.axes[1] || 0;
@@ -107,35 +99,32 @@ export class InputManager {
       if (Math.abs(stickX) < deadzone) stickX = 0;
       if (Math.abs(stickY) < deadzone) stickY = 0;
 
-      // D-Pad / HAT buttons (HORI stick often maps to buttons 12-15 or axes)
+      // HORI 製アーケードスティック等は十字入力をボタン 12〜15 に割り当てるため軸と併用する
       let dpadX = 0;
       let dpadY = 0;
-      if (rawButtons[14]) dpadX -= 1; // Left
-      if (rawButtons[15]) dpadX += 1; // Right
-      if (rawButtons[12]) dpadY -= 1; // Up
-      if (rawButtons[13]) dpadY += 1; // Down
+      if (rawButtons[14]) dpadX -= 1;
+      if (rawButtons[15]) dpadX += 1;
+      if (rawButtons[12]) dpadY -= 1;
+      if (rawButtons[13]) dpadY += 1;
 
       moveX = stickX !== 0 ? stickX : dpadX;
       moveY = stickY !== 0 ? stickY : dpadY;
 
-      // Buttons (Arcade buttons)
-      // A (0), B (1), X (2), Y (3), LB (4), RB (5), LT (6), RT (7), Back (8), Start (9)
-      const btnConfirm = rawButtons[0] || rawButtons[2]; // A or X
-      const btnCancel = rawButtons[1];                   // B
-      const btnSpecial = rawButtons[3] || rawButtons[5] || rawButtons[7] || rawButtons[4]; // Y, RB, RT, LB
+      // 標準ゲームパッド配列: 決定=A(0)/X(2)、キャンセル=B(1)、必殺技=Y(3)/LB(4)/RB(5)/RT(7)
+      const btnConfirm = rawButtons[0] || rawButtons[2];
+      const btnCancel = rawButtons[1];
+      const btnSpecial = rawButtons[3] || rawButtons[5] || rawButtons[7] || rawButtons[4];
 
       if (btnConfirm) confirm = true;
       if (btnCancel) cancel = true;
       if (btnSpecial) special = true;
     }
 
-    // 2. Keyboard Fallback & Combination
     if (this.keysDown.has('KeyA') || this.keysDown.has('ArrowLeft')) moveX -= 1;
     if (this.keysDown.has('KeyD') || this.keysDown.has('ArrowRight')) moveX += 1;
     if (this.keysDown.has('KeyW') || this.keysDown.has('ArrowUp')) moveY -= 1;
     if (this.keysDown.has('KeyS') || this.keysDown.has('ArrowDown')) moveY += 1;
 
-    // Normalize diagonal movement vector
     const mag = Math.hypot(moveX, moveY);
     if (mag > 1) {
       moveX /= mag;
@@ -163,7 +152,6 @@ export class InputManager {
       special = true;
     }
 
-    // 3. Single-frame Edge Detection (Tap triggers for menus)
     const prevConfirm = this.isActionPressed('confirm');
     const prevCancel = this.isActionPressed('cancel');
     const prevSpecial = this.isActionPressed('special');

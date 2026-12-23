@@ -42,7 +42,7 @@ export class Entity implements HasPosition {
     if (this.hp <= 0) {
       this.hp = 0;
       this.alive = false;
-      return true; // Died
+      return true;
     }
 
     return false;

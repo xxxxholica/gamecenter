@@ -20,11 +20,9 @@ export class Player extends Entity {
   public color: string = '#00f0ff';
   public accentColor: string = '#ffd700';
 
-  // Combat systems
   public weaponSystem: WeaponSystem;
   public swordSystem: SwordSystem;
 
-  // Stats
   public static readonly MAX_SCORE = 20_000_000;
   public magnetRadius: number = 180;
   public score: number = 0;
@@ -33,17 +31,14 @@ export class Player extends Entity {
   public exp: number = 0;
   public nextExp: number = 120;
 
-  // Special Gauge
   public specialGauge: number = 0;
   public isSpecialReady: boolean = false;
 
-  // Combo system
   public comboCount: number = 0;
   public comboTimer: number = 0;
   public readonly comboDuration: number = 2.5;
   public maxCombo: number = 0;
 
-  // Ranking
   public rank: number = 1;
   public prevRank: number = 1;
   private coreGrad: CanvasGradient | null = null;
@@ -53,7 +48,7 @@ export class Player extends Entity {
     this.hp = 150;
     this.maxHp = 150;
     this.speed = 275;
-    this.invulnerableTimer = 2.5; // 2.5s startup invulnerability barrier
+    this.invulnerableTimer = 2.5; // 開始直後の被弾を防ぐ無敵時間
     this.weaponSystem = new WeaponSystem(this.id, true);
     this.swordSystem = new SwordSystem(this.id, true, 2);
   }
@@ -68,7 +63,7 @@ export class Player extends Entity {
       this.heal(25);
       this.nextExp = Math.floor(this.nextExp * 1.45 + 50);
       soundManager.sfx.playLevelUp();
-      return true; // Leveled up!
+      return true;
     }
     return false;
   }
@@ -88,10 +83,8 @@ export class Player extends Entity {
         this.maxCombo = this.comboCount;
       }
 
-      // Special gauge gain
       this.addSpecialGauge(1.2, soundManager, damageNumbers);
 
-      // Sound and milestone popups
       if (soundManager) soundManager.sfx.playKill(this.comboCount);
 
       if (damageNumbers) {
@@ -107,7 +100,7 @@ export class Player extends Entity {
       }
     }
 
-    // Combo score multiplier (capped at 2.0x to prevent late-game score rate inflation past maxScorePerSec)
+    // 終盤のスコアレート上限超過を防ぐためコンボ倍率は最大2.0倍に抑える
     let mult = 1.0;
     if (applyCombo) {
       if (this.comboCount >= 100) mult = 2.0;
@@ -149,7 +142,6 @@ export class Player extends Entity {
     this.invulnerableTimer = Math.max(this.invulnerableTimer, 2.5);
     this.heal(35);
 
-    // Dramatic Effects
     soundManager.sfx.playSwordStorm();
     this.swordSystem.activateSwordStorm(6.0);
 
@@ -161,7 +153,6 @@ export class Player extends Entity {
     particleSystem.emitBurst(this.x, this.y, '#ffd700', 40, 450, 8, 0.8);
     damageNumbers.addPopup(this.x, this.y - 80, 'SWORD STORM', '#ffd700', 42);
 
-    // Clear surrounding enemy projectiles within 900px
     if (bulletPool) {
       for (const b of bulletPool.getActiveBullets()) {
         if (b.active && b.isEnemy) {
@@ -174,7 +165,6 @@ export class Player extends Entity {
       }
     }
 
-    // Initial shockwave clearing surrounding enemies
     const victims = enemyGrid.query(this.x, this.y, 800);
     for (const enemy of victims) {
       if (!enemy.alive) continue;
@@ -212,17 +202,14 @@ export class Player extends Entity {
   ): boolean {
     if (!this.alive) return false;
 
-    // 1. Movement
     this.vx = moveX * this.speed;
     this.vy = moveY * this.speed;
     this.update(dt);
 
-    // Field clamp
     const clamped = field.clamp(this.x, this.y, this.radius);
     this.x = clamped.x;
     this.y = clamped.y;
 
-    // 2. Combo decay
     if (this.comboTimer > 0) {
       this.comboTimer -= dt;
       if (this.comboTimer <= 0) {
@@ -230,12 +217,10 @@ export class Player extends Entity {
       }
     }
 
-    // 2.5 Passive HP Regeneration (0.8 HP/sec)
     if (this.hp < this.maxHp) {
       this.hp = Math.min(this.maxHp, this.hp + 0.8 * dt);
     }
 
-    // 3. Magnetize Pickups
     let leveledUp = false;
     const pickups = pickupPool.getActiveItems();
     for (const item of pickups) {
@@ -248,7 +233,6 @@ export class Player extends Entity {
         item.target = this;
       }
 
-      // Collect pickup
       if (distSq <= (this.radius + item.radius) * (this.radius + item.radius)) {
         item.active = false;
         if (item.type === 'SWORD_ITEM') {
@@ -276,10 +260,8 @@ export class Player extends Entity {
       }
     }
 
-    // 4. Update Rotating Swords
     this.swordSystem.update(dt);
 
-    // 5. Auto-Weapons update
     this.weaponSystem.update(
       dt,
       this,
@@ -295,13 +277,11 @@ export class Player extends Entity {
   public render(ctx: CanvasRenderingContext2D) {
     if (!this.alive) return;
 
-    // Draw Orbiting Swords in world space
     this.swordSystem.render(ctx, this.x, this.y, this.color);
 
     ctx.save();
     ctx.translate(this.x, this.y);
 
-    // 1. Distinctive "YOU" Overhead Indicator
     ctx.font = "900 22px 'Hiragino Kaku Gothic StdN', 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic UI', 'Meiryo', system-ui, sans-serif";
     ctx.textAlign = 'center';
     ctx.textBaseline = 'bottom';
@@ -315,7 +295,6 @@ export class Player extends Entity {
     drawOutlinedText(ctx, 'あなた', 0, -this.radius - 28 + bounce);
     ctx.shadowBlur = 0;
 
-    // 2. Overhead HP Bar
     const barW = 54;
     const barH = 7;
     const barY = -this.radius - 20;
@@ -328,14 +307,12 @@ export class Player extends Entity {
     ctx.lineWidth = 1.5;
     ctx.strokeRect(-barW / 2, barY, barW, barH);
 
-    // 3. Outer Hero Aura
     ctx.strokeStyle = this.color;
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.arc(0, 0, this.radius + 4, 0, Math.PI * 2);
     ctx.stroke();
 
-    // 3.5 Invulnerability Barrier Shield
     if (this.invulnerableTimer > 0) {
       const shieldPulse = 1.0 + Math.sin(Date.now() * 0.015) * 0.08;
       ctx.strokeStyle = '#ffd700';
@@ -350,13 +327,11 @@ export class Player extends Entity {
       ctx.fill();
     }
 
-    // 4. Chassis / Core
     ctx.fillStyle = '#061622';
     ctx.beginPath();
     ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
     ctx.fill();
 
-    // Inner bright core
     if (!this.coreGrad) {
       const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, this.radius);
       grad.addColorStop(0, '#ffffff');
@@ -369,7 +344,6 @@ export class Player extends Entity {
     ctx.arc(0, 0, this.radius * 0.75, 0, Math.PI * 2);
     ctx.fill();
 
-    // Directional indicator
     if (this.vx !== 0 || this.vy !== 0) {
       const angle = Math.atan2(this.vy, this.vx);
       ctx.rotate(angle);

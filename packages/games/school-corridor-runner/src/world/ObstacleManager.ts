@@ -22,28 +22,25 @@ export interface Obstacle {
   isDestroyed: boolean;
   hasDodged: boolean;
   boundingBox: THREE.Box3;
-  // 先生の横移動パトロール用
-  moveDir?: number;       // 1: 右へ, -1: 左へ
-  moveSpeed?: number;     // 横移動速度 (m/s)
-  leftLeg?: THREE.Mesh;   // 歩行アニメ用脚
+  moveDir?: number; // 1: 右, -1: 左
+  moveSpeed?: number;
+  leftLeg?: THREE.Mesh;
   rightLeg?: THREE.Mesh;
-  crossArm?: THREE.Mesh;  // 攻撃アニメ用
+  crossArm?: THREE.Mesh;
   animTimer?: number;
-  attackTimer?: number;   // 攻撃クールダウン
+  attackTimer?: number;
 
-  // 動的ギミック用
-  stateTimer?: number;         // 予兆・アクション進行用タイマー
-  actionState?: number;        // 0: 予兆待機, 1: アクション発動中, 2: 完了
-  warningMesh?: THREE.Mesh;    // 赤色床矢印などの予告表示
-  pivotGroup?: THREE.Group;    // 倒壊ロッカーなどの回転ピボット
-  subMesh?: THREE.Mesh;        // バウンドボール本体、パトランプ等
-  shadowMesh?: THREE.Mesh;     // ボール等の床影
-  ballVelY?: number;           // ボールの垂直速度
-  ballY?: number;              // ボールの現在Y座標
-  fallAngle?: number;          // 倒壊ロッカーの倒れ込み角度
-  isFallen?: boolean;          // ロッカーが完全に倒れたか
+  stateTimer?: number;
+  actionState?: number; // 0: 予兆待機, 1: 発動中, 2: 完了
+  warningMesh?: THREE.Mesh;
+  pivotGroup?: THREE.Group;
+  subMesh?: THREE.Mesh;
+  shadowMesh?: THREE.Mesh;
+  ballVelY?: number;
+  ballY?: number;
+  fallAngle?: number;
+  isFallen?: boolean;
 
-  // 炎（FIRE / 飛び越え不可火災）用
   fireMeshes?: THREE.Mesh[];
   fireLight?: THREE.PointLight;
   fireEmbers?: THREE.Mesh[];
@@ -55,18 +52,15 @@ export class ObstacleManager {
   private coins: Coin[] = [];
   private nextSpawnZ: number = -52;
   private animClock: number = 0;
-  private lastSlalomOpenLane: LaneIndex = 1; // スラローム生成用
+  private lastSlalomOpenLane: LaneIndex = 1;
 
-  // コールバック
   public onTeacherAttack?: (pos: THREE.Vector3) => void;
   public onPlaySound?: (sound: 'cartRush' | 'lockerFall' | 'ballBounce' | 'polisherHum') => void;
 
-  // 強制ギミックエリアの出現カウンター
   private normalSpawnCounter: number = 0;
   private readonly GIMMICK_CYCLE_COUNT = 3;
   private lastGimmickType: ObstacleType = ObstacleType.GIMMICK_JUMP;
 
-  // キャッシュ用テクスチャ
   private signTexture: THREE.CanvasTexture;
   private teacherFaceTexture: THREE.CanvasTexture;
   private lockerTexture: THREE.CanvasTexture;
@@ -95,9 +89,6 @@ export class ObstacleManager {
     }
   }
 
-  /**
-   * 小型: 積み上げ机・椅子
-   */
   private createDeskChairObstacle(): THREE.Group {
     const group = new THREE.Group();
 
@@ -134,9 +125,6 @@ export class ObstacleManager {
     return group;
   }
 
-  /**
-   * 大型: 巨大ロッカーまたは跳び箱
-   */
   private createLockerVaultObstacle(): THREE.Group {
     const group = new THREE.Group();
     const isVault = Math.random() > 0.5;
@@ -182,9 +170,6 @@ export class ObstacleManager {
     return group;
   }
 
-  /**
-   * 破壊不可: 生活指導の先生（横に移動してパトロール）
-   */
   private createTeacherObstacle(): { group: THREE.Group; leftLeg: THREE.Mesh; rightLeg: THREE.Mesh; crossArm: THREE.Mesh } {
     const group = new THREE.Group();
 
@@ -196,9 +181,9 @@ export class ObstacleManager {
     const armBandMat = new THREE.MeshLambertMaterial({ color: 0xffeb3b });
     const shinaiMat = new THREE.MeshLambertMaterial({ color: 0xd7ccc8 });
 
-    // 脚（股関節をピボットにして前後に歩行スイング可能にする）
+    // 股関節をピボットにして前後スイングさせるため原点を上端へずらす
     const legGeo = new THREE.BoxGeometry(0.35, 0.95, 0.35);
-    legGeo.translate(0, -0.45, 0); // 上部がピボット
+    legGeo.translate(0, -0.45, 0);
 
     const leftLeg = new THREE.Mesh(legGeo, suitMat);
     leftLeg.position.set(-0.28, 0.95, 0);
@@ -208,7 +193,6 @@ export class ObstacleManager {
     rightLeg.position.set(0.28, 0.95, 0);
     group.add(rightLeg);
 
-    // 胴体
     const body = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.1, 0.6), suitMat);
     body.position.y = 1.55;
     group.add(body);
@@ -221,23 +205,19 @@ export class ObstacleManager {
     tie.position.set(0, 1.65, 0.32);
     group.add(tie);
 
-    // 頭部
     const headMatArray = [suitMat, suitMat, hairMat, suitMat, faceMat, hairMat];
     const head = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.75, 0.75), headMatArray);
     head.position.y = 2.45;
     group.add(head);
 
-    // 腕組み（攻撃時に動かす）
     const crossArm = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.28, 0.35), suitMat);
     crossArm.position.set(0, 1.55, 0.38);
     group.add(crossArm);
 
-    // 腕章
     const armband = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.2, 0.28), armBandMat);
     armband.position.set(-0.55, 1.75, 0);
     group.add(armband);
 
-    // 竹刀
     const shinai = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.03, 1.4, 6), shinaiMat);
     shinai.rotation.x = Math.PI / 4;
     shinai.position.set(0.55, 1.3, -0.1);
@@ -246,19 +226,15 @@ export class ObstacleManager {
     return { group, leftLeg, rightLeg, crossArm };
   }
 
-  /**
-   * 上部: 吊り下げ看板「廊下走行禁止」
-   * 走っている視界（目線1.55m）の正面に堂々と塞がる高さ（中心1.70m, 下端1.20m, 上端2.20m）に配置
-   */
+  /** 目線（1.55m）を塞ぎつつスライディングでくぐれる高さ（下端 1.20m）に看板を配置する。 */
   private createHangingSignObstacle(): THREE.Group {
     const group = new THREE.Group();
 
-    // 天井(7.5m)から看板上端(2.2m)まで伸びる左右の鉄チェーン
     const chainMat = new THREE.MeshLambertMaterial({ color: 0x888888 });
     const chainLength = 5.3;
     const chainGeo = new THREE.CylinderGeometry(0.025, 0.025, chainLength, 6);
 
-    const chainY = 2.2 + chainLength / 2; // 4.85m
+    const chainY = 2.2 + chainLength / 2;
     const chain1 = new THREE.Mesh(chainGeo, chainMat);
     chain1.position.set(-1.0, chainY, 0);
     group.add(chain1);
@@ -274,7 +250,6 @@ export class ObstacleManager {
     const signEdgeMat = new THREE.MeshStandardMaterial({ color: 0xffd600 });
     const signMats = [signEdgeMat, signEdgeMat, signEdgeMat, signEdgeMat, signMat, signMat];
 
-    // 幅2.8m, 高さ1.0mの看板。中心Y: 1.70m（下端1.20m、上端2.20m）
     const signBoard = new THREE.Mesh(new THREE.BoxGeometry(2.8, 1.0, 0.12), signMats);
     signBoard.position.set(0, 1.70, 0);
     signBoard.castShadow = true;
@@ -283,9 +258,6 @@ export class ObstacleManager {
     return group;
   }
 
-  /**
-   * 【3択強制ギミック 1】ジャンプ強制エリア
-   */
   private createJumpGimmickArea(): THREE.Group {
     const group = new THREE.Group();
 
@@ -323,9 +295,6 @@ export class ObstacleManager {
     return group;
   }
 
-  /**
-   * 【3択強制ギミック 2】しゃがみ（スライディング）強制エリア
-   */
   private createSlideGimmickArea(): THREE.Group {
     const group = new THREE.Group();
 
@@ -336,12 +305,10 @@ export class ObstacleManager {
     const frameMat = new THREE.MeshStandardMaterial({ color: 0x333333, metalness: 0.6 });
 
     const bannerMats = [frameMat, frameMat, frameMat, frameMat, bannerMat, bannerMat];
-    // 下端 Y = 1.15m, 上端 Y = 5.75m
     const banner = new THREE.Mesh(new THREE.BoxGeometry(9.8, 4.6, 0.15), bannerMats);
     banner.position.set(0, 3.45, 0);
     group.add(banner);
 
-    // 天井(7.5m)まで繋ぐスチールパイプフレーム4本
     const pipeGeo = new THREE.CylinderGeometry(0.04, 0.04, 1.8, 8);
     const pipeMat = new THREE.MeshLambertMaterial({ color: 0x666666 });
     const pipeX = [-4.0, -1.3, 1.3, 4.0];
@@ -354,9 +321,6 @@ export class ObstacleManager {
     return group;
   }
 
-  /**
-   * 【3択強制ギミック 3】破壊強制エリア
-   */
   private createBombGimmickArea(): THREE.Group {
     const group = new THREE.Group();
 
@@ -370,7 +334,6 @@ export class ObstacleManager {
     const boxH = 1.35;
     const boxD = 1.4;
 
-    // 4段 × 5列 = 20個の段ボール箱 (全高 5.4m)
     for (let row = 0; row < 4; row++) {
       for (let col = -2; col <= 2; col++) {
         const box = new THREE.Mesh(new THREE.BoxGeometry(boxW - 0.05, boxH - 0.05, boxD), boxMat);
@@ -387,13 +350,9 @@ export class ObstacleManager {
     return group;
   }
 
-  /**
-   * 動的ギミック 1: 暴走配膳台（ステンレス給食カート・床の赤矢印点滅予告付き）
-   */
   private createChargingCartObstacle(): { group: THREE.Group; warningMesh: THREE.Mesh } {
     const group = new THREE.Group();
 
-    // 1. 赤い床警告矢印ライン（手前へ向かって伸びる）
     const warningGeo = new THREE.PlaneGeometry(2.4, 26);
     warningGeo.rotateX(-Math.PI / 2);
     const warningMat = new THREE.MeshBasicMaterial({
@@ -406,7 +365,6 @@ export class ObstacleManager {
     warningMesh.position.set(0, 0.03, 13);
     group.add(warningMesh);
 
-    // 2. カート本体
     const cartGroup = new THREE.Group();
     const steelMat = new THREE.MeshStandardMaterial({
       color: 0xd0d8dc,
@@ -419,7 +377,6 @@ export class ObstacleManager {
       roughness: 0.3,
     });
 
-    // カート棚板（上下2段）
     const shelfGeo = new THREE.BoxGeometry(1.5, 0.08, 1.2);
     const lowerShelf = new THREE.Mesh(shelfGeo, steelMat);
     lowerShelf.position.y = 0.35;
@@ -429,7 +386,6 @@ export class ObstacleManager {
     upperShelf.position.y = 1.15;
     cartGroup.add(upperShelf);
 
-    // 四隅のステンレス支柱パイプ
     const poleGeo = new THREE.CylinderGeometry(0.04, 0.04, 1.1, 8);
     const polePositions = [
       [-0.7, 0.75, -0.55],
@@ -443,14 +399,12 @@ export class ObstacleManager {
       cartGroup.add(pole);
     }
 
-    // 手押しハンドル（手前上部）
     const handleGeo = new THREE.CylinderGeometry(0.035, 0.035, 1.4, 8);
     handleGeo.rotateZ(Math.PI / 2);
     const handle = new THREE.Mesh(handleGeo, darkSteelMat);
     handle.position.set(0, 1.28, 0.62);
     cartGroup.add(handle);
 
-    // 車輪4つ
     const wheelGeo = new THREE.CylinderGeometry(0.12, 0.12, 0.08, 12);
     wheelGeo.rotateZ(Math.PI / 2);
     const wheelMat = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.8 });
@@ -466,7 +420,6 @@ export class ObstacleManager {
       cartGroup.add(wheel);
     }
 
-    // 上段の積載物: 大型アルミ給食缶
     const potGeo = new THREE.CylinderGeometry(0.35, 0.35, 0.5, 16);
     const alumMat = new THREE.MeshStandardMaterial({ color: 0xb0bec5, metalness: 0.7, roughness: 0.35 });
     const pot = new THREE.Mesh(potGeo, alumMat);
@@ -478,7 +431,6 @@ export class ObstacleManager {
     lid.position.set(-0.32, 1.72, -0.1);
     cartGroup.add(lid);
 
-    // 四角いパン箱
     const boxGeo = new THREE.BoxGeometry(0.55, 0.32, 0.85);
     const breadBox = new THREE.Mesh(boxGeo, alumMat);
     breadBox.position.set(0.35, 1.35, 0);
@@ -489,23 +441,18 @@ export class ObstacleManager {
     return { group, warningMesh };
   }
 
-  /**
-   * 動的ギミック 2: 倒壊ロッカー（接近で手前に倒れるピボット付き）
-   */
   private createFallingLockerObstacle(): { group: THREE.Group; pivotGroup: THREE.Group } {
     const group = new THREE.Group();
 
-    // 手前の底面（Z = +0.5, Y = 0）を軸にして手前側へ倒れるピボット
+    // 手前底辺（z=+0.5）を支点に前方へ倒すピボット
     const pivotGroup = new THREE.Group();
     pivotGroup.position.set(0, 0, 0.5);
 
-    // ロッカー本体
     const lockerBodyMat = new THREE.MeshStandardMaterial({ color: 0x455a64, roughness: 0.4, metalness: 0.4 });
     const body = new THREE.Mesh(new THREE.BoxGeometry(1.8, 2.5, 1.0), lockerBodyMat);
     body.position.set(0, 1.25, -0.5);
     pivotGroup.add(body);
 
-    // ドアパネル
     const doorMat = new THREE.MeshStandardMaterial({ map: this.lockerTexture, roughness: 0.5, metalness: 0.3 });
     const door1 = new THREE.Mesh(new THREE.PlaneGeometry(0.85, 2.3), doorMat);
     door1.position.set(-0.43, 1.25, 0.01);
@@ -520,13 +467,9 @@ export class ObstacleManager {
     return { group, pivotGroup };
   }
 
-  /**
-   * 動的ギミック 3: バウンドボール（横断跳躍バスケットボール）
-   */
   private createBouncingBallObstacle(): { group: THREE.Group; ballMesh: THREE.Mesh; shadowMesh: THREE.Mesh } {
     const group = new THREE.Group();
 
-    // 床の影
     const shadowGeo = new THREE.PlaneGeometry(0.9, 0.9);
     shadowGeo.rotateX(-Math.PI / 2);
     const shadowMat = new THREE.MeshBasicMaterial({
@@ -539,7 +482,6 @@ export class ObstacleManager {
     shadowMesh.position.y = 0.02;
     group.add(shadowMesh);
 
-    // ボール本体
     const ballGeo = new THREE.SphereGeometry(0.45, 18, 18);
     const ballMat = new THREE.MeshStandardMaterial({
       map: this.basketBallTexture,
@@ -553,13 +495,9 @@ export class ObstacleManager {
     return { group, ballMesh, shadowMesh };
   }
 
-  /**
-   * 動的ギミック 4: 清掃用ポリッシャー（左右往復・黄色パトランプ付き）
-   */
   private createSweepingPolisherObstacle(): { group: THREE.Group; warningLamp: THREE.Mesh } {
     const group = new THREE.Group();
 
-    // 底面円盤ブラシ
     const brushGeo = new THREE.CylinderGeometry(0.75, 0.75, 0.22, 20);
     const brushMat = new THREE.MeshStandardMaterial({
       color: 0x263238,
@@ -569,7 +507,6 @@ export class ObstacleManager {
     brushMesh.position.y = 0.11;
     group.add(brushMesh);
 
-    // モーターハウジング
     const motorGeo = new THREE.CylinderGeometry(0.45, 0.55, 0.5, 16);
     const motorMat = new THREE.MeshStandardMaterial({
       color: 0xfbc02d,
@@ -580,7 +517,6 @@ export class ObstacleManager {
     motor.position.y = 0.47;
     group.add(motor);
 
-    // 操作シャフト & ハンドル
     const shaftGeo = new THREE.CylinderGeometry(0.04, 0.04, 1.5, 8);
     shaftGeo.rotateX(Math.PI / 6);
     const shaftMat = new THREE.MeshStandardMaterial({ color: 0x90a4ae, metalness: 0.8, roughness: 0.3 });
@@ -594,7 +530,6 @@ export class ObstacleManager {
     handle.position.set(0, 1.62, 0.72);
     group.add(handle);
 
-    // 黄色パトランプ
     const lampBase = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.08, 12), new THREE.MeshStandardMaterial({ color: 0x333333 }));
     lampBase.position.y = 0.76;
     group.add(lampBase);
@@ -608,9 +543,6 @@ export class ObstacleManager {
     return { group, warningLamp };
   }
 
-  /**
-   * 破壊不可・飛び越え不能・迂回必須: 猛烈に燃え盛る火炎（火災）
-   */
   private createFireObstacle(): {
     group: THREE.Group;
     fireMeshes: THREE.Mesh[];
@@ -621,7 +553,6 @@ export class ObstacleManager {
     const fireMeshes: THREE.Mesh[] = [];
     const fireEmbers: THREE.Mesh[] = [];
 
-    // 1. 焦げた床面（円形の焦土・ひび割れ残り火）
     const charredGeo = new THREE.PlaneGeometry(2.6, 2.6);
     const charredMat = new THREE.MeshStandardMaterial({
       map: this.charredFloorTexture,
@@ -634,7 +565,6 @@ export class ObstacleManager {
     charredFloor.position.y = 0.02;
     group.add(charredFloor);
 
-    // 2. 燃える木炭・瓦礫のベース（赤熱したエミッシブ塊）
     const coalGeo = new THREE.BoxGeometry(0.35, 0.22, 0.35);
     const coalMat = new THREE.MeshStandardMaterial({
       color: 0x1a0500,
@@ -656,7 +586,6 @@ export class ObstacleManager {
       group.add(coal);
     }
 
-    // 3. 立ち上る巨大火炎ピラー群（飛び越え不可能な高さ 2.4m〜2.8m）
     const flameMat = new THREE.MeshBasicMaterial({
       map: this.flameTexture,
       transparent: true,
@@ -666,9 +595,9 @@ export class ObstacleManager {
       depthWrite: false,
     });
 
-    // 3-1. 中央メイン大炎（直交する2枚のプレーン、高さ 2.7m）
+    // 床面基準で上下に伸縮させるため原点を下端へ移す
     const mainFlameGeo = new THREE.PlaneGeometry(1.6, 2.7);
-    mainFlameGeo.translate(0, 1.35, 0); // 下部をピボットにする
+    mainFlameGeo.translate(0, 1.35, 0);
 
     const flame1 = new THREE.Mesh(mainFlameGeo, flameMat);
     flame1.position.set(0, 0, 0);
@@ -681,7 +610,6 @@ export class ObstacleManager {
     group.add(flame2);
     fireMeshes.push(flame2);
 
-    // 3-2. サブ炎（左右前後に配置、高さ 1.9m〜2.3m）
     const subConfigs = [
       { x: -0.55, z: 0.15, scale: 0.82, rot: Math.PI / 4 },
       { x: 0.55, z: -0.15, scale: 0.85, rot: -Math.PI / 4 },
@@ -698,7 +626,6 @@ export class ObstacleManager {
       fireMeshes.push(subFlame);
     }
 
-    // 4. 白熱インナーコアコーン（最も熱い中央の光）
     const coreConeGeo = new THREE.ConeGeometry(0.55, 1.8, 12, 1, true);
     coreConeGeo.translate(0, 0.9, 0);
     const coreConeMat = new THREE.MeshBasicMaterial({
@@ -713,7 +640,6 @@ export class ObstacleManager {
     group.add(coreCone);
     fireMeshes.push(coreCone);
 
-    // 5. 舞い上がる火の粉（Embers）
     const emberGeo = new THREE.BoxGeometry(0.06, 0.06, 0.06);
     const emberMat = new THREE.MeshBasicMaterial({
       color: 0xffcc00,
@@ -730,7 +656,6 @@ export class ObstacleManager {
       fireEmbers.push(ember);
     }
 
-    // 6. 周囲の廊下を赤く照らすフリッカー点光源
     const fireLight = new THREE.PointLight(0xff6600, 2.6, 7.5);
     fireLight.position.set(0, 1.3, 0);
     group.add(fireLight);
@@ -738,21 +663,14 @@ export class ObstacleManager {
     return { group, fireMeshes, fireLight, fireEmbers };
   }
 
-  /**
-   * カウントダウン前の「追われる」導入演出専用に、生活指導の先生インスタンスを1体生成する。
-   * 通常の障害物トラッキング（obstacles配列）には登録されないため、
-   * 呼び出し側が自前でシーンへの追加・アニメーション・削除を管理する。
-   */
+  /** 導入演出専用の先生インスタンスを返す（obstacles 配列へは登録せず、呼び出し側で管理する）。 */
   public createChaseTeacherPreview(): { group: THREE.Group; leftLeg: THREE.Mesh; rightLeg: THREE.Mesh; crossArm: THREE.Mesh } {
     return this.createTeacherObstacle();
   }
 
   /**
-   * ゴールドコインを連続ライン状に配置
-   */
-  /**
-   * シェーダの事前コンパイル用: 全種類の障害物を1つずつ作って返す(シーンへの追加・管理はしない)。
-   * 障害物は種類ごとに素材の組み合わせが違い、初めて視界に入った瞬間に、その種類のシェーダのコンパイルで画面が止まる。
+   * シェーダ事前コンパイル用に全種類の障害物を 1 つずつ生成して返す（シーン追加・管理は行わない）。
+   * 種類ごとに素材構成が異なり、初登場時のコンパイル落ちを防ぐ目的で使う。
    */
   public createWarmupObjects(): THREE.Object3D[] {
     return [
@@ -790,17 +708,13 @@ export class ObstacleManager {
   }
 
 
-  /**
-   * 毎フレームの障害物更新（先生の横移動 ＆ スポーン）
-   */
   public update(playerZ: number, forwardSpeed: number, dt: number, isCountdown: boolean = false, allowSpawn: boolean = true): void {
-    // 1. 生活指導の先生の横移動パトロール更新（机・ロッカー貫通防止 ＆ 定期攻撃）
     for (const obs of this.obstacles) {
       if (obs.isDestroyed) continue;
       if (obs.type === ObstacleType.TEACHER && obs.moveDir !== undefined && obs.moveSpeed !== undefined) {
         const nextX = obs.group.position.x + obs.moveDir * obs.moveSpeed * dt;
 
-        // 【机・ロッカー貫通防止】同じZ付近にある障害物とのコリジョンチェック
+        // 同じ Z 付近の机・ロッカーを貫通しないよう接触で反転させる
         let isBlocked = false;
         for (const other of this.obstacles) {
           if (other === obs || other.isDestroyed) continue;
@@ -818,7 +732,6 @@ export class ObstacleManager {
         }
 
         if (isBlocked) {
-          // 机やロッカーに衝突したため反転（貫通しない！）
           obs.moveDir = -obs.moveDir;
         } else if (nextX > 3.5) {
           obs.group.position.x = 3.5;
@@ -830,19 +743,16 @@ export class ObstacleManager {
           obs.group.position.x = nextX;
         }
 
-        // 当たり判定ボックスも横移動に追従
         const curX = obs.group.position.x;
         obs.boundingBox.min.set(curX - 0.75, 0, obs.z - 0.6);
         obs.boundingBox.max.set(curX + 0.75, 2.8, obs.z + 0.6);
 
-        // 脚のスイング歩行アニメーション
         obs.animTimer = (obs.animTimer || 0) + dt * 10;
         if (obs.leftLeg && obs.rightLeg) {
           obs.leftLeg.rotation.x = Math.sin(obs.animTimer) * 0.5;
           obs.rightLeg.rotation.x = -Math.sin(obs.animTimer) * 0.5;
         }
 
-        // 【定期攻撃アクション】プレイヤーの前方にいる時、出席簿を投擲
         if (!isCountdown) obs.attackTimer = (obs.attackTimer ?? (1.0 + Math.random() * 0.8)) - dt;
         const distAhead = playerZ - obs.z;
         if (obs.attackTimer !== undefined && obs.attackTimer <= 0) {
@@ -861,12 +771,10 @@ export class ObstacleManager {
         }
       }
 
-      // 2. 暴走配膳台（CHARGING_CART）の予兆 ＆ 突進
       if (obs.type === ObstacleType.CHARGING_CART) {
         if (!isCountdown) obs.stateTimer = (obs.stateTimer || 0) + dt;
 
         if (obs.actionState === 0) {
-          // 予兆中（0.7秒間）: 床の赤い矢印ライン点滅 ＆ 本体ブルブル振動
           if (obs.warningMesh) {
             obs.warningMesh.visible = Math.sin((obs.stateTimer || 0) * 28) > -0.2;
           }
@@ -880,7 +788,6 @@ export class ObstacleManager {
             if (this.onPlaySound) this.onPlaySound('cartRush');
           }
         } else if (obs.actionState === 1) {
-          // 突進中: 手前（+Z方向）へ自走（プレイヤーの進行と合わさり1.5倍の猛スピード！）
           const cartSpeed = forwardSpeed * 0.5;
           obs.z += cartSpeed * dt;
           obs.group.position.z = obs.z;
@@ -891,30 +798,27 @@ export class ObstacleManager {
         }
       }
 
-      // 3. 倒壊ロッカー（FALLING_LOCKER）の接近検知 ＆ 揺れ予兆 ＆ 倒壊
       if (obs.type === ObstacleType.FALLING_LOCKER) {
         const dist = playerZ - obs.z;
 
         if (obs.actionState === 0) {
-          // 速度に連動し、到達の約0.8秒前（予兆0.5秒＋倒壊0.3秒）で確実に揺れ予兆へ移行
+          // 予兆 0.5s＋倒壊 0.3s の計 0.8s 分だけ手前で開始する
           const triggerDist = Math.max(16, forwardSpeed * 0.82);
           if (dist < triggerDist) {
             obs.actionState = 1;
             obs.stateTimer = 0;
           }
         } else if (obs.actionState === 1) {
-          // 予兆中（0.5秒間）: ガタガタと左右に激しく振動
           obs.stateTimer = (obs.stateTimer || 0) + dt;
           if (obs.pivotGroup) {
             obs.pivotGroup.rotation.z = Math.sin(obs.stateTimer * 38) * 0.08;
           }
 
           if (obs.stateTimer >= 0.5) {
-            obs.actionState = 2; // 倒壊開始
+            obs.actionState = 2;
             if (obs.pivotGroup) obs.pivotGroup.rotation.z = 0;
           }
         } else if (obs.actionState === 2) {
-          // 倒壊中: 手前側へバタンと90度倒れ込む
           obs.fallAngle = Math.min(Math.PI / 2, (obs.fallAngle ?? 0) + dt * 7.5);
           if (obs.pivotGroup) {
             obs.pivotGroup.rotation.x = obs.fallAngle;
@@ -927,7 +831,6 @@ export class ObstacleManager {
             }
           }
 
-          // 当たり判定: 倒れるにつれて高さが低くなり、手前に伸びる
           const curX = LANE_COORDINATES[obs.lane];
           const angle = obs.fallAngle ?? 0;
           const curH = 2.5 * Math.cos(angle) + 0.9 * Math.sin(angle);
@@ -937,9 +840,7 @@ export class ObstacleManager {
         }
       }
 
-      // 4. バウンドボール（BOUNCING_BALL）の横断 ＆ 垂直放物線バウンド
       if (obs.type === ObstacleType.BOUNCING_BALL && obs.moveDir !== undefined && obs.moveSpeed !== undefined) {
-        // 横移動（壁から壁へ）
         const nextX = obs.group.position.x + obs.moveDir * obs.moveSpeed * dt;
         if (nextX > 4.2) {
           obs.moveDir = -1;
@@ -949,13 +850,12 @@ export class ObstacleManager {
           obs.group.position.x = nextX;
         }
 
-        // 垂直バウンド運動（重力 -24 m/s^2）
         obs.ballVelY = (obs.ballVelY ?? 5.0) - 24 * dt;
         obs.ballY = (obs.ballY ?? 0.45) + (obs.ballVelY ?? 0) * dt;
 
         if (obs.ballY <= 0.45) {
           obs.ballY = 0.45;
-          obs.ballVelY = 7.5; // 最高到達点 約 1.6m
+          obs.ballVelY = 7.5;
           if (this.onPlaySound && Math.abs(playerZ - obs.z) < 40) {
             this.onPlaySound('ballBounce');
           }
@@ -967,26 +867,22 @@ export class ObstacleManager {
           obs.subMesh.rotation.z += dt * 5;
         }
 
-        // 床影のスケール追従
         if (obs.shadowMesh) {
           const shadowScale = Math.max(0.35, 1.0 - (obs.ballY - 0.45) * 0.4);
           obs.shadowMesh.scale.set(shadowScale, shadowScale, shadowScale);
         }
 
-        // 当たり判定ボックスの追従
         const curX = obs.group.position.x;
         const curY = obs.ballY ?? 0.45;
         obs.boundingBox.min.set(curX - 0.45, curY - 0.45, obs.z - 0.45);
         obs.boundingBox.max.set(curX + 0.45, curY + 0.45, obs.z + 0.45);
       }
 
-      // 5. 清掃用ポリッシャー（SWEEPING_POLISHER）の左右往復 ＆ パトランプ回転
       if (obs.type === ObstacleType.SWEEPING_POLISHER) {
         obs.stateTimer = (obs.stateTimer || 0) + dt;
         const curX = Math.sin(obs.stateTimer * 2.0) * 3.0;
         obs.group.position.x = curX;
 
-        // パトランプ回転
         if (obs.subMesh) {
           obs.subMesh.rotation.y += dt * 14;
         }
@@ -995,7 +891,6 @@ export class ObstacleManager {
         obs.boundingBox.max.set(curX + 0.8, 1.8, obs.z + 0.8);
       }
 
-      // 6. 猛烈な火炎（FIRE）のゆらめき・フリッカーアニメーション
       if (obs.type === ObstacleType.FIRE) {
         if (obs.fireLight) {
           obs.fireLight.intensity = 2.4 + Math.sin(this.animClock * 18 + obs.z) * 0.7 + Math.cos(this.animClock * 29) * 0.4;
@@ -1025,7 +920,6 @@ export class ObstacleManager {
 
     this.animClock += dt;
 
-    // ゴールドコインの更新とクリーンアップ
     for (let i = this.coins.length - 1; i >= 0; i--) {
       const coin = this.coins[i];
       coin.update(dt, this.animClock);
@@ -1035,19 +929,17 @@ export class ObstacleManager {
       }
     }
 
-    // 2. スポーン処理（速度に応じた先読み距離とスペーシング）
     const lookAhead = Math.max(95, forwardSpeed * 2.2);
     const spawnTargetZ = playerZ - lookAhead;
 
     while (allowSpawn && this.nextSpawnZ > spawnTargetZ) {
       this.normalSpawnCounter++;
 
-      // 序盤（0〜650m）は1行分抜いた広い間隔（+18mボーナス）から開始し、
-      // 中盤（650〜2000m）を経て、終盤（2000m以降＝残り約25秒）で現行の超高密度へ収束させる
+      // 序盤（0〜650m）は間隔を +18m 緩め、2000m 地点で最高密度へ収束させる
       const distSpawned = Math.abs(this.nextSpawnZ);
       const earlyRelief = distSpawned < 650
-        ? 18 * (1 - (distSpawned / 650) * 0.5)   // 0m:+18m -> 650m:+9m
-        : Math.max(0, 9 * (1 - (distSpawned - 650) / 1350)); // 650m:+9m -> 2000m:0m
+        ? 18 * (1 - (distSpawned / 650) * 0.5)
+        : Math.max(0, 9 * (1 - (distSpawned - 650) / 1350));
 
       if (this.normalSpawnCounter >= this.GIMMICK_CYCLE_COUNT) {
         this.spawnGimmickArea(this.nextSpawnZ);
@@ -1061,7 +953,6 @@ export class ObstacleManager {
       }
     }
 
-    // 3. 通過済みクリーンアップ
     for (let i = this.obstacles.length - 1; i >= 0; i--) {
       const obs = this.obstacles[i];
       if (obs.z > playerZ + 15 || obs.isDestroyed) {
@@ -1072,9 +963,6 @@ export class ObstacleManager {
     }
   }
 
-  /**
-   * 3択の強制エリア（全レーン封鎖）のスポーン
-   */
   private spawnGimmickArea(z: number): void {
     const candidateTypes = [
       ObstacleType.GIMMICK_JUMP,
@@ -1093,7 +981,6 @@ export class ObstacleManager {
         group = this.createJumpGimmickArea();
         boundingBox.min.set(-4.9, 0, z - 0.7);
         boundingBox.max.set(4.9, 0.95, z + 0.7);
-        // ジャンプクリア後のご褒美ゴールドコイン（全レーン）
         this.spawnCoinLine(0, z - 4.0, 1, 0, 1.8);
         this.spawnCoinLine(1, z - 4.0, 1, 0, 1.8);
         this.spawnCoinLine(2, z - 4.0, 1, 0, 1.8);
@@ -1103,7 +990,6 @@ export class ObstacleManager {
         group = this.createSlideGimmickArea();
         boundingBox.min.set(-4.9, 1.15, z - 0.3);
         boundingBox.max.set(4.9, 7.5, z + 0.3);
-        // スライディング中にくぐりながら回収できる低空ゴールドコイン
         this.spawnCoinLine(1, z, 2, 2.0, 0.7);
         break;
 
@@ -1111,7 +997,6 @@ export class ObstacleManager {
         group = this.createBombGimmickArea();
         boundingBox.min.set(-4.9, 0, z - 0.8);
         boundingBox.max.set(4.9, 5.5, z + 0.8);
-        // 爆破突破後の爽快ゴールドコイン列
         this.spawnCoinLine(1, z - 3.5, 3, 2.5, 1.0);
         break;
     }
@@ -1130,16 +1015,10 @@ export class ObstacleManager {
     });
   }
 
-  /**
-   * 障害物パターンスポーン（スラローム配置、迂回必須コーン、ゴールドコインライン、動的ギミック）
-   */
   private spawnObstaclePattern(z: number, _forwardSpeed: number): void {
     const patternRand = Math.random();
 
-    // パターン1: 【2レーン同時封鎖スラローム】（約28%）
-    // 3レーンのうち「2レーン」を封鎖し、残る1レーンを開放。
-    // 開放レーンにはゴールドコインライン（3〜4個）を配置！
-    // 直前に開放したレーンとは異なるレーンを開けることで、左右のリズミカルなクランクスラロームを強制
+    // 直前と異なる 1 レーンのみ開放して左右スラロームを促す
     if (patternRand < 0.28) {
       const availableOpenLanes = ([0, 1, 2] as LaneIndex[]).filter(l => l !== this.lastSlalomOpenLane);
       const openLane = availableOpenLanes[Math.floor(Math.random() * availableOpenLanes.length)];
@@ -1152,17 +1031,15 @@ export class ObstacleManager {
         if (obsTypeRand < 0.40) {
           obsType = ObstacleType.LOCKER_VAULT;
         } else if (obsTypeRand < 0.75) {
-          obsType = ObstacleType.FIRE; // 飛び越え不可・迂回必須の猛火
+          obsType = ObstacleType.FIRE;
         }
         this.createAndAddObstacle(obsType, bLane, z);
       }
 
-      // 開放レーンにゴールドコイン（3〜4枚）を並べる
       this.spawnCoinLine(openLane, z, 3, 3.0, 1.0);
       return;
     }
 
-    // パターン2: 【動的ギミック＋退避レーンゴールド回収】（約32%）
     if (patternRand < 0.60) {
       const dynamicTypes = [
         ObstacleType.CHARGING_CART,
@@ -1173,13 +1050,10 @@ export class ObstacleManager {
       const type = dynamicTypes[Math.floor(Math.random() * dynamicTypes.length)];
 
       if (type === ObstacleType.BOUNCING_BALL || type === ObstacleType.SWEEPING_POLISHER) {
-        // レーン全体を横断・往復するギミック
         this.createAndAddObstacle(type, 1, z);
-        // 端のレーンにゴールドコインを配置
         const itemLane = (Math.random() > 0.5 ? 0 : 2) as LaneIndex;
         this.spawnCoinLine(itemLane, z, 3, 3.2, 1.0);
       } else if (type === ObstacleType.CHARGING_CART) {
-        // 暴走配膳台: 1レーンに出現
         const cartLane = Math.floor(Math.random() * 3) as LaneIndex;
         this.createAndAddObstacle(type, cartLane, z);
 
@@ -1194,7 +1068,6 @@ export class ObstacleManager {
           this.spawnCoinLine(itemLane, z, 3, 3.0, 1.0);
         }
       } else if (type === ObstacleType.FALLING_LOCKER) {
-        // 倒壊ロッカー: 1レーンに出現
         const lockerLane = Math.floor(Math.random() * 3) as LaneIndex;
         this.createAndAddObstacle(type, lockerLane, z);
 
@@ -1205,18 +1078,14 @@ export class ObstacleManager {
       return;
     }
 
-    // パターン3: 【火災・猛火迂回パターン】（約18%）
     if (patternRand < 0.78) {
-      // 激しい火炎を特に中央（1）または端に設置し、迂回レーンへゴールドを配置
       const fireLane = Math.random() < 0.6 ? 1 : (Math.random() < 0.5 ? 0 : 2) as LaneIndex;
       this.createAndAddObstacle(ObstacleType.FIRE, fireLane, z);
 
-      // 炎以外のレーンにゴールドコインをスポーン
       const freeLanes = ([0, 1, 2] as LaneIndex[]).filter(l => l !== fireLane);
       const targetLane = freeLanes[Math.floor(Math.random() * freeLanes.length)];
       this.spawnCoinLine(targetLane, z, 3, 2.8, 1.0);
 
-      // 40%の確率で別のフリーレーンに吊り看板（スライディング可）を追加
       if (Math.random() < 0.40) {
         const otherFree = freeLanes.find(l => l !== targetLane)!;
         this.createAndAddObstacle(ObstacleType.HANGING_SIGN, otherFree, z);
@@ -1224,7 +1093,6 @@ export class ObstacleManager {
       return;
     }
 
-    // パターン4: 【静止障害物＋ジャンプ/スライディング爽快アクション＋ゴールドコイン】（残り約22%）
     {
       const laneOccupied = [false, false, false];
       const numObstacles = Math.random() < 0.5 ? 1 : 2;
@@ -1234,7 +1102,7 @@ export class ObstacleManager {
         for (let l = 0; l < 3; l++) {
           if (!laneOccupied[l]) availableLanes.push(l as LaneIndex);
         }
-        if (availableLanes.length <= 1) break; // 最低1レーンは安全保証
+        if (availableLanes.length <= 1) break; // 最低 1 レーンは安全経路を残す
 
         const chosenLane = availableLanes[Math.floor(Math.random() * availableLanes.length)];
         laneOccupied[chosenLane] = true;
@@ -1243,13 +1111,11 @@ export class ObstacleManager {
         let type: ObstacleType;
         if (typeRand < 0.35) {
           type = ObstacleType.DESK_CHAIR;
-          // 机・椅子を跳び越えた位置に空中ゴールドコイン（Y: 1.8）を配置
           this.spawnCoinLine(chosenLane, z - 1.5, 1, 0, 1.8);
         } else if (typeRand < 0.58) {
           type = ObstacleType.LOCKER_VAULT;
         } else if (typeRand < 0.78) {
           type = ObstacleType.HANGING_SIGN;
-          // 看板の下にスライディング回収用ゴールドコイン（Y: 0.7）を配置
           this.spawnCoinLine(chosenLane, z, 2, 2.5, 0.7);
         } else {
           type = ObstacleType.TEACHER;
@@ -1258,7 +1124,6 @@ export class ObstacleManager {
         this.createAndAddObstacle(type, chosenLane, z);
       }
 
-      // 空いている安全レーンにも地上ゴールドコインを配置
       const freeLanes: LaneIndex[] = [];
       for (let l = 0; l < 3; l++) {
         if (!laneOccupied[l]) freeLanes.push(l as LaneIndex);

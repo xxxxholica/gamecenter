@@ -25,14 +25,13 @@ export class DemoInputManager extends InputManager {
     this.simPrevBtn0 = this.simBtn0;
     this.simPrevBtn1 = this.simBtn1;
 
-    // Stage 1: Drink (自動で注がれる → 終盤で止める)
+    // 第1種目(ドリンク): 終盤の 4.0 秒で停止
     if (this.stageId === 1) {
       this.simBtn0 = this.demoTime >= 4.0 && this.demoTime < 4.2;
     }
 
-    // Stage 2 (id=2, Stage3Phone): Smartphone Charge
+    // 第2種目(スマホ): 残量 0.015% 付近(約 4.15 秒)でケーブル挿入
     else if (this.stageId === 2) {
-      // Wait until near 0.015% (at ~4.1 seconds)
       if (this.demoTime >= 4.15 && this.demoTime < 4.35) {
         this.simBtn0 = true;
       } else {
@@ -40,9 +39,8 @@ export class DemoInputManager extends InputManager {
       }
     }
 
-    // Stage 3 (id=3, Stage4Clock): Alarm Clock
+    // 第3種目(目覚まし時計): 仮想秒 2.0〜2.5 倍速のため約 3.85 秒(仮想 9.2〜9.6 秒)で停止
     else if (this.stageId === 3) {
-      // Virtual seconds advance at 2.0-2.5x. Stop at around 3.85s (approx 9.2-9.6s virtual)
       if (this.demoTime >= 3.85 && this.demoTime < 4.1) {
         this.simBtn0 = true;
       } else {
@@ -50,8 +48,7 @@ export class DemoInputManager extends InputManager {
       }
     }
 
-    // Stage 4 (id=4, Stage5Balloon): 自動でふくらむ風船を、割れる寸前で止める
-    // 風船は速さの幅(±10%)で 4.5〜5.6 秒で割れるので、4.2 秒で止める(大きさ 80〜94%)。これより遅いと、速い風船は先に割れる
+    // 第4種目(風船): ±10% の速度差で 4.5〜5.6 秒で割れるため、最速でも割れない 4.2 秒で停止
     else if (this.stageId === 4) {
       this.simBtn0 = this.demoTime >= 4.2 && this.demoTime < 4.4;
     }
@@ -94,6 +91,6 @@ export class DemoInputManager extends InputManager {
   }
 
   override anyPressed(): boolean {
-    return false; // don't self-interrupt
+    return false; // デモ操作自身でデモを中断させない
   }
 }

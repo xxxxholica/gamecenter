@@ -1,5 +1,4 @@
-// Single source of truth for the hub's game list.
-// To add a new game: create packages/games/<slug>, then add an entry here.
+// ハブのゲーム一覧の単一定義。新ゲーム追加時は packages/games/<slug> を作成してここに追記する
 export interface Developer {
   name: string;
   url: string;
@@ -12,32 +11,27 @@ export interface GameEntry {
   // ゲーム内ロゴ表記そのままの英語タイトル
   englishTitle: string;
   description: string;
-  // packages/hub/public/thumbnails/<slug>.webp に配置したサムネイル画像
   thumbnail: string;
-  // packages/hub/public/logos/<slug>.webp に配置したタイトルロゴ画像(オプショナル)
   logo?: string;
   developer: Developer;
-  // ハブでどのグループに入れるか(遊び方のスタイル。1つのゲームは1つのグループにだけ入る)
   group: GroupId;
-  // オンライン対戦に対応しているか(開催中かどうかは、サーバーに問い合わせて別に調べる)
+  // オンライン対戦への対応有無(実際の開催状態はサーバーから別途取得する)
   online?: boolean;
   // クリアスター・完全制覇スターに対応しているか
   star?: boolean;
-  // true にするとハブ(ピックアップ・一覧)に表示しない。ゲーム本体のビルド・配信はそのまま。
+  // true にするとハブ非表示になり、ビルド・配置対象からも除外される
   hidden?: boolean;
 }
 
-/** ハブのグループ(遊び方のスタイル) */
 export type GroupId = 'easy' | 'party' | 'score' | 'hard';
 
 export interface GroupDef {
   id: GroupId;
   title: string;
-  /** 見出しの横に出す、ひとこと */
   note: string;
 }
 
-/** グループの並び順(初めての人が、上からやさしい順に遊べる流れ) */
+// 初見でも上からやさしい順に遊べるよう並べたグループ定義
 export const GROUPS: readonly GroupDef[] = [
   { id: 'easy', title: 'かんたん操作', note: 'ボタンひとつで、すぐ遊べる' },
   { id: 'party', title: 'みんなでワイワイ', note: 'オンラインで、友だちと' },

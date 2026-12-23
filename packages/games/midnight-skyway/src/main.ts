@@ -56,15 +56,12 @@ const DEV_SECTOR_MS = 35000;
 
 const { bgm, sfx } = audio;
 
-// オンライン対戦はイベント用: 主催者が開放している間だけ、コース選択に「オンライン対戦」の項目が出る。
-// 開放/閉鎖はゲーム画面からは行わない(管理画面か、サーバー機上の `npm run ctl`)。
-// WebSocket に繋ぐのは、その項目を選んで待機画面に入った時だけ。
+// イベント用オンライン対戦は主催者が開放している間のみ選択可（待機画面遷移時に WebSocket 接続する）
 
 // 戻る操作は Backspace(アケコンは SELECT)に統一。Escape は無効
 installHomeReturn();
 watchResultAutoReturn(['res-btn-title', 'online-result-leave-btn']);
 
-// 画面ごとのアケコンガイド(左下。呼ぶたびに前の画面のカードと入れ替わる)
 const guideTitle = () => mountArcadeGuide({ buttons: [{ indices: [0, 1, 2, 3, 9], label: 'スタート', keyLabel: 'Enter' }], showHomeHint: true, backLabel: 'ホームへ戻る' });
 const guideModeSelect = () => mountArcadeGuide({
   moveLabel: 'モード選択',
@@ -149,7 +146,6 @@ const guideRace = (hidden = false): HTMLElement => {
   if (hidden) { root.style.transition = 'none'; root.style.opacity = '0'; }   // 明転に合わせて、あとから fadeGuide で出す
   return root;
 };
-/** ボタンガイドを、ms かけて見えなく(to=0)/ 見えるように(to=1)する */
 const fadeGuide = (root: HTMLElement | null, to: 0 | 1, ms: number): void => {
   if (!root) return;
   void root.offsetWidth;
@@ -166,7 +162,6 @@ const guideRaceMenu = (state: 'pause' | 'result') => {
     backLabel: state === 'pause' ? '再開' : 'タイトルへ',
   });
 };
-/** オンライン対戦の結果(ボタンは「タイトルへ戻る」だけ。A / B / START のどれでも戻る) */
 const guideOnlineResult = () => {
   raceGuideState = 'onlineResult';
   mountArcadeGuide({
@@ -192,7 +187,6 @@ window.addEventListener('DOMContentLoaded', async () => {
     return;
   }
 
-  // Preload GLTF binary models before scene initialization
   await replayBarrier('boot-load', preloadGlbCars());   // (操作のリプレイ: 読み込みが終わった所を、記録と揃える)
   if (typeof document !== 'undefined' && document.fonts?.load) {
     await document.fonts.load("400 96px 'Dela Gothic One'", '0123456789:.').catch(() => {});
@@ -203,13 +197,9 @@ window.addEventListener('DOMContentLoaded', async () => {
   // 段階の間で1フレーム譲り、1回の止まりを短くする(ページが裏にあって rAF が来なくても、少し待てば進める)
   const yieldFrame = () => new Promise<void>((resolve) => { requestAnimationFrame(() => resolve()); setTimeout(resolve, 100); });
 
-  // ==========================================
-  // 1. Initialize Garage Scene
-  // ==========================================
   const garage = new GarageScene(container);
   await yieldFrame();
 
-  // Car Models (3 Dragon Cars)
   const carModels: Record<CarType, CarBase> = {
     dragon_a: new DragonCarModel('a'),
     dragon_b: new DragonCarModel('b'),
@@ -220,7 +210,6 @@ window.addEventListener('DOMContentLoaded', async () => {
   let currentCar: CarBase = carModels.dragon_a;
   garage.turntableGroup.add(currentCar.group);
 
-  // ベンチマーク(?bench=1)の場面: 全ステージ × 全マシンのレース、全マシンのガレージ、タイトル
   declareBenchTargets([
     { id: 'title', label: 'タイトル', kind: 'title', params: { scene: 'title' }, input: 'idle', seconds: 20 },
     ...CAR_TYPES.map((car) => ({ id: `garage-${car}`, label: `マシン選択 ${car}`, kind: 'garage', params: { scene: 'garage', car }, input: 'idle' as const, seconds: 20 })),
@@ -232,7 +221,7 @@ window.addEventListener('DOMContentLoaded', async () => {
       input: 'self' as const,
       seconds: 300,      // 1周走りきると benchDone() で止まる。これは打ち切りの上限
     }))),
-    // オンライン対戦: 相手3台(サーバーなし。net/benchRivals.ts)。相手の車は本番と同じく、受け取った姿勢を補間して描くだけ
+    // 相手3台の擬似オンライン対戦ベンチ（サーバー不要）
     ...STAGES.map((st) => ({
       id: `online-${st.id}`,
       label: `${st.title} / オンライン対戦(相手3台)`,
@@ -252,21 +241,17 @@ window.addEventListener('DOMContentLoaded', async () => {
     garage.turntableGroup.add(currentCar.group);
   }
 
-  // ==========================================
-  // 2. Initialize Drive Scene & Maps
-  // ==========================================
   const driveScene = new DriveScene(garage.renderer);
   await yieldFrame();
 
-  // Map registry
   const mapFactories: Record<string, () => MapBase> = {
     tsukikage_touge: () => new TougeDownhillMap(),
   };
 
-  let lightsBeforeRace = true;   // the garage's own headlight setting, restored when the car goes back
+  let lightsBeforeRace = true;   // レース後にガレージへ戻す際、元のヘッドライト設定を復元する
   const benchStage = benchParam('stage');
   let currentMapId = benchStage && benchStage in mapFactories ? benchStage : STAGES[0].id;
-  const bootMapId = currentMapId;   // 起動時に作っておくマップ(通常は先頭のステージ。ベンチでは指定のステージ)
+  const bootMapId = currentMapId;
   let currentMapInstance: MapBase = mapFactories[currentMapId]();
   let bootMapUnused = true;
   await yieldFrame();
@@ -278,9 +263,6 @@ window.addEventListener('DOMContentLoaded', async () => {
   await yieldFrame();
   await garage.warmup();
 
-  // ==========================================
-  // 3. Initialize Time Attack Manager
-  // ==========================================
   const timeAttack = new TimeAttackManager();
 
   const syncBestTimeDisplay = () => {
@@ -288,9 +270,6 @@ window.addEventListener('DOMContentLoaded', async () => {
     driveHUD.updateBestTime(best ? timeAttack.formatTime(best.bestTimeMs) : null);
   };
 
-  // ==========================================
-  // Online (event) mode state
-  // ==========================================
   const net = createNet();
   let onlineRoom: Extract<ServerMsg, { t: 'room' }> | null = null;
   interface OnlineSession {
@@ -299,28 +278,26 @@ window.addEventListener('DOMContentLoaded', async () => {
     players: RacerInfo[];
     you: number;
     race: OnlineRace | null;
-    ready: boolean;                                          // マップのロードが終わった
-    goAt: number | null;                                     // サーバー時刻: カウントダウン開始(go を受け取ってから、カウントダウンを始めるまで)
-    goTime: number | null;                                   // サーバー時刻: 実際のGO(カウントダウン後)。完走タイムを実経過時間で出すのに使う
+    ready: boolean;
+    goAt: number | null;     // サーバー時刻: カウントダウン開始
+    goTime: number | null;   // サーバー時刻: 実際の GO（完走タイムの実経過時間算出に使う）
     disconnected: boolean;
     finished: boolean;
   }
   let online: OnlineSession | null = null;
-  /** ベンチマークのオンライン対戦(?bench=1&rivals=N): サーバーの代わりに BenchRivalNet で相手を走らせる */
+  // ベンチ用擬似オンライン対戦状態
   let benchRace: { race: OnlineRace; net: BenchRivalNet; shown: boolean } | null = null;
-  /** 走行中の対戦(本物のオンライン対戦か、ベンチマークの代わり) */
   const activeRace = (): OnlineRace | null => online?.race ?? benchRace?.race ?? null;
   const onlineHUD = new OnlineHUD(appEl);
   const GO_COUNTDOWN_MS = 3000;
 
-  /** 待機中に自分で選んだ(または前のレースで走った)マシン。次に参加した時、最初に希望として送り直す。 */
+  // 再参加・空き待ちからの入室時にサーバーへ再送するための選択キャッシュ
   let onlinePicked: CarSpec | null = null;
-  /** 待機中(空き待ちを含む)に選んだコース希望。空きが出て部屋に入った時にも送り直す。 */
   let onlineCoursePicked: string | null = null;
-  /** STARTを押した時に取得した、オンライン対戦の開催状況(null=閉鎖中)。モード選択に出す。 */
+  // null は開催閉鎖中
   let onlineStatus: PublicStatus | null = null;
 
-  let lastWarnSec = -1;   // the last whole second for which the low-time beep sounded
+  let lastWarnSec = -1;   // 残り時間警告ビープの重複鳴動を防ぐ直近秒数
   let inTutorial = false;
   let tutorialHandle: ArcadeTutorialHandle | null = null;
   let tutorialLastStep = -1;
@@ -330,10 +307,9 @@ window.addEventListener('DOMContentLoaded', async () => {
   window.addEventListener('keyup', (e) => tutKeys.delete(e.code));
   window.addEventListener('blur', () => tutKeys.clear());
 
-  /** 一緒に走るゴースト(そのコースのランキング1位で、ゴーストが保存されているもの)。null ならペースボットが走る。オンライン対戦では使わない。 */
+  // 対戦相手のランキング1位ゴースト（null 時はペースボット。オンライン対戦では未使用）
   let ghostPick: { id: string; rank: number } | null = null;
 
-  /** 選んだコースのランキングを取得し、いちばん上位のゴーストを走らせる相手にする。取得に失敗したらペースボット。 */
   const loadGhostChoices = async () => {
     const scores = await loadRawScores('midnight-skyway', currentMapId);
     const first = scores.find((e) => e.hasGhost && e.id);
@@ -416,7 +392,6 @@ window.addEventListener('DOMContentLoaded', async () => {
     if (devStart !== null) timeAttack.devStartAt(devStart, DEV_SECTOR_MS);
   };
 
-  /** go を受け取り、かつ自分のロードも終わっていれば、全員のGOが揃うカウントダウンを始める。 */
   const tryStartOnlineCountdown = () => {
     if (!online || !online.ready || online.goAt === null || !online.race) return;
     const goAt = online.goAt;
@@ -467,10 +442,8 @@ window.addEventListener('DOMContentLoaded', async () => {
     }
   };
 
-  /** ゴールの演出の決めの瞬間が終わるまで(onFinishReveal)預かっておく、ひとりのレースの完走の結果 */
   let pendingFinish: TimeAttackResult | null = null;
 
-  /** 完走の記録: 上位に入るか確かめ、入れば名前を入力してランキングへ(この走行をゴーストとして一緒に送る) */
   const startScoreEntry = (result: TimeAttackResult) => {
     const trace = raceDirector.lastTrace;
     const totalTimeMs = Math.round(result.totalTimeMs);
@@ -493,7 +466,6 @@ window.addEventListener('DOMContentLoaded', async () => {
     });
   };
 
-  // ゴールのスローモーションが明けた: リザルトを出し、ウィニングランのカット割りへ
   driveScene.callbacks.onFinishReveal = () => {
     const result = pendingFinish;
     pendingFinish = null;
@@ -557,7 +529,6 @@ window.addEventListener('DOMContentLoaded', async () => {
     onlineHUD.hide();
   };
 
-  /** オンライン対戦を終えて待機画面へ戻る(途中で出る場合は参加も取り消す)。 */
   const leaveOnlineRace = () => {
     returnCarToGarage();
     net.send({ t: 'leave' });                                // 終了済みなら何も起きない
@@ -566,10 +537,7 @@ window.addEventListener('DOMContentLoaded', async () => {
     flow.goToOnlineLobby();
   };
 
-  /**
-   * コースの読み込み中に、戻る操作(SELECT / Backspace)でレースを取り消す。ひとりはコース選択へ、オンライン対戦は参加を取り消して待機画面へ。
-   * 読み込み(onStartRace の続き)は止められないので、終わったら raceStartSeq を見て何もしない。
-   */
+  // 非同期の読み込み処理自体は止められないため、raceStartSeq を進めて完了後の続きを無効化する
   const cancelRaceLoading = () => {
     raceStartSeq++;
     raceCancellable = false;
@@ -580,7 +548,6 @@ window.addEventListener('DOMContentLoaded', async () => {
     else flow.goToMapSelect();                     // 読み込み画面を閉じると、エンジン音も止まる(stageLoadingScreen.onHide)
   };
 
-  // Safe helper to move player car back to garage turntable
   const returnCarToGarage = () => {
     tutorialHandle?.cancel();
     tutorialHandle = null;
@@ -602,7 +569,6 @@ window.addEventListener('DOMContentLoaded', async () => {
       driveScene.scene.remove(currentCar.group);
     }
     driveScene.clearPaintEnvironment(currentCar);          // 選択画面(別シーン)ではそちらの環境マップを使う
-    // Reset wheel steering angles
     currentCar.wheels.forEach((w, i) => {
       w.rotation.x = 0;
       w.rotation.y = currentCar.wheelBaseYaw[i] ?? w.rotation.y;
@@ -612,9 +578,6 @@ window.addEventListener('DOMContentLoaded', async () => {
     garage.turntableGroup.add(currentCar.group);
   };
 
-  // ==========================================
-  // 4. Initialize Drive HUD
-  // ==========================================
   const driveHUD = new DriveHUD(hudContainer, {
     onReturnToTitle: () => {
       if (online) {
@@ -643,7 +606,7 @@ window.addEventListener('DOMContentLoaded', async () => {
       if (paused) tutorialHandle?.pause();
       else tutorialHandle?.resume();
       const changed = driveScene.paused !== paused;
-      driveScene.paused = paused;                        // the pause menu really freezes the game
+      driveScene.paused = paused;
       sfx.setEngineSuspended(paused);
       bgm.duck(paused ? 0.35 : 1);
       if (changed) sfx.pause(paused);
@@ -652,7 +615,6 @@ window.addEventListener('DOMContentLoaded', async () => {
 
   const raceDirector = new RaceDirector(driveScene, timeAttack, driveHUD);
 
-  // Telemetry & physics callbacks
   driveScene.callbacks.onSpeedUpdate = (speed, rpm, gear, isDrifting) => {
     driveHUD.updateTelemetry(speed, rpm, gear);
     sfx.updateEngine(rpm, speed, !!isDrifting);
@@ -744,15 +706,12 @@ window.addEventListener('DOMContentLoaded', async () => {
     }
   };
 
-  // ==========================================
-  // 5. Initialize Screen Components
-  // ==========================================
   const titleScreen = new TitleScreen(titleContainer, {
     onStart: async () => {
       sfx.uiConfirm();
       // マシン選択の前に、必ずモード選択を挟む(オンライン対戦が開かれていなければ、その項目は選べない)
       onlineStatus = await fetchSkywayStatus(1500);
-      flow.goToModeSelect();                                  // 開催されていなくても、オンライン対戦の項目は出す(選べない)
+      flow.goToModeSelect();
     },
   });
 
@@ -786,10 +745,10 @@ window.addEventListener('DOMContentLoaded', async () => {
     onNext: () => {
       sfx.uiConfirm();
       reportDeepAnalytics('progression_update', { vehicle: currentCar.specs.name });
-      if (flow.currentScreen === 'ONLINE_LOBBY') flow.goToOnlineCourse();    // オンライン: コースの希望まで進める
+      if (flow.currentScreen === 'ONLINE_LOBBY') flow.goToOnlineCourse();
       else flow.goToMapSelect();
     },
-    onPick: (type, preset) => {                              // オンライン待機中の選択は、希望としてサーバーへ送る
+    onPick: (type, preset) => {
       if (flow.currentScreen !== 'ONLINE_LOBBY') return;
       onlinePicked = { type, body: preset.bodyColor, roof: preset.roofColor };
       net.send({ t: 'pref', car: onlinePicked });
@@ -800,16 +759,16 @@ window.addEventListener('DOMContentLoaded', async () => {
         return;
       }
       sfx.uiBack();
-      flow.goToModeSelect();                                 // モード選択を経由してきたので、そこへ戻る
+      flow.goToModeSelect();
     },
   });
 
   carSelectScreen.updateSpecs(currentCar.specs);
 
-  let loadingGhosts = false;   // コース選択の決定を押してから、ゴーストの候補が届くまで
+  let loadingGhosts = false;   // ゴースト候補取得中の二重決定を防ぐ
   const mapSelectScreen = new MapSelectScreen(mapSelectContainer, {
     onSelectMap: (mapId) => {
-      if (flow.currentScreen === 'ONLINE_COURSE') {          // オンライン: 選んだコースは希望として送る
+      if (flow.currentScreen === 'ONLINE_COURSE') {
         onlineCoursePicked = mapId;
         net.send({ t: 'pref', course: mapId });
         sfx.uiMove();
@@ -830,26 +789,25 @@ window.addEventListener('DOMContentLoaded', async () => {
         flow.startRace();
       });
     },
-    onStartOnline: () => {                                   // コース希望まで終わったら、待機画面へ
+    onStartOnline: () => {
       sfx.uiConfirm();
       flow.goToOnlineWait();
     },
-    onClearPick: () => {                                     // コース希望の取り消し(選択済みのカードを押し直す/Backspace)
+    onClearPick: () => {
       onlineCoursePicked = null;
       net.send({ t: 'pref', course: null });
       sfx.uiMove();
     },
     onBack: () => {
       sfx.uiBack();
-      if (flow.currentScreen === 'ONLINE_COURSE') flow.goToOnlineLobby();   // マシン選択へ(待機は続く)
+      if (flow.currentScreen === 'ONLINE_COURSE') flow.goToOnlineLobby();   // 待機を維持したままマシン選択へ戻る
       else flow.goToCarSelect();
     },
   });
 
   const stageLoadingScreen = new StageLoadingScreen(stageLoadingContainer);
   stageLoadingScreen.onLevel = (v) => {
-    garage.setLoadLevel(v);                                       // メーターが上がるほど、背景の街が速く流れて揺れる
-    // 同じく、エンジン音もメーターに合わせて、回転が上がり、大きくなる(アイドリング → ほぼ全開)
+    garage.setLoadLevel(v);
     if (stageLoadingScreen.isOpen()) {
       sfx.updateEngine(850 + v * v * 5000, v * 60, false);
       sfx.setWind(v * 0.5, 0);
@@ -881,7 +839,6 @@ window.addEventListener('DOMContentLoaded', async () => {
     flow.goToModeSelect();
   };
 
-  /** 接続エラー時などにオンラインから退出してタイトルへ戻る。 */
   const leaveOnlineToTitle = (msg?: string) => {
     sfx.uiBack();
     bgm.setOnlineWaiting(false);
@@ -897,7 +854,7 @@ window.addEventListener('DOMContentLoaded', async () => {
     if (msg) onlineHUD.toast(msg);
   };
 
-  /** 選ぼうとした色が他の人に取られた: サーバーが持っている自分のマシンに戻す(未確定なら次の空き色へ)。 */
+  // 色が他プレイヤーと重複した場合はサーバー確定値へ戻し、未確定なら次の空き色へ送る
   const resyncColor = () => {
     const room = lobby.room;
     const mine = room?.players.find((p) => p.id === room.you)?.car;
@@ -905,7 +862,6 @@ window.addEventListener('DOMContentLoaded', async () => {
     else carSelectScreen.cycleColor();
   };
 
-  /** 部屋の状況(希望の集計・自分の希望・主催者の固定)をコース希望の画面に反映する。 */
   const syncCourseUI = () => {
     const r = lobby.room;
     if (!r) {
@@ -941,7 +897,7 @@ window.addEventListener('DOMContentLoaded', async () => {
     }
   });
 
-  net.on('left', () => {                                     // レースが終わってルームが空に戻った
+  net.on('left', () => {
     onlineRoom = null;
     lobby.setRoom(null);
     // 結果が届かないまま空に戻った(ロード中の打ち切りなど): 走れない画面が取り残されないよう、タイトルへ戻す
@@ -1009,7 +965,6 @@ window.addEventListener('DOMContentLoaded', async () => {
     leaveOnlineToTitle();
   };
 
-  // Title screen 2-second car rotation cycle
   const titleCarEntries = CAR_TYPES.map((type) => ({ type, model: carModels[type] }));
   let titleCarIndex = Math.max(0, titleCarEntries.findIndex((e) => e.model === currentCar));
   let titleCarTimer: number | null = null;
@@ -1040,9 +995,6 @@ window.addEventListener('DOMContentLoaded', async () => {
     }
   };
 
-  // ==========================================
-  // 6. Game Flow Coordinator (State Machine)
-  // ==========================================
   const flow = new GameFlowManager({
     onEnterTitle: () => {
       bgm.setOnlineWaiting(false);
@@ -1125,12 +1077,12 @@ window.addEventListener('DOMContentLoaded', async () => {
       garage.start();
       carSelectScreen.setCarType(titleCarEntries[titleCarIndex].type);
       carSelectScreen.updateSpecs(currentCar.specs);
-      carSelectScreen.setOnlineMode(true);                   // マシン選択をそのまま使い、右にマッチングのパネルを出す
+      carSelectScreen.setOnlineMode(true);
       carSelectScreen.setTakenColors(lobby.othersBodies());
       guideLobby();
       carSelectScreen.show();
       lobby.setWaitingVisible(false);                        // 表示は待機画面のときだけ(先に切り替える: show() が参加できない案内で待機画面へ移すことがある)
-      lobby.show();                                          // 接続・参加は続く
+      lobby.show();
     },
     onEnterOnlineCourse: () => {
       stopTitleCarCycle();
@@ -1141,7 +1093,7 @@ window.addEventListener('DOMContentLoaded', async () => {
       stageLoadingScreen.hide();
       driveHUD.hide();
       garage.start();
-      mapSelectScreen.setOnlineMode(true);                   // コース選択の画面をそのまま使い、選んだコースを希望として送る
+      mapSelectScreen.setOnlineMode(true);
       syncCourseUI();
       guideOnlineCourse();
       mapSelectScreen.show();
@@ -1161,7 +1113,7 @@ window.addEventListener('DOMContentLoaded', async () => {
       garage.start();
       guideOnlineWait();
       lobby.show();
-      lobby.setWaitingVisible(true);                         // 参加者と「あと◯秒 / 待機中」を出す
+      lobby.setWaitingVisible(true);
     },
     onStartRace: async () => {
       const seq = ++raceStartSeq;
@@ -1180,7 +1132,7 @@ window.addEventListener('DOMContentLoaded', async () => {
       mapSelectScreen.hide();
       driveHUD.hide();
 
-      // Instantiate map (reuse the pre-built boot instance on the first solo race if still on the default map)
+      // 初回のひとり走行が既定マップなら起動時に生成済みのインスタンスを再利用する
       const reuseBootMap = bootMapUnused && !online && currentMapId === bootMapId;
       bootMapUnused = false;
       if (!reuseBootMap) {
@@ -1205,15 +1157,14 @@ window.addEventListener('DOMContentLoaded', async () => {
       const pick = online ? null : ghostPick;
       const ghostFetch = pick ? fetchGhost<GhostTrace>('midnight-skyway', currentMapId, pick.id) : null;
 
-      // Show stage loading screen with course attribution
       const stage = STAGES.find((st) => st.id === currentMapId);
       const courseName = stage?.title ?? currentMapInstance.metadata.name;
       onlineHUD.courseName = courseName;
       stageLoadingScreen.show(courseName, currentMapInstance.metadata.attribution);
-      sfx.startEngine();                               // ロード中のエンジン音(メーターに合わせて大きくなる。onLevel で更新)
+      sfx.startEngine();
       raceLoading = true;
       raceCancellable = true;
-      guideRaceLoading(!!online);                      // 読み込み中は、取り消す操作(SELECT / Backspace)だけを出す
+      guideRaceLoading(!!online);
 
       // ロード中も、背景のガレージ(街の中を走る車)はそのまま動かす。車は台座に置いたまま、コースだけ先に読み込む
       lightsBeforeRace = currentCar.lightsEnabled;
@@ -1222,7 +1173,6 @@ window.addEventListener('DOMContentLoaded', async () => {
       }
       driveHUD.setMap(currentMapInstance);
 
-      // Stream initial chunks and update loading progress
       const streamable = currentMapInstance as MapBase & { onProgress?: ((l: number, t: number) => void) | null };
       streamable.onProgress = (loaded, total) => {
         stageLoadingScreen.updateProgress(loaded, total);
@@ -1240,7 +1190,6 @@ window.addEventListener('DOMContentLoaded', async () => {
         console.warn('Map open data load error:', err);
       }
       if (seq !== raceStartSeq) return;                // 読み込み中に戻る操作で取り消された(cancelRaceLoading)
-      // ロードが終わったら、メーターを振り切り、カードをしまい、車が画面に向かって突っ込む → 暗転 → 明転で走行シーンへ
       await stageLoadingScreen.fillMeter();
       if (seq !== raceStartSeq) return;                // メーターが振り切るまでも、読み込み画面として取り消せる
       raceCancellable = false;
@@ -1254,15 +1203,13 @@ window.addEventListener('DOMContentLoaded', async () => {
       driveScene.setCar(currentCar);
       stageLoadingScreen.hide();
 
-      // 選んだゴースト(取得できなければペースボット)
       raceDirector.selectedGhost = null;
       if (ghostFetch && pick) {
         const trace = await ghostFetch;
         if (trace) raceDirector.selectedGhost = { trace, rank: pick.rank };
       }
 
-      // Stage is 100% ready! Now start scene and countdown!
-      driveHUD.setAccent(boostThemeFor(currentCar).hud);   // HUD の主色は、選んだ車の色
+      driveHUD.setAccent(boostThemeFor(currentCar).hud);
       driveHUD.show();
       if (isPreviewMode) { hudContainer.style.display = 'none'; previewPilot = null; }
       const raceGuide = guideRace(true);                 // 明転に合わせてフェードインさせる(それまでは見えない)
@@ -1297,9 +1244,9 @@ window.addEventListener('DOMContentLoaded', async () => {
       await driveScene.warmupAsync();                  // 暗転中に、マップ固有のシェーダーを事前コンパイル(街のチャンクは除く)。並列にコンパイルし終えてから描く
       driveScene.start();
       if (driveScene.carController) driveScene.carController.padBlocked = () => driveHUD.isMenuOpen();
-      stageLoadingScreen.reveal();                     // 明転(走行シーンの最初の描画のあとに明るくなる)
+      stageLoadingScreen.reveal();
       requestAnimationFrame(() => requestAnimationFrame(() => {
-        fadeGuide(raceGuide, 1, 650);                  // ガイドも同じタイミングでフェードイン
+        fadeGuide(raceGuide, 1, 650);
         raceLoading = false;
         if (pauseAfterLoading) {                       // 暗転中に押された戻る操作は、ここでポーズとして開く
           pauseAfterLoading = false;
@@ -1333,13 +1280,12 @@ window.addEventListener('DOMContentLoaded', async () => {
     },
   });
 
-  // Race-time arcade pad buttons (Y: front camera). Lever + A/B (drive, handbrake) are read by CarController;
-  // the pause/result menus are driven by DriveHUD. Polled every frame so presses made on other screens never carry over.
+  // 他画面でのボタン押下を持ち越さないよう毎フレーム監視する（レバー・A/B は CarController、メニューは DriveHUD が処理）
   const racePad = new PadEdge();
   let menuWasOpen = false;
   startPadLoop(racePad, () => {
     const menuOpen = driveHUD.isMenuOpen();
-    // The frame a menu closes, its confirming press must not also act as a race button
+    // メニューを閉じたフレームの決定押下がレース操作に漏れないよう1フレーム抑止する
     const ignore = menuOpen || menuWasOpen;
     menuWasOpen = menuOpen;
     if (flow.currentScreen === 'RACE') {
@@ -1354,11 +1300,10 @@ window.addEventListener('DOMContentLoaded', async () => {
       driveScene.setFrontViewPad(false);
       return;
     }
-    // Y: 押している間だけ車の前からの視点
+    // ボタン3（Y）押下中のみ前方視点
     driveScene.setFrontViewPad(!!readPad().buttons[3]);
   });
 
-  // Dev hooks
   if (import.meta.env.DEV) {
     (window as unknown as { __game: unknown }).__game = {
       driveScene,
@@ -1369,7 +1314,6 @@ window.addEventListener('DOMContentLoaded', async () => {
     };
   }
 
-  // Initial State: Enter Title Screen or directly start race if preview
   if (isPreviewMode) {
     if (stageLoadingContainer) stageLoadingContainer.style.display = 'none';
     if (hudContainer) hudContainer.style.display = 'none';

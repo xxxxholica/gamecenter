@@ -27,7 +27,6 @@ export class GameFlowManager {
 
   private initKeyboard(): void {
     this.keyListener = (e: KeyboardEvent) => {
-      // Global hotkeys depending on screen
       if (this.currentScreen === 'RACE') {
         if (e.code === 'Backspace' && !e.repeat) {
           e.preventDefault();

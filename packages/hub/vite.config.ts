@@ -1,10 +1,7 @@
 import { resolve } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 
-/**
- * dev / preview サーバーで `/play`（末尾スラッシュなし）へ直接アクセスしたとき、
- * リダイレクトを挟まず `play/index.html` をそのまま返すプラグイン。
- */
+// dev / preview で /play への直アクセス時にリダイレクトせず play/index.html を返す
 function playRoutePlugin(): Plugin {
   const rewrite = (req: { url?: string }, _res: unknown, next: () => void) => {
     if (req.url === '/play' || req.url?.startsWith('/play?')) {

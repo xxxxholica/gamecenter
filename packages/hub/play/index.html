@@ -13,8 +13,7 @@
       }
     }
 
-    /* 手書き風のやさしい書体(Yusei Magic / SIL OFL)。使う文字だけのサブセット。ONLINE・RANKING・CASUAL の見出しと、順位・スコアの英数字は従来のまま。
-       太さは1種類だけなので、太字指定でも擬似太字にならないよう、全ての太さをこのファイルに割り当てる */
+    /* Yusei Magic (SIL OFL) サブセット。単一ウェイトのため、擬似太字を防ぐ目的で全ウェイトを割り当てる */
     @font-face {
       font-family: 'Yusei Magic';
       src: url('/fonts/YuseiMagic-Regular.woff2') format('woff2');
@@ -22,7 +21,7 @@
       font-display: swap;
     }
 
-    /* グループの見出し用の、太くてポップなゴシック(Mochiy Pop One / SIL OFL)。見出しの文字だけのサブセット。 */
+    /* Mochiy Pop One (SIL OFL) の見出し用サブセット */
     @font-face {
       font-family: 'Mochiy Pop One';
       src: url('/fonts/MochiyPopOne-Subset.woff2') format('woff2');
@@ -56,8 +55,6 @@
       min-height: 100vh;
       overflow-x: hidden;
       padding: 56px 24px 64px;
-
-      /* カラフルな落書き + 方眼メモ帳のグリッド */
       background-color: #faf9f6;
       background-image:
         url('/doodles.svg'),
@@ -67,7 +64,6 @@
       background-size: 800px 800px, 24px 24px, 24px 24px;
     }
 
-    /* ===== ハブ全体レイアウト ===== */
     #hub-container {
       position: relative;
       z-index: 1;
@@ -93,7 +89,6 @@
       background: transparent;
     }
 
-    /* 文字の長さ分の付箋スタイル */
     .section-title {
       display: inline-flex;
       align-items: center;
@@ -111,13 +106,12 @@
       transition: transform 0.18s ease;
     }
 
-    /* カードのホバー・選択時に光る色は、ゲームごとではなく、グループの色(見出しの付箋の縁と同じ) */
+    /* ホバー・選択時のアクセント色はゲーム別ではなくグループの付箋色と揃える */
     .game-section[data-group="easy"] .card { --accent: #22c55e; }
     .game-section[data-group="party"] .card { --accent: #0284c7; }
     .game-section[data-group="score"] .card { --accent: #eab308; }
     .game-section[data-group="hard"] .card { --accent: #ef4444; }
 
-    /* グループごとの付箋の色(見出しの左の縁と同じ色の、薄い背景) */
     .game-section[data-group="easy"] .section-title { background: #dcfce7; color: #166534; border-left: 5px solid #22c55e; transform: rotate(-0.6deg); }
     .game-section[data-group="party"] .section-title { background: #e0f2fe; color: #0369a1; border-left: 5px solid #0284c7; transform: rotate(0.5deg); }
     .game-section[data-group="score"] .section-title { background: #fef08a; color: #854d0e; border-left: 5px solid #eab308; transform: rotate(-0.5deg); }
@@ -143,7 +137,6 @@
       }
     }
 
-    /* カード左上のバッジ群(オンライン対戦・完全制覇に挑戦。両方あるときはオンラインの右隣に並ぶ) */
     .card-badges {
       position: absolute;
       top: 12px;
@@ -158,7 +151,6 @@
       pointer-events: none;
     }
 
-    /* オンライン対戦(開放中のみ表示)・スター対応ゲームの印 */
     .card-online-pill,
     .card-star-pill {
       display: inline-flex;
@@ -187,7 +179,7 @@
       background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M12 2.4l2.93 5.94 6.56.95-4.75 4.63 1.12 6.53L12 17.37l-5.86 3.08 1.12-6.53L2.51 9.29l6.56-.95L12 2.4z' fill='%23f59e0b'/></svg>") center / contain no-repeat;
       filter: drop-shadow(0 1px 2px rgba(15, 23, 42, 0.22));
     }
-    /* 地球儀のアイコン(形は mask で切り抜き、色は background で決める): 開催中は青、誰かが待機中なら青が点滅 */
+    /* 地球儀アイコンを mask で切り抜き、色変更と待機中の点滅を background 側で制御する */
     .card-online-pill::before {
       content: '';
       width: 17px;
@@ -382,7 +374,6 @@
       margin-bottom: 16px;
     }
 
-    /* ===== ランキング表示 (明るいカード内ブロック) ===== */
     .card-ranking-container {
       margin-top: auto;
       height: 154px;
@@ -468,7 +459,6 @@
       color: #64748b;
     }
 
-    /* クリアした記録の名前のすぐ右の ★ / ピンクダイアモンドスター */
     .rank-clear-mark {
       position: relative;
       z-index: 2;
@@ -537,7 +527,6 @@
       color: #94a3b8;
     }
 
-    /* ランキングなしゲーム用の枠 (中央に利用不可メッセージを表示) */
     .card-ranking-container.is-disabled {
       flex-direction: row;
       align-items: center;
@@ -557,7 +546,6 @@
       user-select: none;
     }
 
-    /* ===== 高難易度セクションの空き枠: 白色の枠の中に2分割したスター解説＋下部の対応注記 ===== */
     .star-guide-card {
       display: flex;
       flex-direction: column;
@@ -720,7 +708,6 @@
       color: #64748b;
     }
 
-    /* アケコンガイドのライトスタイル調整 */
     .agc-root {
       background: rgba(255, 255, 255, 0.94) !important;
       border: 1.5px solid #cbd5e1 !important;
@@ -756,7 +743,6 @@
       box-shadow: 0 1px 0 rgba(15, 23, 42, 0.25) !important;
     }
 
-    /* ===== アケコン操作 ===== */
     body.pad-mode,
     body.pad-mode * {
       cursor: none;
@@ -767,7 +753,6 @@
       transform: translateY(-2px) scale(0.98);
     }
 
-    /* ページの最下部(全要素のあと)。中身が短くても画面の下端に置く */
     .hub-footer-nav {
       position: relative;
       z-index: 1;
@@ -820,7 +805,6 @@
       color: #b91c1c;
     }
 
-    /* ===== スクリーンセーバー (無操作待機時に1ゲームずつ全画面で解説表示) ===== */
     body.screensaver-active {
       overflow: hidden;
     }

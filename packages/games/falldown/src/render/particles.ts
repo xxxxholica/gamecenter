@@ -1,4 +1,3 @@
-// 破片・キラキラのパーティクル（InstancedMesh プール）
 import * as THREE from 'three';
 
 interface P {
@@ -80,7 +79,6 @@ export class Particles {
     );
   }
 
-  /** ブロック破壊の破片 */
   /** back: true なら、キャラクターの後ろ(奥)で起き、粒も奥へ向かう(ゴール到達の爆発など) */
   burst(x: number, y: number, color: THREE.Color, count = 10, power = 1, back = false) {
     for (let i = 0; i < count; i++) {
@@ -97,7 +95,6 @@ export class Particles {
     }
   }
 
-  /** 光る粒（連鎖・カプセル） */
   sparkle(x: number, y: number, color: THREE.Color, count = 12, power = 1, back = false) {
     for (let i = 0; i < count; i++) {
       const a = Math.random() * Math.PI * 2;
@@ -113,7 +110,6 @@ export class Particles {
     }
   }
 
-  /** 爆発の火の粉：勢いよく飛び散って、しばらく舞ってから落ちる */
   embers(x: number, y: number, color: THREE.Color, count = 30, power = 1, back = false) {
     for (let i = 0; i < count; i++) {
       const a = Math.random() * Math.PI * 2;
@@ -129,7 +125,6 @@ export class Particles {
     }
   }
 
-  /** 爆発の煙：ゆっくり立ちのぼる */
   smoke(x: number, y: number, count = 8, spread = 1, back = false) {
     for (let i = 0; i < count; i++) {
       const g = 0.16 + Math.random() * 0.14;
@@ -144,7 +139,6 @@ export class Particles {
     }
   }
 
-  /** 土ぼこり */
   dust(x: number, y: number, count = 6, spread = 0.5) {
     for (let i = 0; i < count; i++) {
       this.chunks.add({

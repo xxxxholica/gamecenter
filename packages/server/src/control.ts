@@ -1,5 +1,4 @@
-// 管理用の制御チャネル(CLI用)。ローカルのUnixソケット(所有者のみ rw)だけで受け付ける。
-// サーバー機にログインできる人(=主催者)だけが `npm run ctl` で開放/閉鎖/キックできる。
+// CLI 用の制御チャネル。所有者に限定したローカル Unix ソケット経由でのみ管理操作を受け付ける
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
@@ -25,44 +24,36 @@ export function safeUrl(raw: string | undefined): URL | null {
 
 export interface ServerStatus {
   games: GameStatus[];
-  /** 全体の接続数 */
   clients: number;
 }
 
 export interface ControlHandlers {
   status(): ServerStatus;
-  /** game は id または、一意に決まる部分文字列(例: skyway)。見つからなければ false */
+  /** game は id または一意な部分文字列(例: skyway)。見つからなければ false */
   open(game: string, opts: OpenOptions): boolean;
   /** game='all' で全ゲームを閉鎖(緊急停止) */
   close(game: string): boolean;
   kick(game: string, id: number): boolean;
-  /** ランキングの枠('<ゲームid>' か '<ゲームid>:<バリアント>')の記録をすべて消す。消した件数。存在しない枠は null */
+  /** 枠('<slug>' または '<slug>:<variant>')の全記録を削除。存在しない枠は null */
   clearBoard(board: string): number | null;
-  /** 管理画面用: すべてのランキングの枠(空の枠も)と、その記録 */
+  /** 管理画面用: 空の枠を含む全ランキング一覧 */
   listBoards(): { board: string; slug: string; variant?: string; variantLabel?: string; entries: object[] }[];
-  /** ランキングの枠の rank 位(1始まり)に、開発者の印を付ける・外す。変えたら true、すでにその状態なら false、存在しない枠・順位は null */
+  /** rank 位(1始まり)の開発者印を切替。変更=true / 変化なし=false / 範囲外=null */
   setDev(board: string, rank: number, on: boolean): boolean | null;
-  /** ランキングの枠の rank 位(1始まり)に、ロール(「開発者」「テスター」)と任意の名前を設定する・外す。変えたら true、すでにその状態なら false、存在しない枠・順位・無効な値は null */
+  /** rank 位(1始まり)にロールと表示名を設定・解除。変更=true / 変化なし=false / 不正値や範囲外=null */
   setRole(board: string, rank: number, opts: SetRoleOptions): boolean | null;
-  /** ランキングの枠の rank 位(1始まり)を1件消す。消したら true、なければ false、存在しない枠は null */
+  /** rank 位(1始まり)を1件削除。削除=true / 該当なし=false / 枠なし=null */
   removeEntry(board: string, rank: number): boolean | null;
-  /** アナリティクスサマリーの取得 */
   getAnalyticsSummary(): object;
-  /** アナリティクスデータの項目別JSONエクスポート */
   exportAnalytics(type: string, gameId?: string): object;
-  /** 操作の記録(リプレイ)の一覧と、1件の中身(無ければ null) */
   listReplays(game?: string, limit?: number): object;
-  /** 管理画面の死亡地点マップ: ゲームの死亡地点 */
   getSpatial(game: string): object;
   getReplay(id: string): object | null;
-  /** リプレイを見る札と、ゲームを開くオリジン(管理画面とは別。未設定なら空)。記録が無ければ null */
+  /** 別オリジン再生用のリプレイチケットと再生先オリジンを返す。記録なしは null */
   replayTicket(id: string): { ticket: string; origin: string } | null;
 }
 
-/**
- * /open?game=&minutes=&<設定のキー>=<値> を読む。minutes は 'random' も可(1・2・3・6・12・24・48時間から1回選ぶ)。
- * game 以外のキーは、すべてゲーム固有の設定として渡す(不正な値はゲーム側が無視する)。
- */
+/** /open のクエリを解析する。game/minutes 以外はすべてゲーム固有設定として渡す(不正値はゲーム側で無視) */
 export function parseOpenOptions(url: URL, maxMinutes = 48 * 60): { game: string; opts: OpenOptions } {
   const raw = url.searchParams.get('minutes') ?? '0';
   const minutes = raw === RANDOM ? RANDOM_MINUTES[Math.floor(Math.random() * RANDOM_MINUTES.length)] : Number(raw);
@@ -74,7 +65,6 @@ export function parseOpenOptions(url: URL, maxMinutes = 48 * 60): { game: string
   };
 }
 
-/** 管理操作(CLI・管理画面で共通)。レスポンスは { code, body }。 */
 export function handleAdminRequest(h: ControlHandlers, method: string, url: URL): { code: number; body: object } {
   if (method === 'GET' && url.pathname === '/status') return { code: 200, body: h.status() };
   if (method === 'POST' && url.pathname === '/open') {

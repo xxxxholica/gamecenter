@@ -16,12 +16,7 @@ interface StreamManifest {
   chunks: StreamChunk[];
 }
 
-/**
- * Spaces out chunk requests. The production server bans clients that fetch many distinct non-static files (.glb) in a short time
- * (a crawler-detection rule), so the ~640 chunks of a stage must not be requested as fast as the network allows.
- * Token bucket: `burst` requests may go out at once, after that one every `intervalMs`. Lower priority numbers go first.
- * One instance is shared by all maps, so re-entering a stage right away does not get a fresh burst.
- */
+/** 本番サーバーのクローラー検知（短時間の大量 .glb 取得による遮断）を避けるためチャンク取得を間引くトークンバケット。全マップ共通で共有する */
 class RequestPacer {
   private tokens: number;
   private last = performance.now();
@@ -32,7 +27,7 @@ class RequestPacer {
     this.tokens = burst;
   }
 
-  /** Resolves when the caller may send its request. Waiters whose `cancelled()` turns true are released without using a slot. */
+  /** 取得枠が空くまで待機する。cancelled() が true なら枠を消費せず解放する */
   public acquire(priority: number, cancelled: () => boolean): Promise<void> {
     this.refill();
     if (this.tokens >= 1 && this.queue.length === 0) {
@@ -152,10 +147,6 @@ async function prepareGpuTextureImage(tex: THREE.Texture): Promise<void> {
 }
 
 /**
- * Base class for maps made of many GLB chunks that are streamed in around the car and released behind it,
- * with a drivable corridor around a baked road profile (Y follows the profile, the car is pushed back at the edges).
- */
-/**
  * GPUへ転送し終えたテクスチャの元画像(デコード済みの ImageBitmap)を解放する。
  * three.js は転送後も元画像を保持し続けるが、一度転送した画像は再転送されないので(version が変わらない限り)、
  * 4096px のアトラスでは1枚あたり約64MBのメインメモリがそのまま無駄になる。見た目には影響しない。
@@ -166,45 +157,41 @@ function releaseUploadedImage(tex: THREE.Texture): void {
 }
 
 export abstract class StreamedCityMap extends MapBase {
-  /** URL prefix of the chunk directory (with trailing slash); it must contain manifest.json. */
+  /** チャンク格納ディレクトリの URL 接頭辞（末尾スラッシュ必須、manifest.json を含む） */
   protected abstract readonly modelBase: string;
-  /** Dense road samples [x, surfaceY, z] (every ~2 m) of the closed route. */
+  /** 周回ルートの路面サンプル点列（約2m間隔） */
   protected abstract readonly road: THREE.Vector3[];
 
-  /** Chunks closer than this to the car (metres, to the chunk's bounding box) are resident. */
+  /** 車両周囲のチャンク読込半径（m） */
   protected loadRadius: number = 230;
-  /** ...and are released again beyond this distance (hysteresis avoids thrashing). */
+  /** チャンク解放半径（m）。読込半径との差でヒステリシスを持たせスラッシングを防ぐ */
   protected unloadRadius: number = 290;
   protected readonly maxParallelLoads: number = 3;
-  /** Request pacing (see RequestPacer): this many chunk requests at once, then one per `requestIntervalMs`. Off in dev. */
+  /** RequestPacer の初期バースト数と以降の送信間隔（ms）。開発環境では無効 */
   protected readonly requestBurst: number = 20;
   protected readonly requestIntervalMs: number = 700;
-  /** Half-width of the drivable corridor around the road centre line (metres). */
+  /** 道路中心線からの走行可能半幅（m） */
   protected corridorHalfWidth: number = 4.8;
-  /** Ride height of the car origin above the road samples. */
   protected carLift: number = 0.19;
-  /**
-   * How much the road gradient works on the car (0 = not at all, 1 = full gravity): climbing slows it down, descending speeds it up.
-   * Also enables the crest / dip ride-height feel. Off by default so existing courses drive exactly as before.
-   */
+  /** 勾配が車両速度・上下動へ与える影響度（0=無効、1=実重力相当） */
   protected gradeEffect: number = 0;
   private heave = 0;
-  /** Smoothed per-sample gradient and vertical curvature of the closed route (built on first use when gradeEffect > 0). */
+  // 勾配・鉛直曲率の平滑化キャッシュ（gradeEffect > 0 時に初回構築）
   private grade: { slope: Float32Array; kappa: Float32Array } | null = null;
-  /** Fractional sample index of a one-way gate on the closed route (the goal): it can be crossed forwards only. */
+  /** 進行方向のみ通過可能なゴールゲート位置（サンプル番号の小数） */
   protected goalIndex: number | null = null;
   private prevGateD: number | null = null;
 
-  /** Optional coarse "far tier" (same chunk keys, tiny textures) kept resident for the whole area: `modelBase + 'far/'`. */
+  /** 全域に常駐させる低解像度の遠景チャンク（far/）を持つか */
   protected hasFarTier: boolean = false;
-  /** How long a freshly loaded chunk takes to dither in (ms). */
+  /** 新規読込チャンクのディザフェード時間（ms） */
   protected readonly fadeMs: number = 1200;
 
   public onProgress: ((loaded: number, total: number) => void) | null = null;
 
-  /** Side routes (open stretches); the first / last sample coincide with the loop. Assigned by the subclass. */
+  /** 分岐ルート（始点・終点は本線ループと一致させる） */
   protected branches: THREE.Vector3[][] = [];
-  /** Every drivable path with the car's rate-limited position along it (in fractional sample indices). */
+  // 全走行パスと各パス上の速度制限付き追跡位置
   private paths: { pts: THREE.Vector3[]; closed: boolean; lastIndex: number; trackU: number | null }[] = [];
   private activePath = 0;
   protected disposed = false;
@@ -224,7 +211,7 @@ export abstract class StreamedCityMap extends MapBase {
   private chunkAnisotropy = 4;
   /** file → チャンク(updateStreaming が毎回全チャンクを走査しないための索引) */
   private chunkIndex: Map<string, StreamChunk> | null = null;
-  /** Chunks whose geometry/materials or textures are being prepared 1 per frame to avoid main-thread stalls. */
+  // メインスレッド停止を防ぐため1フレームずつ分割実行するチャンク準備キュー
   private prepJobs: PrepJob[] = [];
   private prepPumpScheduled = false;
   private uploadJobs: { textures: THREE.Texture[]; resolve: () => void; gen?: Generator<void, void, void>; fast?: boolean }[] = [];
@@ -234,14 +221,11 @@ export abstract class StreamedCityMap extends MapBase {
   /** 最後にテクスチャを転送したフレームの時刻(document.timeline.currentTime) */
   private lastUploadFrame: CSSNumberish | null = null;
   private farObjects = new Map<string, THREE.Object3D>();
-  /** Keys of near chunks that are fully faded in (their far twin is hidden). */
+  // フェードイン完了済みの近景キー（対応する遠景チャンクを非表示にする）
   private nearOpaque = new Set<string>();
   private fades: { obj: THREE.Object3D; mats: THREE.Material[]; t0: number; dur: number; done: () => void }[] = [];
 
-  /**
-   * Moving-average the closed route's heights (window +-`half` samples, `passes` times) so slope changes are gentle:
-   * a kink in the baked profile shows up as a bump when driven at speed. Call before building geometry from `road`.
-   */
+  /** ベイク済み路面高さの折れが高速走行時の段差にならないよう移動平均で平滑化する（形状構築前に呼ぶ） */
   protected smoothRoadHeights(half: number = 6, passes: number = 2): void {
     const n = this.road.length;
     for (let pass = 0; pass < passes; pass++) {
@@ -254,7 +238,7 @@ export abstract class StreamedCityMap extends MapBase {
     }
   }
 
-  /** Starts streaming: resolves once the chunks around the start line are in. Safe to call repeatedly. */
+  /** スタート地点周辺の初期チャンクを読み込みストリーミングを開始する（べき等） */
   public loadOpenData(): Promise<void> {
     if (!this.loading) this.loading = this.initStreaming();
     return this.loading;
@@ -396,10 +380,7 @@ export abstract class StreamedCityMap extends MapBase {
     });
   }
 
-  /**
-   * Uploading a chunk's textures on its first render costs 200-400 ms in one frame (16 x 1024 px + mipmaps).
-   * Instead the textures are decoded/uploaded in a Worker OffscreenCanvas first, then bound to WebGL 1 per frame.
-   */
+  /** 初回描画時のテクスチャ一括転送（200〜400ms）を避けるため Worker 準備のうえ1フレーム1枚ずつ転送する */
   private async stageUpload(root: THREE.Object3D, instant = false): Promise<void> {
     const set = new Set<THREE.Texture>();
     const users = new Map<THREE.Texture, THREE.MeshStandardMaterial[]>();
@@ -487,7 +468,7 @@ export abstract class StreamedCityMap extends MapBase {
         r.initTexture(tex);
         releaseUploadedImage(tex);
       } catch {
-        // ignore texture init errors
+        // 破棄競合時のテクスチャ初期化エラーは無視
       }
     }
     if (job.textures.length === 0) {
@@ -498,10 +479,7 @@ export abstract class StreamedCityMap extends MapBase {
 
   private keyOf(file: string): string { return file.replace(/\.glb$/, ''); }
 
-  /**
-   * Coarse chunks for the whole area, loaded in the background nearest first. A far chunk is shown only while its detailed
-   * twin (same key) is not fully faded in, so the horizon is always there and never pops.
-   */
+  /** 全域の遠景チャンクを近い順にバックグラウンド読込する。対応する近景が完全表示されるまで表示してポップインを防ぐ */
   private async loadFarTier(): Promise<void> {
     let manifest: StreamManifest;
     try {
@@ -518,7 +496,7 @@ export abstract class StreamedCityMap extends MapBase {
     const worker = async (): Promise<void> => {
       for (let c = queue.shift(); c && !this.disposed; c = queue.shift()) {
         try {
-          await this.pacer?.acquire(1, () => this.disposed);   // after every waiting near chunk
+          await this.pacer?.acquire(1, () => this.disposed);   // 近景チャンク（優先度0）より後回しにする
           if (this.disposed) return;
           const scene = await this.fetchAndPrepare(this.modelBase + 'far/' + c.file, true);
           if (!scene) return;
@@ -537,7 +515,6 @@ export abstract class StreamedCityMap extends MapBase {
     await worker();
   }
 
-  /** Lit material so the city shades under the same sun/sky as the car; casts and receives so buildings ground each other. */
   /**
    * 素材の差し替えと法線の補いを、メッシュ1つずつ、shouldYield() が true になったら中断しながら進める。
    * 1チャンクで数十〜百以上のメッシュがあり、まとめて行うと、Firefox では 1 フレームに約 27ms かかる。
@@ -549,8 +526,7 @@ export abstract class StreamedCityMap extends MapBase {
       const old = o.material as THREE.MeshStandardMaterial;
       o.material = this.convertMaterial(old);
       old.dispose();
-      // City chunks ship with no normal attribute at all (fine for the old unlit material, but a lit one needs
-      // N·L and renders solid black without it).
+      // 都市チャンクは法線属性を持たないため、ライティング用に頂点法線を補完する
       if (!o.geometry.attributes.normal) o.geometry.computeVertexNormals();
       o.castShadow = false;
       o.receiveShadow = true;
@@ -558,7 +534,7 @@ export abstract class StreamedCityMap extends MapBase {
     }
   }
 
-  /** Dither the chunk in (alpha hashing: opaque-pass, no sorting, no see-through overlaps). */
+  /** alphaHash で不透明パスのままディザフェードインする（ソート不要で半透明の重なり抜けを防ぐ） */
   private startFade(obj: THREE.Object3D, dur: number, done: () => void): void {
     const mats: THREE.Material[] = [];
     obj.traverse((o) => {
@@ -594,7 +570,6 @@ export abstract class StreamedCityMap extends MapBase {
     return Math.hypot(dx, dz);
   }
 
-  /** Chunks within `radius` of (x, z), nearest first. */
   protected wanted(x: number, z: number, radius: number): StreamChunk[] {
     if (!this.manifest) return [];
     // 半径内のものだけを集めてから並べる(全チャンク分のオブジェクトを作らない)
@@ -608,14 +583,8 @@ export abstract class StreamedCityMap extends MapBase {
   }
 
   /**
-   * City meshes ship as MeshStandardMaterial with no roughness/normal maps, so the full PBR shader buys nothing;
-   * Lambert (diffuse + shadows, no specular/fresnel) is a much cheaper way to shade the thousands of streamed
-   * building meshes under the same sun/hemisphere light as the car, instead of leaving them unlit.
-   * flatShading: city buildings are boxy massing with genuinely hard edges, and the far tier is welded +
-   * mesh-simplified to ~1/12 the triangles — computeVertexNormals()'s smooth shading
-   * rounds those hard corners into a "melted" blob, especially on the far tier, which now stands out once lit
-   * instead of unlit. Flat per-face shading reads as intentional low-poly facets instead, on both tiers, so the
-   * near/far crossfade doesn't also swap the shading style.
+   * 都市メッシュは粗さ・法線マップを持たないため軽量な Lambert で陰影付けする。
+   * 遠景チャンクはポリゴン削減済みでスムーズ法線だと角が潰れるため、近景・遠景とも flatShading に統一しクロスフェード時の質感差を防ぐ。
    */
   protected convertMaterial(old: THREE.MeshStandardMaterial): THREE.Material {
     if (old.map) old.map.anisotropy = Math.min(this.chunkAnisotropy, this.renderer?.capabilities.getMaxAnisotropy() ?? this.chunkAnisotropy);
@@ -631,10 +600,7 @@ export abstract class StreamedCityMap extends MapBase {
     return mat;
   }
 
-  /**
-   * The lit windows of the city at night: warm rectangles on the walls of the buildings (procedural, in world space).
-   * density = share of windows that are lit, floorH / winW = size of one window cell in metres. Far away they fade to a soft glow.
-   */
+  /** 夜間ビルのプロシージャル窓明かり設定（点灯率・階高m・窓幅m）。遠景では柔らかい発光へフェードする */
   protected nightLook = { color: new THREE.Color(1.0, 0.9, 0.68), density: 0.5, floorH: 3.8, winW: 2.6 };
 
   private addNightWindows(mat: THREE.MeshLambertMaterial): void {
@@ -741,7 +707,6 @@ if (abs(vNightNor.y) < 0.4) {
     });
   }
 
-  /** Load chunks that came into range, release the ones that fell out of it. */
   protected updateStreaming(x: number, z: number): void {
     if (!this.manifest) return;
     const now = performance.now();
@@ -780,8 +745,7 @@ if (abs(vNightNor.y) < 0.4) {
       this.paths = [{ pts: this.road, closed: true, lastIndex: 0, trackU: null }, ...this.branches.map((pts) => ({ pts, closed: false, lastIndex: 0, trackU: null }))];
     }
 
-    // Nearest sample on every path (search near the previous hit, globally when far away); the car follows the closest path.
-    // The paths coincide around a fork, so the height is continuous when the car changes over.
+    // 前回ヒット付近から最寄りパスを追跡する（分岐点では各パスが一致するため高さが連続する）
     const hits = this.paths.map((st) => {
       const n = st.pts.length;
       const search = (from: number, to: number): { idx: number; d2: number } => {
@@ -802,15 +766,13 @@ if (abs(vNightNor.y) < 0.4) {
     });
     let best = 0;
     hits.forEach((h, i) => { if (h.d2 < hits[best].d2) best = i; });
-    if (best !== this.activePath && hits[this.activePath].d2 <= hits[best].d2 + 4) best = this.activePath;   // hysteresis (~2 m)
+    if (best !== this.activePath && hits[this.activePath].d2 <= hits[best].d2 + 4) best = this.activePath; // 約2mのヒステリシスでパス切替のばたつきを防ぐ
     if (best !== this.activePath) { this.activePath = best; this.paths[best].trackU = null; }
     const st = this.paths[this.activePath], hit = hits[this.activePath];
     const pts = st.pts, n = pts.length, closed = st.closed;
     const at = (i: number): THREE.Vector3 => pts[closed ? ((i % n) + n) % n : Math.min(n - 1, Math.max(0, i))];
 
-    // Closest point on the polyline (not just the nearest sample): keeps the corridor wall and the height continuous,
-    // otherwise the car steps up/down every ~2 m sample and bobs. Several segments around the nearest sample are tested
-    // because samples are not evenly spaced (clusters of 0.8 m next to 2 m gaps).
+    // 点列間隔が不均一なため前後複数セグメントへ投影し、壁判定と路面の段差を防ぐ
     const project = (a: THREE.Vector3, b: THREE.Vector3): { t: number; qx: number; qz: number; d2: number } => {
       const abx = b.x - a.x, abz = b.z - a.z, len2 = abx * abx + abz * abz || 1;
       const t = THREE.MathUtils.clamp(((p.x - a.x) * abx + (p.z - a.z) * abz) / len2, 0, 1);
@@ -823,27 +785,26 @@ if (abs(vNightNor.y) < 0.4) {
       const cand = project(at(hit.idx + k), at(hit.idx + k + 1));
       if (cand.d2 < seg.d2) { seg = cand; segK = k; }
     }
-    // Position along the route as a fractional sample index. On the inside of a bend the closest point can jump between
-    // two branches of the road; the car cannot, so limit how fast the tracked position may advance (+ a little slack).
+    // カーブ内側で別区間へ最寄り点が飛ばないよう、速度に応じた上限で追跡位置を進める
     const wrapU = (u: number): number => (closed ? (u + n) % n : Math.min(n - 1, Math.max(0, u)));
     const uCand = wrapU(hit.idx + segK + seg.t);
     if (st.trackU === null) st.trackU = uCand;
     let du = uCand - st.trackU;
     if (closed) { if (du > n / 2) du -= n; else if (du < -n / 2) du += n; }
-    if (Math.abs(du) > 25) st.trackU = uCand;                       // teleport (respawn, map change)
+    if (Math.abs(du) > 25) st.trackU = uCand; // リスポーン等の大移動時は即座に追従
     else {
       const spacing = 2.0;
       const maxDu = (Math.abs(car.speed) * dt * 1.5 + 0.2) / spacing;
       st.trackU = wrapU(st.trackU + THREE.MathUtils.clamp(du, -maxDu, maxDu));
     }
-    // One-way gate: coming from the far side (having passed it) the car cannot get back across; forwards is free
+    // ゴール後の逆走のみ押し戻す一方通行ゲート
     if (this.goalIndex !== null && this.activePath === 0 && closed) {
       const half = n / 2, g = this.goalIndex;
-      const d = ((st.trackU - g + half) % n + n) % n - half;   // samples past the gate (negative = still before it)
+      const d = ((st.trackU - g + half) % n + n) % n - half; // ゲート基準のサンプル差（負=通過前）
       const pd = this.prevGateD;
       if (pd !== null && pd >= 0 && pd < 10 && d < 0 && d > -10) {
         const gi = Math.floor(g), f = new THREE.Vector3().subVectors(at(gi + 1), at(gi)).setY(0).normalize();
-        const push = (0.1 - d) * 2.0;                            // ~2 m per sample: back onto the far side of the gate
+        const push = (0.1 - d) * 2.0; // 1サンプル約2mとして通過側へ押し戻す
         p.x += f.x * push;
         p.z += f.z * push;
         st.trackU = wrapU(g + 0.1);
@@ -858,11 +819,10 @@ if (abs(vNightNor.y) < 0.4) {
     const surfaceY = rA.y + (rB.y - rA.y) * uf;
     const dist = Math.sqrt(seg.d2);
     if (dist > this.corridorHalfWidth) {
-      // Push back to the corridor edge and scrub speed (soft "wall")
       const k = this.corridorHalfWidth / dist;
       p.x = seg.qx + (p.x - seg.qx) * k;
       p.z = seg.qz + (p.z - seg.qz) * k;
-      car.speed *= Math.pow(0.55, dt);                                // light scrape: ~45% per second while touching
+      car.speed *= Math.pow(0.55, dt); // 接触中は毎秒約45%減速する
       if (!this.touchingWall && car.canDrive && dt > 0 && Math.abs(car.speed) >= 8) {
         const now = realNow();
         if (now - this.lastCrashReport >= 1500) {
@@ -875,24 +835,22 @@ if (abs(vNightNor.y) < 0.4) {
       this.touchingWall = false;
     }
 
-    // Surface height from the road profile + slope-aligned pitch
     const a = at(u0 - 3), b = at(u0 + 3);
     const run = Math.hypot(b.x - a.x, b.z - a.z) || 1;
     const slope = (b.y - a.y) / run;
     const along = Math.sign((b.x - a.x) * Math.sin(car.rotationY) + (b.z - a.z) * Math.cos(car.rotationY)) || 1;
     let lift = this.carLift, pitchSlope = slope;
     if (this.gradeEffect > 0 && this.activePath === 0) {
-      // Gradient and vertical curvature come from a heavily smoothed copy of the profile, interpolated along the route:
-      // sample-to-sample noise of the baked heights must not reach the car's speed or ride height.
+      // ベイク高さの細かい揺らぎが速度や車高に出ないよう平滑化済みの勾配・曲率を使う
       const g = (this.grade ??= this.buildGrade());
       const i0 = ((u0 % n) + n) % n, i1 = (i0 + 1) % n;
       const gSlope = g.slope[i0] + (g.slope[i1] - g.slope[i0]) * uf, gKappa = g.kappa[i0] + (g.kappa[i1] - g.kappa[i0]) * uf;
-      // continuous (cos) instead of sign: no flip-flopping while the car is sideways to the road (drifting, hairpins)
+      // ドリフトやヘアピンで横向きになった際の符号反転を防ぐため cos 成分で連続に掛ける
       const alongC = ((b.x - a.x) * Math.sin(car.rotationY) + (b.z - a.z) * Math.cos(car.rotationY)) / run;
-      car.speed -= 9.8 * this.gradeEffect * gSlope * alongC * dt;   // speed is signed along the heading
-      const vMax = car.maxSpeed * 1.28;   // room for a drift boost
+      car.speed -= 9.8 * this.gradeEffect * gSlope * alongC * dt;
+      const vMax = car.maxSpeed * 1.28; // ドリフトブースト用の速度上限余裕
       if (car.speed > vMax) car.speed = vMax;
-      // pressed into a dip, light over a crest
+      // 窪みで沈み、頂上で浮く車高表現
       const target = THREE.MathUtils.clamp(-car.speed * car.speed * gKappa * 0.1, -0.15, 0.2);
       this.heave += (target - this.heave) * Math.min(1, 4 * dt);
       lift += this.heave;
@@ -902,7 +860,6 @@ if (abs(vNightNor.y) < 0.4) {
     car.groundPitch += (-Math.atan(pitchSlope * along) - car.groundPitch) * 0.15;
   }
 
-  /** Moving-average (+-`half` samples, ~2 m apart) slope and vertical curvature of the closed route. */
   private buildGrade(half = 10): { slope: Float32Array; kappa: Float32Array } {
     const r = this.road, n = r.length, W = 2 * half + 1;
     const runOf = (i: number, k: number): number => Math.hypot(r[(i + k) % n].x - r[(i - k + n * 4) % n].x, r[(i + k) % n].z - r[(i - k + n * 4) % n].z) || 1;
@@ -923,15 +880,14 @@ if (abs(vNightNor.y) < 0.4) {
 
   public override onRespawn(car: CarController): void {
     if (this.disposed) return;
-    // forget where the car was: the tracked position is rate-limited, so after a restart from near the finish line it would
-    // crawl to the start and the car would hang at the wrong height (falling onto the road) for seconds
+    // 追跡位置は速度制限されるため、リスポーン時はリセットして即座にスタート位置の路面へ接地させる
     for (const st of this.paths) { st.trackU = null; st.lastIndex = 0; }
     this.activePath = 0;
     this.heave = 0;
     this.prevGateD = null;
     this.touchingWall = false;
     car.groundPitch = 0;
-    this.constrainCar(car, 0);                                   // sit on the road surface right now
+    this.constrainCar(car, 0);
     car.syncTransform();
   }
 

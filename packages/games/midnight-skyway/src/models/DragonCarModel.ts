@@ -2,12 +2,6 @@ import * as THREE from 'three';
 import { CarBase, CarSpecs } from './CarBase';
 import { getDragonCarScene, type DragonVariant } from './CarModelLoader';
 
-// =============================================================================
-// 多関節フォワードキネマティクス (FK) スパイン進行波ソルバー
-// (尻尾32関節 / ツノ16関節 / 翼16関節。リファレンス: dragon_car/index.html の buildSpineChainForGroup)
-// =============================================================================
-
-/** 翼の羽ばたきの速さと大きさの倍率(FK の基準値に掛ける) */
 const WING_TEMPO = 1.35;
 /** 角・翼・尻尾の更新の最短間隔(秒)。60Hz の画面で毎フレーム更新になるよう、1/60 より少し短く。 */
 const RIG_STEP_SEC = 1 / 62;
@@ -16,7 +10,7 @@ const WING_AMP = 1.75;
 export type DragonPartType = 'horn' | 'wing' | 'tail';
 
 export interface ArticulatedChainRig {
-  /** t: 秒, presetKey: 'a'|'b'|'c', ampScale: 振幅の倍率。頂点バッファ(position/normal)を直接書き換える。 */
+  /** 頂点バッファ（position/normal）を直接書き換えてFK変形する */
   update(t: number, presetKey: DragonVariant, ampScale?: number): void;
 }
 
@@ -117,7 +111,6 @@ export function createArticulatedChainRig(
     };
   });
 
-  // 各関節の静止位置 = その U 付近の頂点重心
   for (let ch = 0; ch < numChains; ch++) {
     const chain = chains[ch];
     const windowHalf = 1.35 / numJoints;
@@ -141,7 +134,6 @@ export function createArticulatedChainRig(
     for (let k = 1; k <= numJoints; k++) chain.boneDeltas[k].subVectors(chain.restJoints[k], chain.restJoints[k - 1]);
   }
 
-  // 頂点ごとの所属関節区間・補間率・関節中心からのローカルオフセット
   for (const pd of primData) {
     for (let i = 0; i < pd.count; i++) {
       const rJoints = chains[pd.chainIdxArr[i]].restJoints;
@@ -180,21 +172,18 @@ export function createArticulatedChainRig(
             dYaw = (0.18 / numJoints) * env * Math.cos(phase * 0.85) * sideSign * ampScale;
             dRoll = (0.10 / numJoints) * env * Math.sin(phase + 0.7) * sideSign * ampScale;
           } else if (partType === 'wing') {
-            const tw = t * WING_TEMPO, wa = ampScale * WING_AMP;   // 翼は、角や尻尾より速く大きく動かす
+            const tw = t * WING_TEMPO, wa = ampScale * WING_AMP;
             if (presetKey === 'a') {
-              // A (ワイバーン膜翼): 力強くしなやかな羽ばたき＆滑空の呼吸モーション
               const phase = tw * 3.2 - s * 4.2;
               dRoll = (0.48 / numJoints) * env * Math.sin(phase) * sideSign * wa;
               dPitch = (0.28 / numJoints) * env * Math.cos(phase - 0.5) * wa;
               dYaw = (0.24 / numJoints) * env * Math.sin(phase + 0.8) * sideSign * wa;
             } else if (presetKey === 'b') {
-              // B (東洋龍の天衣・浮遊翡翠ブレード): 進行波でたなびく流麗な波動モーション
               const phase = tw * 4.4 - s * 6.8;
               dPitch = (0.42 / numJoints) * env * Math.sin(phase) * wa;
               dRoll = (0.36 / numJoints) * env * Math.cos(phase * 0.9) * sideSign * wa;
               dYaw = (0.38 / numJoints) * env * Math.sin(phase + 1.2) * sideSign * wa;
             } else {
-              // C (重装甲シールドバインダー＆4連ノズル): 重厚な油圧フレア展開＋スラスター脈動
               const breath = Math.sin(tw * 2.4 - s * 2.8);
               const pulse = 0.25 * Math.sin(tw * 14.0 - s * 5.0);
               dYaw = (0.26 / numJoints) * env * (breath + pulse) * sideSign * wa;
@@ -202,7 +191,6 @@ export function createArticulatedChainRig(
               dPitch = (0.14 / numJoints) * env * pulse * wa;
             }
           } else if (presetKey === 'b') {
-            // B (東洋龍ロングテール): 大きな横スイング＋進行波によるS字うねり
             const phaseY = t * 4.2 - s * 6.8;
             const phaseX = t * 3.0 - s * 5.4;
             const broadSweep = 0.65 * Math.sin(t * 1.85 - s * 2.2);
@@ -212,7 +200,7 @@ export function createArticulatedChainRig(
             dPitch = (0.48 / numJoints) * env * Math.cos(phaseX) * ampScale;
             dRoll = (0.42 / numJoints) * env * Math.sin(phaseY + 1.1) * ampScale * mirrorSign;
           } else if (presetKey === 'c') {
-            // C (中央並列ツイン・バトルアックス＆メイステール): 中央から左右へ広がり、中央で交差しすぎず自然にしなる双尾モーション
+            // 双尾が中央で交差しすぎないよう外側へオフセットする
             const phaseY = t * 2.6 - s * 4.0;
             const phaseX = t * 2.3 - s * 3.8;
             const heavySwing = 0.48 * Math.sin(t * 1.4 - s * 1.8);
@@ -222,7 +210,6 @@ export function createArticulatedChainRig(
             dPitch = (0.50 / numJoints) * env * (Math.sin(phaseX) + 0.22 * Math.cos(phaseX * 2.0)) * ampScale;
             dRoll = (0.30 / numJoints) * env * Math.cos(phaseY) * ampScale * mirrorSign;
           } else {
-            // A (ワイバーン・ウィップテール): しなやかな鞭の横しなり＋大きな左右スイング
             const phaseY = t * 3.6 - s * 5.4;
             const phaseX = t * 2.6 - s * 4.4;
             const broadSweep = 0.72 * Math.cos(t * 1.65 - s * 2.0);
@@ -262,7 +249,7 @@ export function createArticulatedChainRig(
           qx *= inv; qy *= inv; qz *= inv; qw *= inv;
 
           const idx3 = i * 3;
-          // v' = v + 2w(q×v) + 2 q×(q×v)
+          // クォータニオン回転: v' = v + 2w(q×v) + 2q×(q×v)
           let vx = offsets[idx3], vy = offsets[idx3 + 1], vz = offsets[idx3 + 2];
           let tx = 2 * (qy * vz - qz * vy), ty = 2 * (qz * vx - qx * vz), tz = 2 * (qx * vy - qy * vx);
           posArr[idx3] = p0.x + (p1.x - p0.x) * alpha + vx + qw * tx + (qy * tz - qz * ty);
@@ -284,20 +271,14 @@ export function createArticulatedChainRig(
   };
 }
 
-// =============================================================================
-// ドラゴン・カー本体
-// =============================================================================
-
 interface DragonDef {
   specs: CarSpecs;
   /** 接地影の幅 / 長さ / 中心Z */
   shadow: [number, number, number];
   cockpitEye: [number, number, number];
-  /** 発光リム・LED(Mat_Emissive)の強さ */
   emissive: number;
-  /** 角・翼に重ねる発光エフェクトの強さ。0 なら無し */
+  /** 角・翼に重ねる発光エフェクトの強さ（0 なら無し） */
   partGlow: number;
-  /** 尻尾にも発光エフェクトを重ねるか(partGlow > 0 のとき) */
   tailGlow: boolean;
 }
 
@@ -358,7 +339,7 @@ const DRAGON_DEFS: Record<DragonVariant, DragonDef> = {
   },
 };
 
-/** 消灯時(ガレージのライトOFF)に残す発光の割合(発光リム・LED、角・翼とも)。 */
+// 消灯時に残す発光割合
 const GLOW_OFF = 0.07;
 
 const isMat = (name: string, prefix: string): boolean => name.startsWith(prefix);
@@ -369,7 +350,7 @@ interface PartGlowUniforms {
   uTime: { value: number };
 }
 
-const PART_GLOW_VERT = /* glsl */ `
+const PART_GLOW_VERT = `
 attribute vec2 spineUV;
 varying vec3 vN;
 varying vec3 vV;
@@ -382,8 +363,7 @@ void main() {
   gl_Position = projectionMatrix * mv;
 }`;
 
-// 縁(フレネル)の発光 + 先端ほど強い発光を、根元から先端へ流れる脈動で揺らす
-const PART_GLOW_FRAG = /* glsl */ `
+const PART_GLOW_FRAG = `
 uniform vec3 uColor;
 uniform float uStrength;
 uniform float uTime;
@@ -441,10 +421,6 @@ function addPartGlow(partObj: THREE.Object3D | null | undefined, uniforms: PartG
   }
 }
 
-/**
- * 尻尾オブジェクトを左右対称に反転(頂点のX座標とX法線を反転し、三角形の頂点巻き順を入れ替える)して複製する。
- * C(DRAGON GOLD)の双尾(ツインテール)化に使用。
- */
 function createMirroredTail(srcTail: THREE.Object3D): THREE.Object3D {
   const clone = srcTail.clone(true);
   clone.name = 'Dragon_Tail_R';
@@ -495,7 +471,6 @@ export class DragonCarModel extends CarBase {
   private paintMaterials: THREE.MeshStandardMaterial[] = [];
   private armorMaterials: THREE.MeshStandardMaterial[] = [];
   private emissiveMaterials: THREE.MeshStandardMaterial[] = [];
-  /** 発光リム・LED の点灯時の強さ(DragonDef.emissive) */
   private emissiveOn = 0;
   private glassMaterials: THREE.MeshStandardMaterial[] = [];
   private partGlow: PartGlowUniforms | null = null;
@@ -624,10 +599,7 @@ export class DragonCarModel extends CarBase {
     this.addContactShadow(def.shadow[0], def.shadow[1], def.shadow[2]);
   }
 
-  /**
-   * 角・翼・尻尾のFKアニメーションを1フレーム進める。
-   * @param t 経過秒(単調増加) @param speedRatio 0〜1。速いほど翼と尻尾の振幅が大きくなる
-   */
+  /** speedRatio（0〜1）に応じて角・翼・尻尾のFKを更新する */
   public updateDragonParts(t: number, speedRatio: number): void {
     const s = Math.min(1, Math.max(0, speedRatio));
     const phase = this.variant === 'a' ? 0 : this.variant === 'b' ? 0.8 : 1.6;

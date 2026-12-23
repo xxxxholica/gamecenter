@@ -43,14 +43,14 @@ const WetShader = {
     /** xy = 自車の画面位置(0〜1)、z = 自車の大きさ(画面の高さに対する半径) */
     uCarUV: { value: new THREE.Vector3(0.5, 0.4, 0.2) },
   },
-  vertexShader: /* glsl */ `
+  vertexShader: `
     varying vec2 vUv;
     void main() {
       vUv = uv;
       gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
     }
   `,
-  fragmentShader: /* glsl */ `
+  fragmentShader: `
     uniform sampler2D tDiffuse, tDepth;
     uniform mat4 uProj, uProjInv, uView, uViewInv, uPrevVP;
     uniform vec2 uRes;
@@ -207,7 +207,6 @@ class WetReflectionPass extends ShaderPass {
     const vp = this.vp.multiplyMatrices(this.cam.projectionMatrix, this.cam.matrixWorldInverse);
     if (!this.primed) { this.prevVP.copy(vp); this.primed = true; }
     (u.uPrevVP.value as THREE.Matrix4).copy(this.prevVP);
-    // 自車の画面位置と大きさ
     this.tmp.copy(this.carWorld);
     const dist = this.tmp.distanceTo(this.cam.position);
     this.tmp.project(this.cam);
@@ -230,14 +229,14 @@ const AnamorphicShader = {
     /** 筋の色味。ブーストでは車の主色に寄る */
     uTint: { value: new THREE.Color(0.45, 0.72, 1.0) },
   },
-  vertexShader: /* glsl */ `
+  vertexShader: `
     varying vec2 vUv;
     void main() {
       vUv = uv;
       gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
     }
   `,
-  fragmentShader: /* glsl */ `
+  fragmentShader: `
     uniform sampler2D tDiffuse;
     uniform float uStrength, uThreshold;
     uniform vec2 uRes;
@@ -283,14 +282,14 @@ const GradeShader = {
     /** ブースト中の速度線の色(車の主色) */
     uBoostCol: { value: new THREE.Color(0.45, 0.8, 1.0) },
   },
-  vertexShader: /* glsl */ `
+  vertexShader: `
     varying vec2 vUv;
     void main() {
       vUv = uv;
       gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
     }
   `,
-  fragmentShader: /* glsl */ `
+  fragmentShader: `
     uniform sampler2D tDiffuse;
     uniform float uContrast, uSaturation, uVignette, uGrain, uTime;
     uniform vec3 uShadowTint, uHighlightTint, uBoostCol;
@@ -466,16 +465,13 @@ export class PostFX {
     this.grade.uniforms.uLightning.value = level;
   }
 
-  /**
-   * 速度に連動した演出を設定する(毎フレーム)。
-   * speed: 速度(0〜1) / boost: ブーストの強さ(0〜1) / flash: 閃光(0〜1) / shake: 画面の揺れ(0〜1) / scale: 演出の強さ(1が標準)
-   */
   /** ブースト中の画面の色(速度線・フレア)を、車の主色に合わせる */
   public setBoostColors(line: THREE.Color, flare: THREE.Color): void {
     this.grade.uniforms.uBoostCol.value.copy(line);
     this.boostFlare.copy(flare);
   }
 
+  /** 速度連動の後処理パラメータを毎フレーム更新する（各強度は 0〜1、scale は標準 1）。 */
   public setSpeedState(speed: number, boost: number, flash: number, shake: number, scale = 1, finale = 0, drift = 0): void {
     const fastLevel = Math.max(0, (speed - 0.35) / 0.65);          // 最高速に近づくほど強い
     const u = this.grade.uniforms;

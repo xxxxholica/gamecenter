@@ -1,7 +1,3 @@
-// シェーダを、最初の描画より前に、メインスレッドを止めずに作り終えておく(midnight-skyway・ennichi-shateki)。
-// 作ってあるシェーダを、初めて使う時の確認まで済ませておく(falldown・tower-stack・school-corridor-runner)。
-// ベンチで、ページの立ち上がりが済むのを待ってから着いたと知らせる(ennichi-shateki・falldown・tower-stack・school-corridor-runner)
-// 物に使われているテクスチャを、最初の描画より前に GPU へ送っておく(school-corridor-runner)
 import type { Camera, Material, Mesh, Object3D, Scene, Texture, WebGLRenderer, WebGLRenderTarget } from 'three';
 import { realNow, replayBarrier, untrackedFrame, untrackedTimeout } from './arcadeReplay';
 

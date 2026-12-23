@@ -1,15 +1,9 @@
-// 走行中の速度メーター: 1/4 円の目盛り付きアーク。SVG の文字列を作るだけで、固定の値しか入れない。
-// 円の中心は右下の隅。左(9時)から上(12時)へ、時計回りに伸びる。
+// 速度メーター用 1/4 円アーク SVG（右下隅を中心とし、左9時から上12時へ時計回りに展開）
 
-/** メーターの右端(km/h) */
 export const SPEED_MAX = 200;
-/** ここからレッドゾーン(km/h) */
 export const SPEED_RED = 160;
-/** この速度から黄色(km/h) */
 export const SPEED_WARN = 120;
-/** 目盛りの数 */
 export const SEG_COUNT = 50;
-/** 数字を振る間隔(km/h) */
 const LABEL_STEP = 40;
 
 const CX = 196;

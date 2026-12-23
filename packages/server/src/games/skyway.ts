@@ -1,5 +1,4 @@
-// midnight-skyway(レース)の対戦ルール。待機中: マシン(種類+色。他の参加者と body 色が被れない)とコースの希望。
-// 開始時: 未選択のマシンを自動決定、コースは「主催者の固定 > 希望の多数決 > 抽選」。実行中: 座標の中継と完走タイムの集計。
+// midnight-skyway 対戦ルール: body 色は重複不可、コースは固定 > 多数決 > 抽選で決める
 import type { CarSpec, CarState, FinishEntry, RacerInfo } from '../../../shared/netProtocol.ts';
 import { MAP_IDS, MIN_FINISH_MS, STATE_HZ } from '../../../shared/netProtocol.ts';
 import { CAR_PALETTES, CAR_TYPES, type CarType } from '../../../shared/carPalette.ts';
@@ -11,14 +10,10 @@ import { rankRacers, updateTrack, type ProgressTrack } from '../../../shared/sky
 
 /** go 受信からカウントダウン開始までの猶予。全員にメッセージが届いてから始まるようにする。 */
 const GO_LEAD_MS = 800;
-/** 順位を配る間隔 */
 const STANDINGS_MS = 250;
 /** 最初のゴールから、未完走者を待つ時間 */
 const FINISH_WAIT_MS = 30000;
-/**
- * 誰もゴールしなくても、出走からこの時間でレースを強制終了して空に戻す(放置・荒らしで場が止まったままにならないように)。
- * 余裕を持たせて6分。テスト用に環境変数で短縮できる。
- */
+/** 放置によるルーム占有を防ぐ強制終了上限(既定6分・テスト用に環境変数で短縮可) */
 const MAX_RACE_MS = (Number(process.env.ONLINE_MAX_RACE_SEC) || 360) * 1000;
 /** 出走直後の即時ゴール申告を弾く下限の経過時間の上書き(テスト用。未指定ならコースごとの最短タイム-2秒) */
 const minElapsedOverride = (): number | null => (process.env.ONLINE_MIN_ELAPSED_MS !== undefined ? Number(process.env.ONLINE_MIN_ELAPSED_MS) : null);
@@ -28,12 +23,10 @@ const FINISH_ELAPSED_SLACK_MS = 3000;
 interface SkywayMember {
   /** null=まだ選んでいない(開始時に自動で決まる) */
   car: CarSpec | null;
-  /** 希望するコース(null=希望なし) */
   course: string | null;
   state: CarState | null;
   /** state を送信した時のサーバー時刻(クライアントの申告。なければ null) */
   stateTs: number | null;
-  /** 進行率の履歴(順位の計算用) */
   track: ProgressTrack | null;
   finish: number | null;
 }
@@ -47,7 +40,6 @@ const isState = (s: unknown): s is CarState =>
 const isCar = (c: unknown): c is CarSpec =>
   !!c && typeof (c as CarSpec).type === 'string' && (c as CarSpec).type.length <= 24 && Number.isInteger((c as CarSpec).body) && Number.isInteger((c as CarSpec).roof);
 
-/** 参加者に付く走り屋の二つ名(参加順ではなく、使われていないものからランダムに選ばれる) */
 export const SKYWAY_PLAYER_NAMES = [
   '首都高の黒豹',
   '湾岸の白い稲妻',
@@ -75,17 +67,13 @@ export class SkywayGame implements GameModule<SkywayMember> {
   readonly id = 'midnight-skyway';
   readonly maxPlayers = 4;
   readonly maxPlayMs = MAX_RACE_MS;
-  /**
-   * 管理画面に出す設定項目: なし。コースは常に「参加者の希望の多数決(なければ抽選)」。
-   * setConfig はテスト・緊急用(ctl の map=…)に残してあり、管理画面からは変えられない。
-   */
+  /** 管理画面には出さない(コースは常に参加者投票で決定し、setConfig は ctl / テスト用のみ残す) */
   readonly config: ConfigField[] = [];
   readonly playerNames: string[] = SKYWAY_PLAYER_NAMES;
 
   private room!: Room<SkywayMember>;
   /** 主催者の設定: コースのid=固定 / 'random'=参加者の希望で決める(なければ抽選) */
   private mapMode = RANDOM;
-  /** いま走っている(ロード中を含む)レースのコース */
   private raceMap = MAP_IDS[0];
   private dirty = false;
   private tick: ReturnType<typeof setInterval> | null = null;
@@ -150,10 +138,6 @@ export class SkywayGame implements GameModule<SkywayMember> {
     return { mapMode: this.mapMode, votes: this.votes() };
   }
 
-  /**
-   * 待機中の希望の更新。マシンは「パレットにある種類+色」で、他の参加者と body の色が被らないこと。
-   * エラー: 'color_taken'=その色は他の人が使っている / 'bad_pref'=不正な値
-   */
   onPref(m: Member<SkywayMember>, msg: Msg): string | null {
     const d = this.data(m);
     if (msg.car !== undefined) {
@@ -171,7 +155,6 @@ export class SkywayGame implements GameModule<SkywayMember> {
     return null;
   }
 
-  /** 未選択のマシンを自動で決める(他の人と色が被らないように)。 */
   private autoAssignCars(): void {
     const used = new Set<number>();
     for (const m of this.room.members.values()) if (this.data(m).car) used.add(this.data(m).car!.body);
@@ -224,12 +207,10 @@ export class SkywayGame implements GameModule<SkywayMember> {
     } else if (msg.t === 'finish') {
       const timeMs = msg.timeMs;
       if (typeof timeMs !== 'number' || !Number.isFinite(timeMs) || timeMs <= 0 || d.finish !== null) return;
-      // コースごとの最短タイムを下回る完走は物理的にありえないので、不正な申告として捨てる。
-      // また、出走時刻(goAt)からの実経過時間も検証し、出走直後の即時ゴール申告による強制終了(DoS)チートを防ぐ。
+      // 最短タイム未満や実経過時間と矛盾する申告を弾き、即時ゴール申告による強制終了(DoS)を防ぐ
       const minTime = MIN_FINISH_MS[this.raceMap] ?? 0;
       const minElapsed = minElapsedOverride() ?? Math.max(0, minTime - 2000);
       const elapsed = this.goAt > 0 ? Date.now() - this.goAt : 0;
-      // 上限: 最大レース時間を超える申告、実経過時間より明らかに長い申告は、ありえない値として捨てる
       const tooLong = timeMs > MAX_RACE_MS || (this.goAt > 0 && timeMs > elapsed + FINISH_ELAPSED_SLACK_MS);
       if (timeMs < minTime || tooLong || (minElapsed > 0 && elapsed < minElapsed)) {
         log(`skyway finish rejected (out of range) id=${m.peer.id} time=${timeMs} elapsed=${elapsed} minTime=${minTime} minElapsed=${minElapsed} map=${this.raceMap}`);

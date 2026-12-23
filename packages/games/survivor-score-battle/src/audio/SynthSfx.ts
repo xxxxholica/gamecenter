@@ -1,9 +1,6 @@
 import { createWhiteNoiseBuffer } from '../../../../shared/audioUtils';
 import { audioRandom } from '../../../../shared/arcadeReplay';   // 音の乱数は、操作の記録・再生で追う乱数と分ける
-/**
- * Procedural Sound Effects Synthesizer using Web Audio API
- * 100% generated in code - no external audio files needed!
- */
+
 export class SynthSfx {
   private ctx: AudioContext;
   private sfxGain: GainNode;
@@ -20,7 +17,6 @@ export class SynthSfx {
     this.sfxGain = sfxGain;
   }
 
-  /** Normal attack / Blaster shot */
   playBlaster() {
     const now = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
@@ -40,7 +36,6 @@ export class SynthSfx {
     osc.stop(now + 0.08);
   }
 
-  /** Missile launch / whoosh */
   playMissileLaunch() {
     const now = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
@@ -60,7 +55,6 @@ export class SynthSfx {
     osc.stop(now + 0.12);
   }
 
-  /** Laser beam zap */
   playLaser() {
     const now = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
@@ -80,7 +74,6 @@ export class SynthSfx {
     osc.stop(now + 0.15);
   }
 
-  /** Blade swing swoosh */
   playBladeSlash() {
     const now = this.ctx.currentTime;
     const buffer = this.bladeBuffer;
@@ -104,7 +97,6 @@ export class SynthSfx {
     noise.start(now);
   }
 
-  /** Lightning strike */
   playLightning() {
     const now = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
@@ -123,7 +115,6 @@ export class SynthSfx {
     osc.stop(now + 0.18);
   }
 
-  /** Enemy defeated / pop sound with combo pitch scaling */
   playKill(comboCount: number = 0) {
     const now = this.ctx.currentTime;
     const baseFreq = 220 + Math.min(comboCount * 12, 600);
@@ -146,7 +137,6 @@ export class SynthSfx {
     osc.stop(now + 0.09);
   }
 
-  /** Explosion sound (burst of noise + low rumble) */
   playExplosion(isLarge: boolean = false) {
     const now = this.ctx.currentTime;
     const duration = isLarge ? 0.45 : 0.22;
@@ -171,10 +161,9 @@ export class SynthSfx {
     noise.start(now);
   }
 
-  /** EXP crystal collect sparkle */
   playExpPickup() {
     const now = this.ctx.currentTime;
-    const notes = [1046.5, 1318.5, 1567.98]; // C6, E6, G6
+    const notes = [1046.5, 1318.5, 1567.98]; // 音程: C6, E6, G6
     const note = notes[Math.floor(audioRandom() * notes.length)];
 
     const osc = this.ctx.createOscillator();
@@ -194,10 +183,9 @@ export class SynthSfx {
     osc.stop(now + 0.07);
   }
 
-  /** Level Up fanfare */
   playLevelUp() {
     const now = this.ctx.currentTime;
-    const freqs = [523.25, 659.25, 783.99, 1046.5]; // C5, E5, G5, C6
+    const freqs = [523.25, 659.25, 783.99, 1046.5]; // 音程: C5, E5, G5, C6
     freqs.forEach((freq, idx) => {
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
@@ -217,7 +205,6 @@ export class SynthSfx {
     });
   }
 
-  /** Special gauge full chime (SPECIAL READY!) */
   playSpecialReady() {
     const now = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
@@ -237,7 +224,6 @@ export class SynthSfx {
     osc.stop(now + 0.35);
   }
 
-  /** Boss Warning Klaxon Siren */
   playBossWarning() {
     const now = this.ctx.currentTime;
     for (let i = 0; i < 2; i++) {
@@ -261,7 +247,6 @@ export class SynthSfx {
     }
   }
 
-  /** Boss Defeated Fanfare */
   playBossDefeated() {
     const now = this.ctx.currentTime;
     this.playExplosion(true);
@@ -289,7 +274,6 @@ export class SynthSfx {
     });
   }
 
-  /** Rank Up Chime */
   playRankUp() {
     const now = this.ctx.currentTime;
     const osc1 = this.ctx.createOscillator();
@@ -298,10 +282,10 @@ export class SynthSfx {
 
     osc1.type = 'triangle';
     osc2.type = 'sine';
-    osc1.frequency.setValueAtTime(587.33, now); // D5
-    osc1.frequency.setValueAtTime(880.0, now + 0.08); // A5
+    osc1.frequency.setValueAtTime(587.33, now);
+    osc1.frequency.setValueAtTime(880.0, now + 0.08);
     osc2.frequency.setValueAtTime(880.0, now);
-    osc2.frequency.setValueAtTime(1174.66, now + 0.08); // D6
+    osc2.frequency.setValueAtTime(1174.66, now + 0.08);
 
     gain.gain.setValueAtTime(0.2, now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
@@ -316,7 +300,6 @@ export class SynthSfx {
     osc2.stop(now + 0.3);
   }
 
-  /** Rank Down Buzz */
   playRankDown() {
     const now = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
@@ -336,7 +319,6 @@ export class SynthSfx {
     osc.stop(now + 0.18);
   }
 
-  /** Menu navigation click */
   playMenuSelect() {
     const now = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
@@ -356,7 +338,6 @@ export class SynthSfx {
     osc.stop(now + 0.05);
   }
 
-  /** Menu confirm chime */
   playMenuConfirm() {
     const now = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
@@ -376,7 +357,6 @@ export class SynthSfx {
     osc.stop(now + 0.15);
   }
 
-  /** Player Damage hurt sound */
   playPlayerHurt() {
     const now = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
@@ -396,11 +376,9 @@ export class SynthSfx {
     osc.stop(now + 0.15);
   }
 
-  /** Sword item pickup chime */
   playSwordPickup() {
     const now = this.ctx.currentTime;
-    // Bright ascending metallic arpeggio
-    const freqs = [659.25, 880.0, 1318.5, 1760.0]; // E5, A5, E6, A6
+    const freqs = [659.25, 880.0, 1318.5, 1760.0]; // 音程: E5, A5, E6, A6
     freqs.forEach((freq, idx) => {
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
@@ -421,7 +399,6 @@ export class SynthSfx {
     });
   }
 
-  /** Sword slice contact sound */
   playSwordSlice() {
     const now = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
@@ -441,10 +418,8 @@ export class SynthSfx {
     osc.stop(now + 0.06);
   }
 
-  /** SWORD STORM activation */
   playSwordStorm() {
     const now = this.ctx.currentTime;
-    // Massive sweeping roar
     const osc = this.ctx.createOscillator();
     const filter = this.ctx.createBiquadFilter();
     const gain = this.ctx.createGain();
@@ -467,14 +442,12 @@ export class SynthSfx {
     osc.start(now);
     osc.stop(now + 0.7);
 
-    // Also trigger explosion rumble
     this.playExplosion(true);
   }
 
-  /** CPU Rival Defeated Fanfare */
   playCpuDefeated() {
     const now = this.ctx.currentTime;
-    const freqs = [440, 554.37, 659.25, 880]; // A major
+    const freqs = [440, 554.37, 659.25, 880]; // 音程: Aメジャー和音
     freqs.forEach((freq, idx) => {
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();

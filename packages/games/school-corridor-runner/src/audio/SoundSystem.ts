@@ -1,22 +1,18 @@
 import { createWhiteNoiseBuffer } from '../../../../shared/audioUtils';
-/**
- * Web Audio API プロシージャルサウンドシステム
- * 外部音声ファイルゼロで迫力あるアーケードSEと動的テンポBGMを生成
- */
+/** 外部音声ファイルを使わず Web Audio API で SE・動的テンポ BGM を合成する。 */
 export class SoundSystem {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
   private bgmGain: GainNode | null = null;
   private sfxGain: GainNode | null = null;
 
-  // BGM関連
   private isBgmPlaying: boolean = false;
   private bgmTimer: number | null = null;
   private currentStep: number = 0;
   private bpm: number = 135;
 
   constructor() {
-    // ユーザーインタラクション時にAudioContextを初期化
+    // 自動再生制限のため AudioContext は初回操作時に遅延初期化する
   }
 
   private initContext(): void {
@@ -46,9 +42,6 @@ export class SoundSystem {
     this.initContext();
   }
 
-  /**
-   * 単語帳シュリケン発射音（シャキッ、高速の風切り音）
-   */
   public playShuriken(): void {
     this.initContext();
     if (!this.ctx || !this.sfxGain) return;
@@ -71,9 +64,6 @@ export class SoundSystem {
     osc.stop(t + 0.09);
   }
 
-  /**
-   * 百科事典ボム投擲音（重量感あるスイング音）
-   */
   public playBombThrow(): void {
     this.initContext();
     if (!this.ctx || !this.sfxGain) return;
@@ -97,22 +87,17 @@ export class SoundSystem {
     osc.stop(t + 0.26);
   }
 
-  /**
-   * 百科事典ボム大爆発音（大音量重低音＋ホワイトノイズ爆発）
-   */
   public playHugeExplosion(): void {
     this.initContext();
     if (!this.ctx || !this.sfxGain) return;
 
     const t = this.ctx.currentTime;
 
-    // 1. ノイズによる爆風音
     const buffer = createWhiteNoiseBuffer(this.ctx, 1.2, (t) => Math.exp(-t / 0.35));
 
     const noiseSource = this.ctx.createBufferSource();
     noiseSource.buffer = buffer;
 
-    // ローパスフィルターで重低音強調
     const filter = this.ctx.createBiquadFilter();
     filter.type = 'lowpass';
     filter.frequency.setValueAtTime(1200, t);
@@ -126,7 +111,6 @@ export class SoundSystem {
     filter.connect(noiseGain);
     noiseGain.connect(this.sfxGain);
 
-    // 2. 超低音サブウーファーキック
     const subOsc = this.ctx.createOscillator();
     const subGain = this.ctx.createGain();
     subOsc.type = 'sine';
@@ -144,9 +128,6 @@ export class SoundSystem {
     subOsc.stop(t + 0.7);
   }
 
-  /**
-   * 机・椅子の粉砕音（木材破砕）
-   */
   public playDeskBreak(): void {
     this.initContext();
     if (!this.ctx || !this.sfxGain) return;
@@ -169,9 +150,6 @@ export class SoundSystem {
     osc.stop(t + 0.19);
   }
 
-  /**
-   * ロッカー粉砕音（金属破壊）
-   */
   public playLockerBreak(): void {
     this.initContext();
     if (!this.ctx || !this.sfxGain) return;
@@ -194,9 +172,6 @@ export class SoundSystem {
     osc.stop(t + 0.31);
   }
 
-  /**
-   * スライディング音（ズザーッという床摩擦音）
-   */
   public playSlide(): void {
     this.initContext();
     if (!this.ctx || !this.sfxGain) return;
@@ -223,9 +198,6 @@ export class SoundSystem {
     noiseSource.start(t);
   }
 
-  /**
-   * ジャンプ音（爽快な跳躍音）
-   */
   public playJump(): void {
     this.initContext();
     if (!this.ctx || !this.sfxGain) return;
@@ -248,9 +220,6 @@ export class SoundSystem {
     osc.stop(t + 0.19);
   }
 
-  /**
-   * 先生の出席簿投擲音（鋭い風切り投擲音）
-   */
   public playTeacherAttack(): void {
     this.initContext();
     if (!this.ctx || !this.sfxGain) return;
@@ -273,16 +242,12 @@ export class SoundSystem {
     osc.stop(t + 0.15);
   }
 
-  /**
-   * 致命的クラッシュ即死音（激しい激突・ガラス・金属破砕音）
-   */
   public playFatalCrash(): void {
     this.initContext();
     if (!this.ctx || !this.sfxGain) return;
 
     const t = this.ctx.currentTime;
 
-    // 1. ノイズ爆発
     const buffer = createWhiteNoiseBuffer(this.ctx, 0.8, (t) => Math.exp(-t / 0.15));
     const noiseSource = this.ctx.createBufferSource();
     noiseSource.buffer = buffer;
@@ -301,7 +266,6 @@ export class SoundSystem {
     nGain.connect(this.sfxGain);
     noiseSource.start(t);
 
-    // 2. ディストーション衝突音
     const osc = this.ctx.createOscillator();
     const oGain = this.ctx.createGain();
     osc.type = 'sawtooth';
@@ -317,9 +281,6 @@ export class SoundSystem {
     osc.stop(t + 0.56);
   }
 
-  /**
-   * レーン移動ステップ音
-   */
   public playStep(): void {
     this.initContext();
     if (!this.ctx || !this.sfxGain) return;
@@ -342,9 +303,6 @@ export class SoundSystem {
     osc.stop(t + 0.07);
   }
 
-  /**
-   * 看板くぐり抜け成功音
-   */
   public playSignDodge(): void {
     this.initContext();
     if (!this.ctx || !this.sfxGain) return;
@@ -354,8 +312,8 @@ export class SoundSystem {
     const gain = this.ctx.createGain();
 
     osc.type = 'sine';
-    osc.frequency.setValueAtTime(523.25, t); // C5
-    osc.frequency.exponentialRampToValueAtTime(1046.5, t + 0.12); // C6
+    osc.frequency.setValueAtTime(523.25, t);
+    osc.frequency.exponentialRampToValueAtTime(1046.5, t + 0.12);
 
     gain.gain.setValueAtTime(0.35, t);
     gain.gain.exponentialRampToValueAtTime(0.01, t + 0.15);
@@ -367,9 +325,6 @@ export class SoundSystem {
     osc.stop(t + 0.16);
   }
 
-  /**
-   * 暴走配膳台突進音（ガラガラという金属車輪の疾走音）
-   */
   public playCartRush(): void {
     this.initContext();
     if (!this.ctx || !this.sfxGain) return;
@@ -392,9 +347,6 @@ export class SoundSystem {
     osc.stop(t + 0.32);
   }
 
-  /**
-   * 倒壊ロッカーの倒れ込み衝撃音（ドサッ・バタン！）
-   */
   public playLockerFall(): void {
     this.initContext();
     if (!this.ctx || !this.sfxGain) return;
@@ -417,9 +369,6 @@ export class SoundSystem {
     osc.stop(t + 0.29);
   }
 
-  /**
-   * バウンドボールの弾む音（ボヨン・ダムッ）
-   */
   public playBallBounce(): void {
     this.initContext();
     if (!this.ctx || !this.sfxGain) return;
@@ -442,9 +391,6 @@ export class SoundSystem {
     osc.stop(t + 0.15);
   }
 
-  /**
-   * 清掃ポリッシャーの回転モーター音
-   */
   public playPolisherHum(): void {
     this.initContext();
     if (!this.ctx || !this.sfxGain) return;
@@ -468,9 +414,6 @@ export class SoundSystem {
     osc.stop(t + 0.23);
   }
 
-  /**
-   * コンボ加算音（コンボ数に応じてピッチアップ）
-   */
   public playCombo(comboCount: number): void {
     this.initContext();
     if (!this.ctx || !this.sfxGain) return;
@@ -479,7 +422,7 @@ export class SoundSystem {
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
 
-    const baseFreq = 440; // A4
+    const baseFreq = 440;
     const semitones = Math.min(24, comboCount);
     const freq = baseFreq * Math.pow(2, semitones / 12);
 
@@ -497,20 +440,16 @@ export class SoundSystem {
     osc.stop(t + 0.13);
   }
 
-  /**
-   * ゴールド単語帳（アイテム）取得音（爽快なチャリン♪ピロリン音、連続獲得でピッチアップ）
-   */
   public playCoin(streak: number = 0): void {
     this.initContext();
     if (!this.ctx || !this.sfxGain) return;
 
     const t = this.ctx.currentTime;
-    const baseFreq = 987.77; // B5
+    const baseFreq = 987.77;
     const pitchOffset = Math.min(12, streak) * 1.5;
     const f1 = baseFreq * Math.pow(2, pitchOffset / 12);
-    const f2 = f1 * 1.334; // 約4度上 (E6)
+    const f2 = f1 * 1.334; // 完全4度上（約 4/3 倍）
 
-    // 音1 (B5)
     const osc1 = this.ctx.createOscillator();
     const gain1 = this.ctx.createGain();
     osc1.type = 'sine';
@@ -522,7 +461,6 @@ export class SoundSystem {
     osc1.start(t);
     osc1.stop(t + 0.1);
 
-    // 音2 (E6)
     const osc2 = this.ctx.createOscillator();
     const gain2 = this.ctx.createGain();
     osc2.type = 'sine';
@@ -535,9 +473,6 @@ export class SoundSystem {
     osc2.stop(t + 0.18);
   }
 
-  /**
-   * スピードアップ加速警告音
-   */
   public playSpeedUp(): void {
     this.initContext();
     if (!this.ctx || !this.sfxGain) return;
@@ -561,15 +496,13 @@ export class SoundSystem {
     }
   }
 
-  /**
-   * 無敵パワーアップ獲得音（煌びやかな上昇アルペジオ＋シマー）
-   */
   public playPowerUpCollect(): void {
     this.initContext();
     if (!this.ctx || !this.sfxGain) return;
 
     const t = this.ctx.currentTime;
-    const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5]; // C5, E5, G5, C6, E6
+    // C メジャー上昇アルペジオ（Hz）
+    const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5];
 
     notes.forEach((freq, i) => {
       const st = t + i * 0.055;
@@ -585,7 +518,6 @@ export class SoundSystem {
       osc.stop(st + 0.36);
     });
 
-    // シマーノイズ（きらめき）
     const buffer = createWhiteNoiseBuffer(this.ctx, 0.4, (t) => Math.exp(-t / 0.12));
     const noiseSource = this.ctx.createBufferSource();
     noiseSource.buffer = buffer;
@@ -601,9 +533,6 @@ export class SoundSystem {
     noiseSource.start(t);
   }
 
-  /**
-   * 無敵状態の終了警告音（下降するパワーダウン音）
-   */
   public playInvincibleEnd(): void {
     this.initContext();
     if (!this.ctx || !this.sfxGain) return;
@@ -626,16 +555,12 @@ export class SoundSystem {
     osc.stop(t + 0.43);
   }
 
-  /**
-   * カウントダウン前「見つかった！」追跡演出の警告音（甲高いサイレン＋怒声バーク）
-   */
   public playCaughtAlarm(): void {
     this.initContext();
     if (!this.ctx || !this.sfxGain) return;
 
     const t = this.ctx.currentTime;
 
-    // 甲高い警笛サイレン（2音を素早く往復）
     const sirenOsc = this.ctx.createOscillator();
     const sirenGain = this.ctx.createGain();
     sirenOsc.type = 'square';
@@ -650,7 +575,6 @@ export class SoundSystem {
     sirenOsc.start(t);
     sirenOsc.stop(t + 0.86);
 
-    // 怒声バーク（低く鋭い一喝）
     const barkOsc = this.ctx.createOscillator();
     const barkGain = this.ctx.createGain();
     barkOsc.type = 'sawtooth';
@@ -664,9 +588,6 @@ export class SoundSystem {
     barkOsc.stop(t + 0.33);
   }
 
-  /**
-   * 追跡演出 → カウントダウンへの切り替え「ダッシュ」効果音
-   */
   public playEscapeDash(): void {
     this.initContext();
     if (!this.ctx || !this.sfxGain) return;
@@ -689,15 +610,11 @@ export class SoundSystem {
     osc.stop(t + 0.25);
   }
 
-  /**
-   * 校門突破（クリア）演出の開始を彩る、勝ち誇るファンファーレ
-   */
   public playClearFanfare(): void {
     this.initContext();
     if (!this.ctx || !this.sfxGain) return;
 
     const t = this.ctx.currentTime;
-    // 上昇アルペジオ（C5-E5-G5-C6）＋最後にメジャーコードを伸ばす
     const arpeggio = [523.25, 659.25, 783.99, 1046.5];
     arpeggio.forEach((freq, i) => {
       const st = t + i * 0.11;
@@ -713,7 +630,6 @@ export class SoundSystem {
       osc.stop(st + 0.41);
     });
 
-    // 締めのメジャーコード（C-E-G）を伸ばして開放感を演出
     const chordStart = t + 0.45;
     const chordFreqs = [523.25, 659.25, 783.99, 1046.5];
     for (const freq of chordFreqs) {
@@ -732,9 +648,6 @@ export class SoundSystem {
     }
   }
 
-  /**
-   * BGM開始 / 停止 / テンポ変更
-   */
   public startBgm(): void {
     if (this.isBgmPlaying) return;
     this.initContext();
@@ -753,7 +666,6 @@ export class SoundSystem {
   }
 
   public setSpeedFactor(factor: number): void {
-    // 速度に応じてBPMを 135 から最大 175 まで加速
     this.bpm = 135 + (factor - 1.0) * 40;
     this.bpm = Math.min(185, Math.max(130, this.bpm));
   }
@@ -762,10 +674,9 @@ export class SoundSystem {
     if (!this.isBgmPlaying || !this.ctx || !this.bgmGain) return;
 
     const t = this.ctx.currentTime;
-    const stepInterval = (60 / this.bpm) / 4; // 16分音符
+    const stepInterval = (60 / this.bpm) / 4; // 16分音符間隔
 
-    // 疾走ドラムンベース風ベースライン (Aマイナー)
-    // A2, C3, D3, E3, G3
+    // A マイナーのベースライン周波数（Hz）
     const bassNotes = [
       110.0, 110.0, 130.81, 110.0,
       146.83, 110.0, 164.81, 146.83,
@@ -775,7 +686,6 @@ export class SoundSystem {
 
     const noteFreq = bassNotes[this.currentStep % bassNotes.length];
 
-    // ベースオシレーター
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
     const filter = this.ctx.createBiquadFilter();
@@ -797,7 +707,6 @@ export class SoundSystem {
     osc.start(t);
     osc.stop(t + stepInterval);
 
-    // 4ステップごとにキックドラム
     if (this.currentStep % 4 === 0) {
       const kickOsc = this.ctx.createOscillator();
       const kickGain = this.ctx.createGain();
@@ -815,7 +724,6 @@ export class SoundSystem {
       kickOsc.stop(t + 0.14);
     }
 
-    // 8ステップおきにスネア
     if (this.currentStep % 8 === 4) {
       const snareBuf = createWhiteNoiseBuffer(this.ctx, 0.1, (t) => Math.exp(-t / 0.03));
       const sSource = this.ctx.createBufferSource();
@@ -833,9 +741,6 @@ export class SoundSystem {
     this.bgmTimer = window.setTimeout(this.scheduleBgmNote, stepInterval * 1000);
   };
 
-  /**
-   * カウントダウン電子音（3, 2, 1 = ピッ、GO = ポーン！）
-   */
   public playCountdownBeep(isGo: boolean): void {
     this.initContext();
     if (!this.ctx || !this.sfxGain) return;
@@ -845,7 +750,6 @@ export class SoundSystem {
     const gain = this.ctx.createGain();
 
     if (!isGo) {
-      // 3, 2, 1: 鋭いカウントダウン電子ピッ音
       osc.type = 'square';
       osc.frequency.setValueAtTime(660, t);
       osc.frequency.setValueAtTime(880, t + 0.04);
@@ -859,7 +763,6 @@ export class SoundSystem {
       osc.start(t);
       osc.stop(t + 0.13);
     } else {
-      // GO: 華やかな高音スタートチャイム・ファンファーレ
       osc.type = 'triangle';
       osc.frequency.setValueAtTime(880, t);
       osc.frequency.exponentialRampToValueAtTime(1760, t + 0.08);

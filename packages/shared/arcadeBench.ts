@@ -132,7 +132,6 @@ interface BenchState {
   /** 入力が画面に出るまで(ms)。key: 実際のキー入力 / probe: 模擬の入力(数百msおきに「届いた」ことにする) */
   keyLatency: number[];
   probeLatency: number[];
-  /** 遅かった入力(50ms 以上) */
   slowInputs: { tSec: number; ms: number; kind: 'key' | 'probe'; mark: string }[];
 }
 
@@ -204,8 +203,6 @@ const round = (n: number, digits = 2): number => {
   const k = 10 ** digits;
   return Math.round(n * k) / k;
 };
-
-// ---- WebGL 呼び出しの計測 ----
 
 function onGlCall(name: string, cat: GlCategory, ms: number): void {
   const a = state.acc;
@@ -285,8 +282,6 @@ function resolveGpuRenderer(): string | undefined {
   return gpuRenderer;
 }
 
-// ---- フレームの計測 ----
-
 function closeBucket(ts: number): void {
   const b = state.bucket;
   if (b.frames > 0) {
@@ -315,7 +310,6 @@ function findLoaf(ts: number, intervalMs: number): SpikeRecord['loaf'] {
   return undefined;
 }
 
-/** 新しい描画フレームの開始時に呼ぶ。ここまでに積んだ内訳は「ひとつ前のフレーム」の仕事。 */
 function recordInputs(ts: number, valid: boolean): void {
   for (const [tracker, list, kind] of [[keyTracker, state.keyLatency, 'key'], [probeTracker, state.probeLatency, 'probe']] as const) {
     const done = tracker.onFrame(ts);
@@ -337,7 +331,10 @@ function scheduleInputProbe(): void {
   }, delay);
 }
 
-/** ts: フレームの時刻(60Hz の再現では、その回の 60Hz の区切り)。nowTs: 実際に描き始めた時刻(入力の遅延はこちらで数える) */
+/**
+ * 新しい描画フレームの開始時に呼ぶ(ここまでに積んだ内訳はひとつ前のフレームの仕事)。
+ * ts: フレームの時刻(60Hz 再現では区切り時刻)、nowTs: 実際に描き始めた時刻(入力遅延の計測基準)
+ */
 function onFrameStart(ts: number, nowTs = ts): void {
   const prev = state.lastTs;
   state.lastTs = ts;
@@ -531,8 +528,6 @@ function eventTime(e: Event): number {
   return Math.abs(e.timeStamp - now) > 60_000 ? now : e.timeStamp;
 }
 
-// ---- 結果 ----
-
 interface BatteryLike { charging: boolean; level: number }
 
 export async function buildBenchReport(): Promise<Record<string, unknown>> {
@@ -599,8 +594,6 @@ async function downloadReport(): Promise<void> {
   a.remove();
   untrackedTimeout(() => URL.revokeObjectURL(a.href), 10_000);
 }
-
-// ---- 画面表示 ----
 
 function mountOverlay(): void {
   const el = document.createElement('pre');

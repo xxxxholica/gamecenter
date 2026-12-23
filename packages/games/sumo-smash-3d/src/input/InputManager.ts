@@ -2,16 +2,15 @@ import { KeyboardTracker } from '../../../../shared/keyboardTracker';
 import { readGamepads } from '../../../../shared/gamepadFrame';
 
 export interface PlayerInputState {
-  moveX: number; // -1 to 1 (画面基準の左右)
-  moveZ: number; // -1 to 1 (画面基準の奥/手前)
+  moveX: number; // 画面基準の左右（-1〜1）
+  moveZ: number; // 画面基準の奥・手前（-1〜1）
   isMoving: boolean;
-  strikePressed: boolean; // 打撃（押した瞬間）。ちょん押しで張り手
-  strike: boolean; // 打撃（押している間）
-  strikeReleased: boolean; // 打撃（離した瞬間）。長押しならぶちかまし発動
-  grabPressed: boolean; // つかみ（押した瞬間）
+  strikePressed: boolean; // 短押しで張り手、長押し解放でぶちかまし
+  strike: boolean;
+  strikeReleased: boolean;
+  grabPressed: boolean;
 }
 
-/** 1人分のキー割り当て */
 interface KeyBinding {
   left: string;
   right: string;
@@ -40,15 +39,12 @@ export class InputManager {
   private keysPressed: Set<string> = this.keyboard.pressed;
   private keysReleased: Set<string> = this.keyboard.released;
 
-  // ゲームパッド前フレーム状態(プレイヤーごと)
   private prevPad: [{ strike: boolean; grab: boolean }, { strike: boolean; grab: boolean }] = [
     { strike: false, grab: false },
     { strike: false, grab: false },
   ];
 
-  /**
-   * 毎フレーム末尾で呼び出して、単発キー入力バッファをクリア
-   */
+  /** 毎フレーム末尾で単発入力のエッジ状態をクリアする */
   public update() {
     this.keysPressed.clear();
     this.keysReleased.clear();
@@ -100,7 +96,6 @@ export class InputManager {
       prev.grab = padGrab;
     }
 
-    // 8方向の正規化
     const len = Math.sqrt(moveX * moveX + moveZ * moveZ);
     if (len > 0) {
       moveX /= len;
@@ -116,22 +111,15 @@ export class InputManager {
     );
   }
 
-  /**
-   * プレイヤー1の入力状態を取得（キーボード または ゲームパッド0）
-   */
   public getPlayer1Input(): PlayerInputState {
     return this.readPlayer(P1_KEYS, this.activePads()[0] ?? null, 0);
   }
 
-  /**
-   * ゲームパッドが接続されているか確認
-   */
   public isGamepadConnected(): boolean {
     const gamepads = readGamepads();
     return !!gamepads[0];
   }
 
-  /** このフレームに押されたキーか(押した瞬間だけ true) */
   public isKeyTriggered(...codes: string[]): boolean {
     return codes.some((c) => this.keysPressed.has(c));
   }

@@ -7,7 +7,6 @@ export class Dohyo {
   public readonly radius: number = DOHYO_RADIUS;
   public readonly height: number = DOHYO_HEIGHT;
 
-  // 爆発で付く焦げ跡(時間経過で徐々に薄れて消える)
   private scorches: Array<{ mesh: THREE.Mesh; age: number; maxAge: number; baseOpacity: number }> = [];
   private scorchTextures: THREE.CanvasTexture[] = [];
   private static readonly MAX_SCORCHES = 70;
@@ -16,7 +15,6 @@ export class Dohyo {
   constructor() {
     this.mesh = new THREE.Group();
 
-    // Three.js メッシュ作成
     this.createDohyoMesh();
     this.keepScorchProgram();
   }
@@ -36,7 +34,6 @@ export class Dohyo {
     this.mesh.add(sample);
   }
 
-  /** 焦げ跡の模様。中心が濃く、縁は不揃いにかすれる */
   private makeScorchTexture(): THREE.CanvasTexture {
     const size = 128;
     const canvas = document.createElement('canvas');
@@ -61,16 +58,12 @@ export class Dohyo {
     return tex;
   }
 
-  /**
-   * 土俵の上に焦げ跡を付ける。pos は爆発の位置(高さは無視)、radius は焦げの大きさ(m)。
-   * 土俵の外(半径を超える位置)には付けない。
-   */
+  /** 土俵上の爆発位置に焦げ跡を付ける（radius は m、土俵外は無視） */
   public addScorch(pos: THREE.Vector3, radius: number, strength: number = 1) {
     if (Math.hypot(pos.x, pos.z) > this.radius - 0.1) return;
 
     let entry = this.scorches.find((s) => !s.mesh.visible);
     if (!entry && this.scorches.length >= Dohyo.MAX_SCORCHES) {
-      // いちばん古い跡を使い回す
       entry = this.scorches.shift()!;
       this.scorches.push(entry);
     } else if (!entry) {
@@ -108,7 +101,6 @@ export class Dohyo {
     mesh.rotation.z = Math.random() * Math.PI * 2;
   }
 
-  /** 時間経過で爆破跡(焦げ跡)をフェードアウトして消す */
   public update(dt: number) {
     for (const s of this.scorches) {
       if (!s.mesh.visible) continue;
@@ -126,7 +118,6 @@ export class Dohyo {
     }
   }
 
-  /** 焦げ跡を消す(新しい試合の前) */
   public clearScorches() {
     for (const s of this.scorches) {
       this.mesh.remove(s.mesh);
@@ -137,10 +128,8 @@ export class Dohyo {
   }
 
   private createDohyoMesh() {
-    // 土俵台座（わずかに台形の円柱）
     const geometry = new THREE.CylinderGeometry(this.radius, this.radius + 0.9, this.height, 64);
-    
-    // プロシージャル土俵テクスチャ（砂地・仕切り線・俵サークル）
+
     const texture = this.createDohyoTexture();
     const matTop = new THREE.MeshStandardMaterial({
       map: texture,
@@ -149,11 +138,10 @@ export class Dohyo {
     });
 
     const matSide = new THREE.MeshStandardMaterial({
-      color: 0x6f4a2f, // 赤土色
+      color: 0x6f4a2f,
       roughness: 0.82,
     });
 
-    // 円柱の上面・側面・下面マテリアル
     const materials = [matSide, matTop, matSide];
     const baseMesh = new THREE.Mesh(geometry, materials);
     baseMesh.position.y = -this.height / 2;
@@ -161,10 +149,8 @@ export class Dohyo {
     baseMesh.castShadow = true;
     this.mesh.add(baseMesh);
 
-    // 勝負俵（円周に並ぶ藁俵のリング）
     this.createTawaraRing();
 
-    // 土俵下の装飾フロア（場外・客席フロア: 伝統の千歳緑アリーナフロアで土俵が鮮やかに映える）
     const floorGeo = new THREE.PlaneGeometry(120, 120);
     const floorMat = new THREE.MeshStandardMaterial({
       color: 0x25352b,
@@ -172,16 +158,11 @@ export class Dohyo {
     });
     const floorMesh = new THREE.Mesh(floorGeo, floorMat);
     floorMesh.rotation.x = -Math.PI / 2;
-    floorMesh.position.y = -this.height - 3.0; // 土俵より十分に下
+    floorMesh.position.y = -this.height - 3.0;
     floorMesh.receiveShadow = true;
     this.mesh.add(floorMesh);
-
   }
 
-
-  /**
-   * キャンバスを使って土俵上面のリアルなテクスチャを自動生成
-   */
   private createDohyoTexture(): THREE.CanvasTexture {
     const size = 1024;
     const canvas = document.createElement('canvas');
@@ -189,11 +170,10 @@ export class Dohyo {
     canvas.height = size;
     const ctx = canvas.getContext('2d')!;
 
-    // 背景: 締め固めた赤茶色の土(照明で明るく写るぶん、素の色は暗めにしてある)
+    // 照明で明るく写る分を見込んで素の土色は暗めにする
     ctx.fillStyle = '#52331c';
     ctx.fillRect(0, 0, size, size);
 
-    // 土のむら(濃い・薄い茶色の斑をたくさん重ねる)
     for (let i = 0; i < 520; i++) {
       const x = Math.random() * size;
       const y = Math.random() * size;
@@ -206,7 +186,6 @@ export class Dohyo {
       ctx.fillRect(x - r, y - r, r * 2, r * 2);
     }
 
-    // 砂粒ノイズの描画
     const imgData = ctx.getImageData(0, 0, size, size);
     const d = imgData.data;
     for (let i = 0; i < d.length; i += 4) {
@@ -220,20 +199,17 @@ export class Dohyo {
     const cx = size / 2;
     const cy = size / 2;
 
-    // 円形土俵境界（勝負俵の目安円）
     ctx.strokeStyle = '#33210f';
     ctx.lineWidth = 14;
     ctx.beginPath();
     ctx.arc(cx, cy, (size / 2) * 0.94, 0, Math.PI * 2);
     ctx.stroke();
 
-    // 内側の円(掃かれて、わずかに色が違う)
     ctx.fillStyle = 'rgba(96, 62, 34, 0.14)';
     ctx.beginPath();
     ctx.arc(cx, cy, (size / 2) * 0.92, 0, Math.PI * 2);
     ctx.fill();
 
-    // 中央の仕切り線（二本の白線）
     ctx.fillStyle = '#ffffff';
     ctx.shadowColor = 'rgba(0, 0, 0, 0.25)';
     ctx.shadowBlur = 5;
@@ -241,9 +217,7 @@ export class Dohyo {
     const lineLength = 220;
     const lineGap = 160;
 
-    // 東（左）側白線
     ctx.fillRect(cx - lineGap / 2 - lineWidth, cy - lineLength / 2, lineWidth, lineLength);
-    // 西（右）側白線
     ctx.fillRect(cx + lineGap / 2, cy - lineLength / 2, lineWidth, lineLength);
 
     const texture = new THREE.CanvasTexture(canvas);
@@ -252,15 +226,12 @@ export class Dohyo {
     return texture;
   }
 
-  /**
-   * 円周に配置する勝負俵（藁俵の3Dディテール）
-   */
   private createTawaraRing() {
     const numTawaras = 48;
     const tawaraRadius = this.radius * 0.94;
     const tawaraGeo = new THREE.CylinderGeometry(0.22, 0.22, 1.25, 12);
     const tawaraMat = new THREE.MeshStandardMaterial({
-      color: 0xe5ba55, // 黄金色に輝く藁俵
+      color: 0xe5ba55,
       roughness: 0.85,
     });
 
@@ -285,7 +256,7 @@ export class Dohyo {
     this.mesh.add(instanced);
   }
 
-    // 柱や梁は視界を遮るため撤廃（現代の大相撲・吊り屋根同様、視界を完全クリアに）
+  // 柱や梁は視界を遮るため配置しない
 }
 
 

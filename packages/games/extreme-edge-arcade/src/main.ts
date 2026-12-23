@@ -20,11 +20,9 @@ mountArcadeGuide({
 function initApp() {
   const container = document.getElementById('canvas-container')!;
 
-  // Scene
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x060608);
 
-  // Camera
   const camera = new THREE.PerspectiveCamera(
     50,
     window.innerWidth / window.innerHeight,
@@ -33,7 +31,6 @@ function initApp() {
   );
   camera.position.set(0, 2, 4);
 
-  // Renderer
   // 高解像度(Retina等)では描画解像度自体が高くギザギザが目立たないため、MSAA(antialias)は等倍の画面だけで使う。
   // 2倍解像度でのMSAAはGPU負荷が大きい割に見た目の差がほとんど無い
   const renderer = new THREE.WebGLRenderer({ antialias: window.devicePixelRatio < 1.5, powerPreference: 'high-performance' });
@@ -44,21 +41,18 @@ function initApp() {
   renderer.debug.checkShaderErrors = false;
   container.appendChild(renderer.domElement);
 
-  // Systems
   const input = new InputManager();
   const effects = new EffectsManager(camera, scene);
   const game = new GameManager(scene, camera, effects, input);
   effects.prewarm(renderer);
   renderer.compile(scene, camera);
 
-  // Resize
   window.addEventListener('resize', () => {
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
     renderer.setSize(window.innerWidth, window.innerHeight);
   });
 
-  // Animation Loop
   const clock = new THREE.Clock();
 
   function animate() {

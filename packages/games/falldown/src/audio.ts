@@ -1,7 +1,3 @@
-// ===========================================================
-//  サウンド（Web Audio API で全て合成）
-// ===========================================================
-
 import { createWhiteNoiseBuffer } from '../../../shared/audioUtils';
 import { audioRandom } from '../../../shared/arcadeReplay';   // 音の乱数は、操作の記録・再生で追う乱数と分ける
 
@@ -72,7 +68,6 @@ export class Sound {
     s.stop(t + dur + 0.02);
   }
 
-  /** 爆弾の爆発：ドンという低音と、破片が飛ぶバリバリという音 */
   explosion() {
     this.noise(0.7, 0.8, 800, 0.7, 0, 'lowpass');
     this.noise(0.3, 0.45, 2600, 0.8);
@@ -81,7 +76,6 @@ export class Sound {
     this.tone(78, 0.8, 'sine', 0.5, 24);
   }
 
-  /** プレイヤーが力尽きたときの大爆発：重い低音が長く尾を引き、あとから破片が降る */
   bigExplosion() {
     this.noise(1.3, 1, 600, 0.6, 0, 'lowpass');
     this.noise(0.5, 0.6, 2200, 0.8);
@@ -92,12 +86,10 @@ export class Sound {
     for (let i = 0; i < 8; i++) this.tone(1400 + audioRandom() * 1800, 0.08, 'square', 0.04, 500, 0.3 + audioRandom() * 0.9);
   }
 
-  /** メニューの選択移動 */
   menuMove() {
     this.tone(420, 0.04, 'square', 0.04);
   }
 
-  /** メニューの決定 */
   menuSelect() {
     this.tone(660, 0.07, 'square', 0.06);
     this.tone(990, 0.1, 'square', 0.05, undefined, 0.06);
@@ -126,7 +118,6 @@ export class Sound {
     this.noise(0.25, 0.25, 3000, 0.7);
   }
 
-  /** 黒曜石を叩いたときの金属音 */
   clank() {
     this.tone(1760, 0.22, 'square', 0.06, 1400);
     this.tone(2637, 0.3, 'sine', 0.08, 2200);
@@ -134,7 +125,6 @@ export class Sound {
     this.noise(0.05, 0.3, 4000, 3);
   }
 
-  /** ハートを取ったとき（1UP） */
   oneUp() {
     [0, 4, 7, 12, 16, 19].forEach((s, i) => this.tone(660 * Math.pow(2, s / 12), 0.14, 'square', 0.07, undefined, i * 0.06));
     this.tone(1320, 0.4, 'sine', 0.1, undefined, 0.36);
@@ -191,7 +181,6 @@ export class Sound {
     [0, 4, 7, 12].forEach((s, i) => this.tone(523 * Math.pow(2, s / 12), 0.12, 'square', 0.08, undefined, i * 0.06));
   }
 
-  // ---------------- BGM（簡易シーケンサ） ----------------
   startBgm() {
     if (!this.ctx) return;
     this.bgmOn = true;

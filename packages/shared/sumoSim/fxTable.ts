@@ -11,9 +11,7 @@ export interface FxDef {
   sig: string;
 }
 
-/**
- * 並びの順番がそのまま通信上の番号になる(サーバーと画面は同じ版を使う前提。途中に足すと食い違うので、足すときは末尾に)。
- */
+/** 並び順がそのまま通信上の番号になるため、追加は必ず末尾に行う */
 export const FX: FxDef[] = [
   { target: 'sound', name: 'playHarite', sig: '' },
   { target: 'sound', name: 'playGuard', sig: '' },

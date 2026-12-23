@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-/** A recorded run: one sample every SAMPLE_MS from the start of the race. Flat layout [x, y, z, rotY, progress] per sample. */
+/** レース開始から SAMPLE_MS ごとに記録した走行軌跡（s は [x, y, z, rotY, progress] のフラット配列）。 */
 export interface GhostTrace {
   v: 1;
   timeMs: number;
@@ -12,12 +12,12 @@ export interface GhostTrace {
 
 export const SAMPLE_MS = 100;
 const STRIDE = 5;
-/** Progress fractions of the sector lines and the finish (kept in sync with TimeAttackManager). */
+/** セクター線とゴールの進行度（TimeAttackManager と同期する）。 */
 export const SECTOR_FRACTIONS = [0.33, 0.66, 0.98];
 
 const round = (v: number, d: number): number => { const k = 10 ** d; return Math.round(v * k) / k; };
 
-/** Samples the player's run every SAMPLE_MS (race clock) so it can be replayed later. */
+/** プレイヤーの走行をレース時計で SAMPLE_MS ごとに記録する。 */
 export class GhostRecorder {
   private s: number[] = [];
   private next = 0;
@@ -36,7 +36,7 @@ export class GhostRecorder {
   }
 }
 
-/** Replays a trace: position / heading by race time, and "when was the ghost at progress p" for the live gap. */
+/** 走行軌跡を再生し、経過時間からの姿勢補間と進行度からのタイム差計算を行う。 */
 export class GhostPlayer {
   private readonly n: number;
   private readonly progress: number[] = [];
@@ -46,7 +46,7 @@ export class GhostPlayer {
     let run = 0;
     for (let i = 0; i < this.n; i++) {
       let p = trace.s[i * STRIDE + 4];
-      if (i < 20 && p > 0.9) p = 0;            // the start line sits just behind the loop's seam: progress may read ~0.99 there
+      if (i < 20 && p > 0.9) p = 0; // スタート線直後は周回の継ぎ目で進行度が約0.99になる場合があるため0扱いする
       run = Math.max(run, p);
       this.progress.push(run);
     }
@@ -68,7 +68,7 @@ export class GhostPlayer {
     return tMs <= (this.n - 1) * SAMPLE_MS;
   }
 
-  /** Race time (ms) at which the ghost reached progress p, or null when it never did. */
+  /** ゴーストが進行度 p に到達したレース時間(ms)を返す（未到達なら null）。 */
   public timeAt(p: number): number | null {
     const pr = this.progress;
     if (p <= pr[0]) return 0;
@@ -79,7 +79,7 @@ export class GhostPlayer {
     return (lo + (p - pr[lo]) / span) * SAMPLE_MS;
   }
 
-  /** Sector split times (ms) of the ghost, matching TimeAttackManager's sectors. */
+  /** TimeAttackManager のセクター区切りに対応するゴーストの区間タイム(ms)を返す。 */
   public sectorTimes(): number[] | null {
     const t = SECTOR_FRACTIONS.map((f) => this.timeAt(f));
     if (t.some((v) => v === null)) return null;
@@ -87,10 +87,7 @@ export class GhostPlayer {
   }
 }
 
-/**
- * A rival for the first run (no recorded run yet): drives the route at the speed its corners allow, with a standing start,
- * braking for corners and slowing on climbs. Its lap is a fair target rather than a perfect one (BOT_SKILL).
- */
+/** 初回走行用のペースボットを生成する（曲率・勾配・停止発進から速度を算出し、BOT_SKILL で目標タイムに調整）。 */
 export function buildPaceBot(route: THREE.Vector3[], carLift: number, grade = 0.7): GhostTrace {
   const A_LAT = 10.5, V_TOP = 34, A_ACC = 7.5, A_BRAKE = 13, GRADE = grade, BOT_SKILL = 0.97, K = 6;
   const n = route.length, R = new Float32Array(n), slope = new Float32Array(n), ds = new Float32Array(n);
@@ -130,7 +127,7 @@ export function buildPaceBot(route: THREE.Vector3[], carLift: number, grade = 0.
 const GHOST_ORDER = 1;
 const PLAYER_ORDER = 2;
 
-/** The ghost's body: a see-through copy of the player's car (no lights, no shadows), tinted. */
+/** 自車モデルを半透明・無影・無灯火で複製したゴースト表示用オブジェクト。 */
 export class GhostCar {
   public readonly group: THREE.Group;
 

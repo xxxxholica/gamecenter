@@ -23,7 +23,6 @@ export function sharedServerNow(clientNowMs = Date.now()): number {
   return clientNowMs + sharedOffset;
 }
 
-/** 1回以上サーバーと時計合わせが済んでいるか。 */
 export function hasServerClockSync(): boolean {
   return sharedSamples.length > 0;
 }
@@ -46,10 +45,6 @@ export async function fetchOnlineStatus(game: string, timeoutMs = 3000): Promise
   return s && s.open === true ? s : null;
 }
 
-/**
- * 全ゲームのオンライン対戦開催状況を取得する。
- * 各ゲームの公開ステータス（open, players, max, phase等）のマップを返す。
- */
 export async function fetchAllOnlineStatuses(timeoutMs = 3000): Promise<Record<string, PublicStatus>> {
   if (!isOnlineFeaturesEnabled()) return {};
   const ctl = new AbortController();

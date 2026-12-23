@@ -1,7 +1,3 @@
-/* --- gamecenter 紹介ページ（/）-----------------------------------------
-   8hour の落ち着いた1カラム骨格と余白リズムをベースに、
-   gamecenter 固有の方眼メモ帳＋落書き背景・白カード・4色アクセントを組み合わせる。 */
-
 @media (prefers-reduced-motion: no-preference) {
   @view-transition {
     navigation: auto;
@@ -132,7 +128,6 @@ body::before {
     max(1.25rem, env(safe-area-inset-left, 0px));
 }
 
-/* --- ファーストビュー（タイトル〜CTAを中央に据え、ゆとりを持って導入） --- */
 .intro-hero {
   padding-bottom: clamp(2.5rem, 2rem + 1.5vw, 3.5rem);
   margin-bottom: clamp(2.5rem, 2rem + 1.5vw, 3.5rem);
@@ -285,7 +280,6 @@ body::before {
   }
 }
 
-/* --- 本文エリア（4つの柱＋メンバーカード） ----------------------------- */
 .intro-main {
   display: flex;
   flex-direction: column;
@@ -321,7 +315,6 @@ body::before {
   align-items: start;
 }
 
-/* ハブの付箋見出しを思わせる控えめなナンバリングバッジ */
 .intro-feature-num {
   display: inline-flex;
   align-items: center;
@@ -369,7 +362,6 @@ body::before {
   line-height: 1.65;
 }
 
-/* Zenn 記事への導線リンク */
 .intro-article-link {
   margin-top: 0.85rem;
   display: inline-flex;
@@ -403,7 +395,6 @@ body::before {
   }
 }
 
-/* --- デモ・ビジュアルステージ（ハブと同じ白枠＋くっきりボーダーで浮かせる） --- */
 .demo-figure {
   position: relative;
   margin: clamp(1.25rem, 1.1rem + 0.4vw, 1.5rem) 0 0;
@@ -550,7 +541,6 @@ body::before {
   border-color: transparent transparent transparent currentColor;
 }
 
-/* --- Section 01: 10タイトルサムネイル切替ストリップ --- */
 .showcase-strip {
   margin-top: 1rem;
   display: grid;
@@ -621,7 +611,6 @@ body::before {
     0 6px 14px -4px rgba(15, 23, 42, 0.16);
 }
 
-/* --- Section 02: 筐体スクリーンセーバー再現ステージ（常に 16:9） --- */
 .stage-kiosk {
   display: grid;
   grid-template-columns: 1.15fr 1fr;
@@ -789,7 +778,6 @@ body::before {
   color: #ec4899;
 }
 
-/* --- Section 03: テレメトリ図解ステージ（常に 16:9・Before→After） --- */
 .stage-telemetry {
   padding: 3.2cqi 3.4cqi;
   background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
@@ -890,7 +878,6 @@ body::before {
   height: 100%;
 }
 
-/* --- Section 04: オンライン対戦ステージ（常に 16:9・3分割） --- */
 .stage-online {
   background: #0f172a;
 }
@@ -918,7 +905,6 @@ body::before {
   object-fit: cover;
 }
 
-/* --- メンバーカード ------------------------------------------------- */
 .intro-author-card {
   padding: clamp(1.25rem, 1.05rem + 0.8vw, 1.65rem);
   border-radius: var(--gc-radius-card);
@@ -996,7 +982,6 @@ body::before {
   line-height: 1.4;
 }
 
-/* --- フッター（hinata.works / Zenn / GitHub） ------------------------ */
 .intro-footer {
   margin-top: clamp(3rem, 2.5rem + 1.5vw, 4rem);
   display: flex;
@@ -1042,7 +1027,6 @@ body::before {
   }
 }
 
-/* --- レスポンシブ調整 ------------------------------------------------ */
 @media (max-width: 760px) {
   .showcase-strip {
     grid-template-columns: repeat(2, minmax(0, 1fr));

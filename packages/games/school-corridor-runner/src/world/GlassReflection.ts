@@ -1,11 +1,8 @@
 import * as THREE from 'three';
 
 /**
- * 右壁(x=planeX)のドアガラスに映る、廊下の中の本物の反射(平面反射)。
- * 壁に対して鏡像の位置にカメラを置いてシーンをもう一度描き、その絵をガラスに半透明で貼る。
- * 左の窓・夕焼けの空・蛍光灯・障害物・コインがそのまま映る。
- * ガラスはどれも同じ平面(x=planeX)にあるので、描画は1フレームに1回で済む。
- * 角度が浅いほど(廊下の奥を見るほど)強く映る(フレネル)。
+ * 右壁（x=planeX）のドアガラス用平面反射。
+ * ガラスはすべて同一平面上にあるため、鏡像カメラによる 1 パスの描画で全ドアにフレネル反射を貼れる。
  */
 export class GlassReflection {
   public readonly material: THREE.ShaderMaterial;
@@ -40,7 +37,7 @@ export class GlassReflection {
         baseAlpha: { value: 0.3 },
         tint: { value: new THREE.Color(1.0, 0.96, 0.9) },
       },
-      vertexShader: /* glsl */ `
+      vertexShader: `
         uniform mat4 textureMatrix;
         #include <clipping_planes_pars_vertex>
         varying vec4 vUv;
@@ -54,7 +51,7 @@ export class GlassReflection {
           #include <clipping_planes_vertex>
         }
       `,
-      fragmentShader: /* glsl */ `
+      fragmentShader: `
         uniform sampler2D tDiffuse;
         uniform float baseAlpha;
         uniform vec3 tint;
@@ -124,7 +121,6 @@ export class GlassReflection {
     e[10] = this.clipPlane.z + 1.0 - 0.003;
     e[14] = this.clipPlane.w;
 
-    // 画面の解像度に合わせて反射の解像度を更新
     const size = renderer.getDrawingBufferSize(new THREE.Vector2());
     const w = Math.max(1, Math.floor(size.x * this.resolutionScale));
     const h = Math.max(1, Math.floor(size.y * this.resolutionScale));

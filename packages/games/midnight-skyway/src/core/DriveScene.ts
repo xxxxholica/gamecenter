@@ -72,7 +72,7 @@ export class DriveScene {
   private animationFrameId: number | null = null;
   private clock: THREE.Clock;
 
-  // Chase camera state: the camera follows the car at a fixed distance; only its heading lags a little behind the car's
+  // 追従カメラ: 距離を固定し、向きだけ車にわずかに遅れて追従させる
   private cameraLookTarget = new THREE.Vector3();
   private currentCameraPos = new THREE.Vector3();
   // 押している間だけ、車の前から車を映す視点(Vキー / アケコンのY)。離すと元の視点へ戻る
@@ -87,7 +87,6 @@ export class DriveScene {
   private chaseHeight = 2.9;
   private cameraTrauma = 0;
 
-  // 疾走感の演出(速度・ブースト・ドリフトに連動するカメラと後処理)
   /** URL に ?calm=1 を付けると、揺れ・FOVの広がり・ブラーを控えめにする(酔いやすい人向け) */
   private readonly motionScale = new URLSearchParams(location.search).get('calm') === '1' ? 0.3 : 1;
   private fxTime = 0;
@@ -125,7 +124,6 @@ export class DriveScene {
   private prevAccelSpeed = 0;
   private accelSm = 0;                 // なめらかにした加速度(m/s²)。カメラの引きと沈みに使う
 
-  // 天気(雨): 濡れた路面の反射・雨粒・水しぶき・霧・稲光・雨音
   /** 走行中は雨を降らせない(雨はタイトル〜ロードのガレージだけ。路面は濡れたまま)。確認用に URL の ?rain=1 で雨にできる。 */
   private readonly rainy = new URLSearchParams(location.search).get('rain') === '1';
   private mapFogDensity = 0.0035;
@@ -141,7 +139,7 @@ export class DriveScene {
   /** シミュレーションの進む速さ(スローモーションで 1 未満)。1フレームごとに出す粒を、この割合に間引く */
   private simRate = 1;
 
-  /** Frozen (pause menu): nothing moves, the last frame stays on screen. */
+  /** ポーズ中はシミュレーションを止め、直前のフレームを維持する。 */
   public paused: boolean = false;
   /** 検証用: 走行ルートのこの割合(0〜1)の地点から始める(null ならスタートライン) */
   public devStartProgress: number | null = null;
@@ -149,7 +147,6 @@ export class DriveScene {
   public gridOffset: { lateral: number; back: number } | null = null;
   private headSpot!: THREE.SpotLight;
 
-  // Environment lights
   private sunLight!: THREE.DirectionalLight;
   private hemiLight!: THREE.HemisphereLight;
   private ambientLight!: THREE.AmbientLight;
@@ -159,7 +156,6 @@ export class DriveScene {
     uSunDir: { value: THREE.Vector3 };
   };
 
-  // Callbacks
   public callbacks: DriveSceneCallbacks = {};
   private viewWidth = 1920;
   private viewHeight = 1080;
@@ -168,31 +164,26 @@ export class DriveScene {
     this.renderer = renderer;
     this.clock = new THREE.Clock();
 
-    // 1. Scene setup
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x0d1528);
     this.scene.fog = new THREE.FogExp2(0x1a2646, 0.0035);
 
-    // 2. Camera setup
     this.viewWidth = renderer.domElement.clientWidth || 1920;
     this.viewHeight = renderer.domElement.clientHeight || 1080;
     const aspect = this.viewWidth / this.viewHeight;
     this.camera = new THREE.PerspectiveCamera(55, aspect, 0.2, 2000);
     this.camera.position.set(0, 5, -10);
 
-    // 3. OrbitControls (used in orbit camera mode)
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.05;
     this.controls.maxPolarAngle = Math.PI / 2 - 0.01;
     this.controls.enabled = false;
 
-    // 4. Lighting & Sky
     this.setupLighting();
     this.setupSky();
     this.postFx = new PostFX(this.renderer, this.scene, this.camera);
 
-    // 4b. Tire Smoke Particle System
     this.tireSmoke = new TireSmokeSystem();
     this.scene.add(this.tireSmoke.group);
 
@@ -206,10 +197,8 @@ export class DriveScene {
     this.roadVfx = new RoadVfx();
     this.scene.add(this.roadVfx.group);
 
-    // 5. Window resize
     window.addEventListener('resize', this.onResize.bind(this));
 
-    // 6. Camera selfie/lookback key (V key)
     window.addEventListener('keydown', (e) => {
       if (!this.active) return;
       if (e.code === 'KeyV') this.frontKeyHeld = true;
@@ -221,14 +210,13 @@ export class DriveScene {
   }
 
   private setupLighting(): void {
-    // Night is a deep blue dusk, not black: the city stays readable (moon, sky glow and lit windows do the work)
+    // 街の視認性を保つため黒ではなく深い藍色の夜にする
     this.hemiLight = new THREE.HemisphereLight(0x7d92d6, 0x2c3550, 1.0);
     this.scene.add(this.hemiLight);
 
     this.sunLight = new THREE.DirectionalLight(0xb4c6ff, 1.0);
     this.sunLight.position.set(200, 400, 150);
     this.sunLight.castShadow = true;
-    // 影マップの大きさと範囲は、ファイル先頭の SHADOW_MAP_SIZE / SHADOW_HALF_EXTENT を参照(4096px・約120m四方で約3cm/テクセル)。
     this.sunLight.shadow.mapSize.width = SHADOW_MAP_SIZE;
     this.sunLight.shadow.mapSize.height = SHADOW_MAP_SIZE;
     this.sunLight.shadow.camera.near = 10;
@@ -245,12 +233,10 @@ export class DriveScene {
     this.ambientLight = new THREE.AmbientLight(0xa4b4e6, 0.5);
     this.scene.add(this.ambientLight);
 
-    // Headlights of the car: one spot light that follows the car
     this.headSpot = new THREE.SpotLight(0xfff0d0, 500, 110, 0.5, 0.7, 2);
     this.scene.add(this.headSpot, this.headSpot.target);
   }
 
-  /** 天気を画面・音に反映する: 反射・雨粒・霧の濃さ・雨音。 */
   private applyWeather(): void {
     const rain = this.rainy;
     this.postFx.setRain(rain ? 1 : 0, 0.3, 1);                     // 画面に付く水滴は控えめに。路面は雨が止んでも濡れたまま(反射・水たまり)
@@ -268,7 +254,6 @@ export class DriveScene {
   }
 
   private setupSky(): void {
-    // Large hemisphere sky dome with procedural dynamic moving clouds
     const skyGeo = new THREE.SphereGeometry(1500, 32, 24);
 
     this.skyUniforms = {
@@ -439,7 +424,6 @@ export class DriveScene {
     this.camera.far = map.viewDistance ?? 2000;
     this.camera.updateProjectionMatrix();
 
-    // If car exists, respawn it at map start point
     if (this.carController && respawn) {
       this.respawnCar();
     }
@@ -516,7 +500,7 @@ export class DriveScene {
       startPos.copy(route[i]);
       startRot = Math.atan2(route[j].x - route[i].x, route[j].z - route[i].z);
     }
-    // Slightly lift to prevent ground clipping
+    // 路面へのめり込みを防ぐためわずかに浮かせる
     startPos.y += 0.05;
     if (this.gridOffset) {
       const r = startRot;
@@ -524,10 +508,9 @@ export class DriveScene {
       startPos.z += -Math.sin(r) * this.gridOffset.lateral - Math.cos(r) * this.gridOffset.back;
     }
     this.carController.resetPosition(startPos, startRot);
-    this.currentMap.onRespawn(this.carController);              // grounded on the road before the countdown starts
+    this.currentMap.onRespawn(this.carController); // カウントダウン開始前に路面へ接地させる
     const carPos = this.carController.position;
 
-    // Reset the chase camera behind the car
     this.chaseHeading = startRot;
     this.chaseDist = 4.4;
     this.chaseHeight = 2.9;
@@ -677,7 +660,7 @@ export class DriveScene {
     const effectiveMode: CameraMode = (mode === 'cockpit' || mode === 'hood') ? 'chase' : mode;
     this.carController.cameraMode = effectiveMode;
     this.controls.enabled = (effectiveMode === 'orbit');
-    if (effectiveMode === 'chase') this.chaseHeading = this.carController.rotationY;   // no swing when coming back to the chase view
+    if (effectiveMode === 'chase') this.chaseHeading = this.carController.rotationY; // 追従視点へ戻った直後の振り戻しを防ぐ
     
     this.camera.fov = 54;
     this.camera.updateProjectionMatrix();
@@ -836,8 +819,7 @@ export class DriveScene {
     } else if (mode === 'chase') {
       this.controls.enabled = false;
       const speedFactor = Math.min(1.0, Math.abs(this.carController.speed) / this.carController.maxSpeed);
-      // Frame-rate independent exponential smoothing. Only the distance / height / heading are smoothed, never the
-      // absolute position: smoothing the position makes the camera trail the car by speed / rate metres (10 m at top speed).
+      // 絶対位置を補間すると最高速で約10m取り残されるため、距離・高さ・向きだけを指数平滑化する
       const k = (rate: number): number => 1 - Math.exp(-rate * dt);
       const cc = this.carController;
       const m = this.motionScale;
@@ -848,7 +830,7 @@ export class DriveScene {
       let dh = rotY - this.chaseHeading;
       while (dh > Math.PI) dh -= 2 * Math.PI;
       while (dh < -Math.PI) dh += 2 * Math.PI;
-      this.chaseHeading += dh * k(7 - 3.5 * cc.driftFactor);   // the view swings a little in corners (more slowly in a drift, so the slide shows), then settles
+      this.chaseHeading += dh * k(7 - 3.5 * cc.driftFactor); // コーナーで視点をわずかに振らせ、ドリフト中は遅めに追従して横滑りを見せる
       const cf = this.camFwd.set(Math.sin(this.chaseHeading), 0, Math.cos(this.chaseHeading));
       // 前方の視点では、カメラを車の真正面(車の周りを180°回った位置)へ置く
       const orbit = this.chaseHeading + front * Math.PI + e * 0.28 * Math.sin(this.fxTime * 0.5);   // 前に回り込んだあとも、ゆっくり揺れる
@@ -901,7 +883,6 @@ export class DriveScene {
       }
     }
 
-    // Camera shake (collisions, landings, boost end)
     if (this.cameraTrauma > 0) {
       this.cameraTrauma = Math.max(0, this.cameraTrauma - dt * 2.5);
       const shake = this.cameraTrauma * this.cameraTrauma;
@@ -1009,12 +990,10 @@ export class DriveScene {
       this.camera.updateProjectionMatrix();
     }
 
-    // 風切り音、路肩の反射板の列
     audio.sfx.setWind(sf, this.boostLevel);
     this.rhythm.update(cc.position);
     this.callbacks.onFxUpdate?.(sf, this.boostLevel);
 
-    // 路面・車まわりの演出(光跡・タイヤ痕・アンダーグロー・衝撃波)
     const slip = Math.abs(cc.slipAngle);
     const skidding = cc.isDrifting || (cc.speed > 8 && slip > 0.1);
     this.roadVfx.update(dt, cc, this.tires, skidding, Math.min(1, slip * 3), cc.driftFactor, this.boostLevel, m, this.boostTheme);
@@ -1026,7 +1005,6 @@ export class DriveScene {
     this.postFx.setMotion(0.2 * m, cc.position);                 // モーションブラーは控えめに(景色がぶれすぎないように)
     this.postFx.setSpeedState(sf, this.boostLevel, this.flash, Math.min(1, this.cameraTrauma), m, finale, cc.driftFactor);
 
-    // 雨: 雨粒・稲光・水しぶき
     if (this.rainy) {
       this.rainSystem.update(dt, cc.position, cc.rotationY, this.carVel);
       this.updateLightning(this.realDt);
@@ -1047,7 +1025,6 @@ export class DriveScene {
       }
     }
 
-    // 風切りの筋(車の周りを後ろへ流れる光の線)
     this.speedStreaks.update(dt, cc.position, cc.velocityHeading, Math.abs(cc.speed), Math.max(0, (sf - 0.4) / 0.6) * m, this.boostLevel * m, this.boostTheme.streak);
 
     // ブースト中は排気口から、車の主色の炎。車ごとに、さらに固有の演出が加わる
@@ -1116,9 +1093,8 @@ export class DriveScene {
     this.step(Math.min(this.clock.getDelta(), 0.1));
   };
 
-  /** Advance simulation + camera by dt seconds and render one frame. */
   public step(realDt: number, render: boolean = true): void {
-    if (this.paused) {                                          // frozen: keep showing the last frame
+    if (this.paused) { // ポーズ中は直前のフレームを維持して描画のみ行う
       audio.bgm.setDrive(null);
       if (render) this.renderScene();
       return;
@@ -1126,7 +1102,6 @@ export class DriveScene {
     this.realDt = realDt;
     const dt = this.advanceFinish(realDt);                      // ゴールのスローモーション: シミュレーションだけ遅くする
     this.simRate = realDt > 0 ? Math.min(1, dt / realDt) : 1;
-    // 1. Update car physics & mechanics
     if (this.carController) {
       this.carController.update(dt);
       this.callbacks.onBeforeConstrain?.(this.carController, dt);
@@ -1141,7 +1116,6 @@ export class DriveScene {
       this.tires = ccNow.getTireContactPositions();
       this.carVel.set(Math.sin(ccNow.velocityHeading) * ccNow.speed, 0, Math.cos(ccNow.velocityHeading) * ccNow.speed);
 
-      // Headlights follow the car
       if (this.headSpot.visible) {
         const c = this.carController, fx = Math.sin(c.rotationY), fz = Math.cos(c.rotationY);
         this.headSpot.position.set(c.position.x + fx * 1.6, c.position.y + 0.85, c.position.z + fz * 1.6);
@@ -1149,7 +1123,7 @@ export class DriveScene {
         this.headSpot.target.updateMatrixWorld();
       }
 
-      // Move sun light with car for optimal shadow coverage
+      // 影マップの範囲を自車周囲に保つため太陽光も追従させる
       if (this.sunLight) {
         this.sunLight.position.x = this.carController.position.x + 120;
         this.sunLight.position.z = this.carController.position.z + 80;
@@ -1157,7 +1131,6 @@ export class DriveScene {
         this.sunLight.target.updateMatrixWorld();
       }
 
-      // Sky dome follows car & updates dynamic moving clouds
       if (this.skyUniforms) {
         this.skyUniforms.uTime.value += dt;
         if (this.sunLight) {
@@ -1168,7 +1141,6 @@ export class DriveScene {
         this.skyMesh.position.copy(this.carController.position);
       }
 
-      // Notify HUD
       if (this.callbacks.onSpeedUpdate) {
         this.callbacks.onSpeedUpdate(
           this.carController.speedKmH,
@@ -1188,35 +1160,32 @@ export class DriveScene {
         );
       }
 
-      // Tire visual effects: Sparks during drift, Smoke during high-speed redline
       if (this.tireSmoke && this.carController && this.emitThisFrame()) {
         const tires = this.tires;
         const moveVector = this.carVel;
         const speedKmH = this.carController.speedKmH;
         const slip = Math.abs(this.carController.slipAngle);
 
-        // 1. DRIFT SPARKS: Emit glowing friction sparks while drifting
         if (this.carController.isDrifting || (this.carController.speed > 8.0 && slip > 0.10)) {
           const sparkIntensity = Math.min(1.45, slip * 2.4 + 0.4) * (1 + this.boostLevel * 0.4);
           const blue = this.boostLevel > 0.3;
           this.tireSmoke.emitSpark(tires.rearLeft, moveVector, this.carController.driftDirection, sparkIntensity, blue);
           this.tireSmoke.emitSpark(tires.rearRight, moveVector, this.carController.driftDirection, sparkIntensity, blue);
 
-          // Deep drift also sparks lightly from front outside tire
+          // 深いドリフト時は前輪の外側からも火花を出す
           if (this.carController.isDrifting && slip > 0.22) {
             const outsideFrontTire = this.carController.driftDirection === 1 ? tires.frontRight : tires.frontLeft;
             this.tireSmoke.emitSpark(outsideFrontTire, moveVector, this.carController.driftDirection, sparkIntensity * 0.7, blue);
           }
         }
 
-        // 1b. DRIFT SMOKE: 滑っている間は白煙をもくもくと出す
         if (this.carController.isDrifting && slip > 0.08) {
           const driftSmoke = Math.min(1.6, 0.6 + slip * 3.0);
           this.tireSmoke.emitSmoke(tires.rearLeft, moveVector, driftSmoke);
           this.tireSmoke.emitSmoke(tires.rearRight, moveVector, driftSmoke);
         }
 
-        // 2. HIGH SPEED TIRE SMOKE: Emit continuous smoke when speed reaches redline gauge (>= 115 km/h)
+        // レッドライン域(115 km/h 以上)では高速走行の白煙を出し続ける
         if (speedKmH >= 115) {
           const highSpeedIntensity = Math.min(1.4, 0.4 + (speedKmH - 115) / 20);
           this.tireSmoke.emitSmoke(tires.rearLeft, moveVector, highSpeedIntensity);
@@ -1225,7 +1194,6 @@ export class DriveScene {
       }
     }
 
-    // 2. Update Camera FOV and the speed effects
     if (this.carController) {
       const windshield = this.currentCar?.windshield;
       if (windshield) windshield.visible = true;
@@ -1245,12 +1213,11 @@ export class DriveScene {
     }
     this.updateCamera(dt, realDt);
 
-    // 2b. Update tire smoke billboards with updated camera
+    // カメラ更新後の向きでビルボードを整列させる
     if (this.tireSmoke) {
       this.tireSmoke.update(dt, this.camera);
     }
 
-    // 3. Render
     if (render) this.renderScene();
   }
 }

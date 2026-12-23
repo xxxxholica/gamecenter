@@ -1,7 +1,3 @@
-// キーボード状態の共通トラッカー。
-// 押下中 / 今フレームで押された / 今フレームで離されたキーの集合を保持する。
-// ゲームごとの差分（既定動作を止めるキー、keydown/keyup/blur 時の追加処理）はオプションで渡す。
-
 export interface KeyboardTrackerOptions {
   /** keydown 時に preventDefault するキー(KeyboardEvent.code)。スクロールやブラウザ既定動作の抑止用。 */
   preventDefaultKeys?: readonly string[];
@@ -16,11 +12,9 @@ export interface KeyboardTrackerOptions {
   onBlur?: () => void;
 }
 
-/** スクロールを起こしやすい標準キー。 */
 export const SCROLL_KEYS = ['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'] as const;
 
 export class KeyboardTracker {
-  /** 押下中のキー */
   readonly down = new Set<string>();
   /** 今フレームで新規に押されたキー（trackEdges 時のみ） */
   readonly pressed = new Set<string>();

@@ -64,11 +64,10 @@ export class ResultsPrizePileManager {
   private timer: number = 0;
   private tempProjVec: THREE.Vector3 = new THREE.Vector3();
 
-  // Showcase Desk Geometry on the counter (low-cost static meshes)
   private readonly DESK_CENTER_X = 0.38;
-  private readonly DESK_WIDTH = 0.72; // X range: [0.02, 0.74]
+  private readonly DESK_WIDTH = 0.72;
   private readonly DESK_BACK_Z = 1.12;
-  private readonly DESK_FRONT_Z = 1.675; // Aligns with front edge of stall counter
+  private readonly DESK_FRONT_Z = 1.675; // 屋台カウンターの前端に合わせる
   private readonly DESK_SURFACE_Y = 0.885;
 
   constructor() {
@@ -114,7 +113,7 @@ export class ResultsPrizePileManager {
     if (this.lanternFill) this.lanternFill.intensity = on && this.fillLights ? ResultsPrizePileManager.LANTERN_INTENSITY : 0;
   }
 
-  // Get standardized weight in grams for each prize type
+  // 景品ごとの基準重量(g)
   public static getItemWeight(type: string): number {
     switch (type) {
       case 'ufo':
@@ -154,12 +153,10 @@ export class ResultsPrizePileManager {
     }
   }
 
-  // Record an item defeated during gameplay
   public recordDefeated(type: string, name: string) {
     this.defeatedItems.push({ type, name });
   }
 
-  // Get detailed breakdown of what items and how many were acquired
   public getDefeatedBreakdown(): PrizeBreakdownEntry[] {
     const map = new Map<string, PrizeBreakdownEntry>();
 
@@ -182,13 +179,11 @@ export class ResultsPrizePileManager {
     return Array.from(map.values()).sort((a, b) => b.weight - a.weight);
   }
 
-  // Reset tracking at start of new round
   public reset() {
     this.defeatedItems = [];
     this.isActive = false;
   }
 
-  // Start physics drop simulation on results screen
   public startPile(
     scene: THREE.Scene,
     prizes: PrizeEntity[],
@@ -198,23 +193,22 @@ export class ResultsPrizePileManager {
     this.isActive = true;
     this.timer = 0;
 
-    // 1・2・3. 商品台と照明を先に用意した状態で表示・点灯する(結果画面遷移時のメッシュ生成・クローン集中によるフレーム落ちを防ぐ)
+    // 事前生成済みの商品台と照明を表示・点灯し、結果画面遷移時のフレーム落ちを防ぐ
     this.prepareLights(scene);
     this.containerGroup.position.x = this.offsetX;
     if (this.deskMesh) this.deskMesh.visible = true;
     if (this.lightGroup) this.lightGroup.position.x = this.offsetX;
     this.setLights(true);
 
-    // Items list: if 0 defeated, give a small cute consolation prize
+    // 獲得0個でも演出が成立するよう参加賞ラムネを1個落とす
     const itemsToSpawn: DefeatedPrizeRecord[] =
       this.defeatedItems.length > 0
         ? [...this.defeatedItems]
         : [{ type: 'ramune', name: '参加賞ラムネ' }];
 
     const total = itemsToSpawn.length;
-    // Scale items nicely: large enough to see, compact enough to interact realistically
+    // 獲得数が多いほど縮小して台上に収まりやすくする
     const scale = total > 22 ? 0.72 : total > 12 ? 0.80 : 0.88;
-    // Stagger drop interval so items drop sequentially
     const stagger = Math.max(0.08, Math.min(0.18, 2.2 / total));
 
     this.items = [];
@@ -225,7 +219,6 @@ export class ResultsPrizePileManager {
 
       const props = this.getItemPhysicsProps(item.type, scale);
 
-      // Centered drop spawn position directly above the desk table
       const spawnX = this.DESK_CENTER_X + (Math.random() - 0.5) * (this.DESK_WIDTH * 0.48);
       const spawnZ = 1.36 + (Math.random() - 0.5) * 0.28;
       const spawnY = 2.45 + (index % 4) * 0.09 + Math.random() * 0.12;
@@ -266,7 +259,6 @@ export class ResultsPrizePileManager {
     });
   }
 
-  // Find corresponding mesh template to clone
   private findSourceMesh(
     type: string,
     prizes: PrizeEntity[],
@@ -281,7 +273,6 @@ export class ResultsPrizePileManager {
     return prizes[0]?.mesh || null;
   }
 
-  // Get physical collision radius, mass, and restitution for prize types
   private getItemPhysicsProps(type: string, scale: number) {
     switch (type) {
       case 'daruma':
@@ -311,15 +302,13 @@ export class ResultsPrizePileManager {
     }
   }
 
-  // Build lightweight static wooden display desk (漆塗り商品台 / 赤毛氈)
-  // Low rendering cost: 100% static low-poly geometry, zero canvas re-renders
+  // 描画負荷を抑えるため動的テクスチャを使わない軽量な静的メッシュで商品台を組む
   private buildDeskTable(): THREE.Group {
     const group = new THREE.Group();
 
-    const deskDepth = this.DESK_FRONT_Z - this.DESK_BACK_Z; // 0.555m
-    const deskCenterZ = (this.DESK_FRONT_Z + this.DESK_BACK_Z) * 0.5; // 1.3975m
+    const deskDepth = this.DESK_FRONT_Z - this.DESK_BACK_Z;
+    const deskCenterZ = (this.DESK_FRONT_Z + this.DESK_BACK_Z) * 0.5;
 
-    // Table top surface (Red festival felt mat / lacquer finish)
     const topGeo = new THREE.BoxGeometry(this.DESK_WIDTH, 0.02, deskDepth);
     const topMat = new THREE.MeshStandardMaterial({
       color: 0x821c1a,
@@ -332,7 +321,6 @@ export class ResultsPrizePileManager {
     topMesh.castShadow = true;
     group.add(topMesh);
 
-    // Dark polished wood material for rims
     const rimMat = new THREE.MeshStandardMaterial({
       color: 0x1f140e,
       roughness: 0.5,
@@ -342,27 +330,26 @@ export class ResultsPrizePileManager {
     const rimHeight = 0.035;
     const rimThickness = 0.020;
 
-    // Back rim (prevents items from rolling back into the stall)
+    // 景品が屋台奥へ転がり落ちないよう後縁を設ける
     const backRimGeo = new THREE.BoxGeometry(this.DESK_WIDTH, rimHeight, rimThickness);
     const backRim = new THREE.Mesh(backRimGeo, rimMat);
     backRim.position.set(this.DESK_CENTER_X, this.DESK_SURFACE_Y + rimHeight * 0.5, this.DESK_BACK_Z);
     group.add(backRim);
 
-    // Left rim (prevents items from rolling into UI card)
+    // 左右縁で景品がUIカード側へ転がり出るのを防ぐ
     const sideRimGeo = new THREE.BoxGeometry(rimThickness, rimHeight, deskDepth);
     const leftRim = new THREE.Mesh(sideRimGeo, rimMat);
     leftRim.position.set(this.DESK_CENTER_X - this.DESK_WIDTH * 0.5, this.DESK_SURFACE_Y + rimHeight * 0.5, deskCenterZ);
 
-    // Right rim
     const rightRim = new THREE.Mesh(sideRimGeo, rimMat);
     rightRim.position.set(this.DESK_CENTER_X + this.DESK_WIDTH * 0.5, this.DESK_SURFACE_Y + rimHeight * 0.5, deskCenterZ);
 
     group.add(leftRim, rightRim);
 
-    // Front low spill bevel (allows items to naturally tumble over when crowded)
+    // 手前は低い縁にして景品が溢れた際に自然にこぼれ落ちるようにする
     const frontLipGeo = new THREE.BoxGeometry(this.DESK_WIDTH, 0.010, 0.016);
     const frontLipMat = new THREE.MeshStandardMaterial({
-      color: 0xd4af37, // Subtle gold edge trim
+      color: 0xd4af37,
       roughness: 0.35,
       metalness: 0.70,
     });
@@ -373,7 +360,6 @@ export class ResultsPrizePileManager {
     return group;
   }
 
-  // Spawn festive sparkles upon landing
   private spawnImpactSparkles(pos: THREE.Vector3) {
     for (let i = 0; i < 6; i++) {
       const mat = this.sparkleMats[Math.floor(Math.random() * this.sparkleMats.length)];
@@ -398,12 +384,11 @@ export class ResultsPrizePileManager {
     }
   }
 
-  // Step physics simulation: gravity, desk collisions, inter-item collisions, and off-screen despawn
   public update(dt: number, camera?: THREE.PerspectiveCamera) {
     if (!this.isActive) return;
     this.timer += dt;
 
-    // Run multiple sub-steps per frame for stable, jitter-free rigid body physics
+    // 積み重なり時のすり抜けや振動を抑えるためサブステップ分割で更新する
     const SUBSTEPS = 4;
     const subDt = dt / SUBSTEPS;
 
@@ -413,7 +398,6 @@ export class ResultsPrizePileManager {
     const deskMaxZ = this.DESK_FRONT_Z;
 
     for (let step = 0; step < SUBSTEPS; step++) {
-      // 1. Update each item
       for (const item of this.items) {
         if (item.isDespawned) continue;
 
@@ -437,21 +421,17 @@ export class ResultsPrizePileManager {
           }
         }
 
-        // Apply Gravity
         item.vel.y -= 11.5 * subDt;
 
-        // Air damping
         item.vel.x *= Math.max(0, 1.0 - 0.30 * subDt);
         item.vel.z *= Math.max(0, 1.0 - 0.30 * subDt);
         item.angVel.multiplyScalar(Math.max(0, 1.0 - 1.1 * subDt));
 
-        // Position & Rotation Integration
         item.pos.addScaledVector(item.vel, subDt);
         item.rot.x += item.angVel.x * subDt;
         item.rot.y += item.angVel.y * subDt;
         item.rot.z += item.angVel.z * subDt;
 
-        // --- COLLISION: DESK PLATFORM SURFACE & RIMS ---
         const isOverDesk =
           item.pos.x >= deskMinX &&
           item.pos.x <= deskMaxX &&
@@ -461,7 +441,7 @@ export class ResultsPrizePileManager {
         if (isOverDesk) {
           const deskFloor = this.DESK_SURFACE_Y + item.radius;
 
-          // Rear and side wooden rim boundaries (keep items channeled towards front spill)
+          // 後・左右の縁で反射させて手前側へ溢れるように誘導する
           if (item.pos.y < this.DESK_SURFACE_Y + 0.04) {
             if (item.pos.z < deskMinZ + item.radius) {
               item.pos.z = deskMinZ + item.radius;
@@ -491,13 +471,11 @@ export class ResultsPrizePileManager {
               item.vel.y = 0;
             }
 
-            // Desk surface friction & rolling
             item.vel.x *= Math.max(0, 1.0 - 4.5 * subDt);
             item.vel.z *= Math.max(0, 1.0 - 4.5 * subDt);
             item.angVel.z = -item.vel.x / item.radius * 0.7;
             item.angVel.x = item.vel.z / item.radius * 0.7;
 
-            // Rest stabilization
             if (
               Math.abs(item.vel.y) < 0.04 &&
               Math.abs(item.vel.x) < 0.05 &&
@@ -508,9 +486,7 @@ export class ResultsPrizePileManager {
             }
           }
         } else {
-          // --- ITEM IS OUTSIDE DESK BOUNDARIES (OVERFLOW / FALLEN OFF) ---
-
-          // Spilled over the front lip: apply forward roll and tip-over momentum
+          // 手前縁を越えた瞬間に前方への転がり勢いを付けて落下を自然に見せる
           if (item.pos.z > this.DESK_FRONT_Z) {
             if (
               item.pos.y < this.DESK_SURFACE_Y + item.radius + 0.05 &&
@@ -522,16 +498,12 @@ export class ResultsPrizePileManager {
             }
           }
 
-          // Despawn check: as soon as item exits camera field of view, despawn immediately
+          // 視野外へ落ちた景品は即座に非表示・除外して負荷を抑える
           let isOutOfSight = false;
           if (camera) {
             this.tempProjVec.copy(item.pos);
             this.tempProjVec.x += this.offsetX;                    // 山の位置のずれを足して、画面の外に出たかを見る
             this.tempProjVec.project(camera);
-            // In normalized device coordinates:
-            // y < -1.10 is below the bottom screen cutoff
-            // |x| > 1.25 is beyond the left/right screen edges
-            // z > 1.0 is behind camera / far plane
             if (
               this.tempProjVec.y < -1.10 ||
               Math.abs(this.tempProjVec.x) > 1.25 ||
@@ -541,7 +513,7 @@ export class ResultsPrizePileManager {
             }
           }
 
-          // Failsafe world bounds below desk level and outside view frustum
+          // カメラ未指定時や投影外れの取りこぼしを防ぐワールド座標の安全弁
           if (
             item.pos.y < 0.58 ||
             item.pos.z > 2.25 ||
@@ -561,7 +533,6 @@ export class ResultsPrizePileManager {
         }
       }
 
-      // 2. Inter-item collisions (crowding, bumping, pushing each other off the desk)
       const activeItems = this.items.filter((it) => it.hasSpawned && !it.isDespawned);
       const n = activeItems.length;
 
@@ -583,7 +554,6 @@ export class ResultsPrizePileManager {
             const ny = dy / dist;
             const nz = dz / dist;
 
-            // Push apart proportionally by mass
             const totalMass = itemA.mass + itemB.mass;
             const ratioA = itemB.mass / totalMass;
             const ratioB = itemA.mass / totalMass;
@@ -596,7 +566,6 @@ export class ResultsPrizePileManager {
             itemB.pos.y -= ny * overlap * ratioB;
             itemB.pos.z -= nz * overlap * ratioB;
 
-            // Velocity impulse
             const rvx = itemA.vel.x - itemB.vel.x;
             const rvy = itemA.vel.y - itemB.vel.y;
             const rvz = itemA.vel.z - itemB.vel.z;
@@ -614,7 +583,6 @@ export class ResultsPrizePileManager {
               itemB.vel.y -= (imp / itemB.mass) * ny;
               itemB.vel.z -= (imp / itemB.mass) * nz;
 
-              // Tangential friction
               const friction = 0.22;
               const tx = rvx - velNormal * nx;
               const ty = rvy - velNormal * ny;
@@ -626,7 +594,6 @@ export class ResultsPrizePileManager {
               itemB.vel.y += ty * friction * subDt;
               itemB.vel.z += tz * friction * subDt;
 
-              // Angular spin kick
               itemA.angVel.x += (ny * rvz - nz * rvy) * 0.7;
               itemA.angVel.z += (nx * rvy - ny * rvx) * 0.7;
               itemB.angVel.x -= (ny * rvz - nz * rvy) * 0.7;
@@ -641,12 +608,10 @@ export class ResultsPrizePileManager {
       }
     }
 
-    // Purge despawned items from the physics simulation
     if (this.items.some((it) => it.isDespawned)) {
       this.items = this.items.filter((it) => !it.isDespawned);
     }
 
-    // Sync 3D transforms
     for (const item of this.items) {
       if (item.hasSpawned && !item.isDespawned && item.mesh) {
         item.mesh.position.copy(item.pos);
@@ -654,7 +619,6 @@ export class ResultsPrizePileManager {
       }
     }
 
-    // Update celebration sparkles
     for (let i = this.sparkles.length - 1; i >= 0; i--) {
       const p = this.sparkles[i];
       p.life += dt;
@@ -672,7 +636,6 @@ export class ResultsPrizePileManager {
     }
   }
 
-  // Cleanup all 3D meshes and lights when leaving results screen
   public cleanup(_scene: THREE.Scene) {
     this.isActive = false;
 

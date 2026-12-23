@@ -52,7 +52,7 @@ export class BillboardPool {
       side: THREE.DoubleSide,
       fog: opts.fog ?? true,
     });
-    // 粒ごとの濃さ(alpha)を、頂点→フラグメントへ渡して掛ける
+    // InstancedMesh 標準では粒ごとの alpha を持てないためシェーダに注入する
     mat.onBeforeCompile = (shader) => {
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', '#include <common>\nattribute float aAlpha;\nvarying float vAlpha;')

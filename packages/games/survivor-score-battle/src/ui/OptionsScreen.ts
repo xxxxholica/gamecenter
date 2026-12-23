@@ -18,7 +18,6 @@ export class OptionsScreen {
 
     const settings = soundManager.getSettings();
 
-    // Left/Right adjustment
     if (input.leftTap) {
       if (this.selectedIndex === 0) {
         soundManager.setBgmVolume(Math.max(0, settings.bgmVolume - 0.1));
@@ -39,7 +38,6 @@ export class OptionsScreen {
       }
     }
 
-    // Confirm action
     if (input.confirm) {
       soundManager.sfx.playMenuConfirm();
       if (this.selectedIndex === 2) {
@@ -47,7 +45,7 @@ export class OptionsScreen {
       } else if (this.selectedIndex === 3) {
         toggleFullscreen();
       } else if (this.selectedIndex === 4) {
-        return true; // Back
+        return true;
       }
     }
 
@@ -67,7 +65,6 @@ export class OptionsScreen {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
 
-    // Title
     ctx.font = "900 48px 'Hiragino Kaku Gothic StdN', 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic UI', 'Meiryo', system-ui, sans-serif";
     ctx.fillStyle = '#00f0ff';
     ctx.shadowColor = '#00f0ff';

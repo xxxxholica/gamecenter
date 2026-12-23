@@ -3,17 +3,13 @@ import { uiLayerHtml } from './uiTemplate';
 import { setupResultMenu, applyResultMenuFocus, type ResultMenuItem } from '../../../../shared/arcadeResultMenu';
 export type GameMode = 'pve' | 'pvp';
 
-/** 多人数の上部バーの1人分 */
 export interface MultiPlayer {
   name: string;
-  /** 色(CSS) */
   css: string;
-  /** 角印の文字(1P〜4P) */
   label: string;
   me: boolean;
 }
 
-/** 結果の順位表の1行 */
 export interface ResultRow {
   name: string;
   css: string;
@@ -35,7 +31,6 @@ export class UIManager {
   private multiCards: { card: HTMLElement; percent: HTMLElement; stars: HTMLElement }[] = [];
   private multiLast: { wins: number; out: boolean }[] = [];
   private p1BuchiFillEl!: HTMLElement;
-  // バトルHUD要素
   private battleHudEl!: HTMLElement;
   private p1PercentEl!: HTMLElement;
   private p2PercentEl!: HTMLElement;
@@ -52,23 +47,18 @@ export class UIManager {
   private bannerEl!: HTMLElement;
   private bannerSubEl!: HTMLElement;
 
-  // タイトル画面要素
   public currentMode: GameMode = 'pve';
 
-  // 指南画面要素
   private howToPlayModalEl!: HTMLElement;
 
-  // リザルト画面要素
   private resultModalEl!: HTMLElement;
   private resultWinnerTitleEl!: HTMLElement;
   private resultBtns: HTMLElement[] = [];
   public selectedResultIndex: number = 0;
   private rematchEnabled = true;
 
-  // バナータイマー
   private bannerTimer: any = null;
 
-  // コールバック
   public onExit: (() => void) | null = null;
   public onHowToPlayClosed: (() => void) | null = null;
   public onRematch: (() => void) | null = null;
@@ -85,10 +75,8 @@ export class UIManager {
 
     document.body.appendChild(root);
 
-    // タイトル要素
     this.howToPlayModalEl = document.getElementById('how-to-play-modal')!;
 
-    // バトルHUD要素
     this.battleHudEl = document.getElementById('battle-hud')!;
     this.p1PercentEl = document.getElementById('p1-knockback')!;
     this.p2PercentEl = document.getElementById('p2-knockback')!;
@@ -107,7 +95,6 @@ export class UIManager {
     this.bannerEl = document.getElementById('center-announcement')!;
     this.bannerSubEl = document.getElementById('banner-sub')!;
 
-    // リザルト画面要素
     this.resultModalEl = document.getElementById('match-result-modal')!;
     this.resultWinnerTitleEl = document.getElementById('result-winner-title')!;
     this.resultBtns = [
@@ -132,7 +119,6 @@ export class UIManager {
     });
   }
 
-  /** 再挑戦 / タイトルに戻る / ゲームを終了 (全ゲーム共通の縦並びメニュー)。再挑戦を隠している間は、その項目を除く。 */
   private resultMenuItems(): ResultMenuItem[] {
     const colors = ['#ffe600', '#39ff88', '#00f0ff'];
     return this.resultBtns
@@ -169,7 +155,6 @@ export class UIManager {
     else this.onExit?.();
   }
 
-  /** 結果: 「勝利/敗北」の見出しと、得点の多い順の順位表(オンライン対戦用)。me=自分の行。 */
   public showVictory(won: boolean, rows: ResultRow[]) {
     this.resultWinnerTitleEl.textContent = won ? '勝利' : '敗北';
     this.resultWinnerTitleEl.classList.toggle('win', won);
@@ -206,7 +191,7 @@ export class UIManager {
     this.resultModalEl.classList.add('show');
   }
 
-  /** CPU百人組手モードの結果画面（大見出しの撃破数＋サブ1行のみ、順位表枠や星★は出さない） */
+  /** 百人組手では順位表を出さず撃破数とサブ見出しのみ表示する */
   public showKumiteVictory(cleared: boolean, defeatedCount: number, lastEnemyName: string) {
     this.resultWinnerTitleEl.textContent = cleared ? '百人抜き達成' : `${defeatedCount}体撃破`;
     this.resultWinnerTitleEl.classList.toggle('win', cleared);
@@ -232,10 +217,6 @@ export class UIManager {
     return this.resultModalEl.classList.contains('show');
   }
 
-  /**
-   * 多人数(オンライン)の上部バーに切り替える(null で1対1の表示に戻す)。
-   * 1対1用のカードは隠し、自分の技の箱(左下)だけを残す。
-   */
   public setMultiLayout(players: MultiPlayer[] | null) {
     this.battleHudEl.classList.toggle('multi', players !== null);
     this.multiCards = [];
@@ -265,7 +246,6 @@ export class UIManager {
     }
   }
 
-  /** 多人数の上部バーの更新(ダメージ%・得点・脱落)。 */
   public updateMulti(rows: { damage: number; wins: number; out: boolean }[]) {
     rows.forEach((r, i) => {
       const c = this.multiCards[i];
@@ -283,7 +263,6 @@ export class UIManager {
     });
   }
 
-  /** 対戦モードに合わせて西方(2P/CPU)の表示を切り替える */
   public setMode(mode: GameMode) {
     this.currentMode = mode;
     this.lastWins[0] = -1;
@@ -335,11 +314,10 @@ export class UIManager {
     p1GrabCdRatio: number,
     p1HariteGauge: number,
   ) {
-    // 吹き飛び蓄積率（パーセント数値 ＆ ゲージ ＆ ダイナミックグロー）
     this.updateDamageStyle(this.p1PercentEl, p1Percent);
     this.updateDamageStyle(this.p2PercentEl, p2Percent);
 
-    // 白星・黒星マーク、または百人組手の残り体数（勝ち数が変わったときだけ描き直す）
+    // 勝ち数が変わったときだけ DOM を更新する
     if (p1Wins !== this.lastWins[0]) {
       this.lastWins[0] = p1Wins;
       if (this.currentMode === 'pve') {
@@ -353,27 +331,19 @@ export class UIManager {
       this.p2WinsEl.innerHTML = this.renderWinMarks(p2Wins);
     }
 
-    // チャージバー（ぶちかましタメ）
     setWidth(this.p1ChargeBar, `${Math.min(100, p1Charge * 100)}%`);
 
-    // ぶちかましのクールタイム表示
     this.updateSkillBox(this.p1BuchiCdEl, this.p1BuchiFillEl, p1BuchiCdRatio);
 
-    // 張り手ゲージ(当て続けると赤が溜まる。満タンの間は枠が脈打つ)
     setWidth(this.p1HariteBar, `${Math.min(100, p1HariteGauge * 100)}%`);
     this.p1HariteBox.classList.toggle('gauge-full', p1HariteGauge >= 1);
 
-    // つかみのクールタイム表示
     this.updateSkillBox(this.p1GrabCdEl, this.p1GrabFillEl, p1GrabCdRatio);
   }
 
-  /**
-   * 吹き飛び蓄積率のスタイリング（スマブラ風ダイナミックカラー＆グロー）
-   */
   private updateDamageStyle(el: HTMLElement, percent: number) {
     setText(el, Math.floor(percent).toString());
 
-    // バーは使わず、蓄積率の数字そのものの色で危険度を表す
     const level = percent < 35 ? 0 : percent < 70 ? 1 : percent < 110 ? 2 : 3;
     if (this.damageLevels.get(el) === level) return;
     this.damageLevels.set(el, level);
@@ -391,7 +361,6 @@ export class UIManager {
     setWidth(fillEl, `${Math.round((1 - Math.min(1, Math.max(0, remainingRatio))) * 100)}%`);
   }
 
-  /** 対戦中の星取り: 勝ちは白い丸、まだの取組は薄い輪 */
   private renderWinMarks(wins: number): string {
     let s = '';
     for (let i = 0; i < 2; i++) {
@@ -410,9 +379,9 @@ export class UIManager {
     main.textContent = mainText;
     this.bannerSubEl.textContent = subText;
 
-    // アニメーション再トリガー（一旦showを消してreflow後に付与）
+    // CSS アニメーションを再発火させるため reflow を挟んでクラスを付け直す
     this.bannerEl.classList.remove('show');
-    void this.bannerEl.offsetWidth; // force DOM reflow
+    void this.bannerEl.offsetWidth;
     this.bannerEl.classList.add('show');
 
     if (durationMs > 0) {

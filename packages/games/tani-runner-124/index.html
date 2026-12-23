@@ -9,32 +9,25 @@
   <link rel="stylesheet" href="/src/style.css" />
 </head>
 <body>
-  <!-- 3D Canvas -->
   <div id="game-container">
     <canvas id="webgl-canvas"></canvas>
   </div>
 
-  <!-- CRT Scanline Overlay -->
   <div class="crt-overlay"></div>
 
-  <!-- In-Game Minimal HUD -->
   <div id="hud" class="hud-container" style="display: none;">
-    <!-- Top HUD Bar -->
     <div class="hud-top-bar">
-      <!-- 画面中央上: 「単位」 ＋ 数字 -->
       <div class="hud-center-box" id="hud-credits-box">
         <span class="hud-center-label">単位</span>
         <span id="tani-counter" class="hud-center-num">4</span>
       </div>
     </div>
 
-    <!-- ラウンド開始・ステージ突破バナー -->
     <div id="round-intro-banner" class="round-intro-banner hidden">
       <div id="round-intro-headline" class="intro-headline">小学校を卒業せよ</div>
       <div id="round-intro-sub" class="intro-sub hidden"></div>
     </div>
 
-    <!-- 最後のジャンプ: ゲージの緑の帯でボタンを押すほど遠くへ飛ぶ -->
     <div id="launch-timing" class="launch-timing hidden">
       <div class="launch-timing-label">タイミングよくジャンプ</div>
       <div class="launch-timing-bar">
@@ -44,14 +37,12 @@
       <div id="launch-timing-result" class="launch-timing-result"></div>
     </div>
 
-    <!-- ボーナス測定中倍率HUD (画面中央上部) -->
     <div id="bonus-multiplier-hud" class="bonus-multiplier-hud hidden">
       <div id="bonus-current-mult" class="bonus-mult-text">×1.0</div>
       <div id="bonus-hint" class="bonus-hint"></div>
     </div>
   </div>
 
-  <!-- Fail Screen (留年) -->
   <div id="fail-screen" class="overlay-screen hidden">
     <div class="arcade-card result-card fail-card">
       <div class="result-stage">
@@ -72,7 +63,6 @@
     </div>
   </div>
 
-  <!-- Clear Screen (卒業) -->
   <div id="success-screen" class="overlay-screen hidden">
     <div class="arcade-card result-card success-card">
       <div class="result-stage">

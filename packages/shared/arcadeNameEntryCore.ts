@@ -1,14 +1,11 @@
-// アーケード用 カタカナ5文字ネームエントリー バーチャルキーボード・入力エンジン
-// アケコンのレバー（2次元グリッド移動）＋ボタン操作、キーボード、マウス/タッチに完全対応
+// カタカナ5文字ネームエントリーの入力状態管理(アケコン・キーボード・マウス/タッチ対応)
 
 import { readPad } from './arcadePad';
 
 export const MAX_NAME_LENGTH = 5;
 
-// キーボードグリッド構造: 10列 × 7行
-// 行0〜4: カタカナ五十音＋記号・空白 (10列)
-// 行5: 機能キー (4キー: 濁点, 半濁点, 小文字, 一字削除)
-// 行6: フッターの登録ボタン (1つ)。最初のカーソルはここ(何も入力しなければ匿名で登録される)
+// 10列×7行のグリッド(行0〜4: 仮名/記号, 行5: 機能キー4つ, 行6: 登録ボタン)
+// 初期カーソルは行6に置き、無入力のまま確定すると匿名登録になる
 export const ACTION_ROW = 5;
 export const FOOTER_ROW = 6;
 export const KEYBOARD_GRID: string[][] = [
@@ -32,7 +29,6 @@ export const ACTION_KEYS: ActionKeyDef[] = [
   { id: 'backspace', label: '⌫', subLabel: '１字消去' },
 ];
 
-/** 行ごとの列数 */
 const ROW_COLS = [10, 10, 10, 10, 10, ACTION_KEYS.length, 1];
 
 // 濁点変換マップ (相互トグル)
@@ -84,7 +80,7 @@ const SMALL_MAP: Record<string, string> = {
 };
 
 export interface NameEntryState {
-  name: string;             // 現在入力された名前 (最大5文字)
+  name: string;
   cursorRow: number;        // キーボード行 0〜6
   cursorCol: number;        // キーボード列 (行0〜4は0〜9, 行5は0〜3, 行6は0)
   timeRemaining: number;    // 残り時間 (秒)
@@ -113,8 +109,6 @@ export class ArcadeNameEntryCore {
   private isDestroyed = false;
   private armedAt = 0;
   private timeLimitSec = 60;
-
-  // アケコン・レバー入力リピート制御
   private holdDirection: 'up' | 'down' | 'left' | 'right' | null = null;
   private nextRepeatTime = 0;
   private prevButtonStates: boolean[] = [];
@@ -124,7 +118,6 @@ export class ArcadeNameEntryCore {
     this.armedAt = performance.now() + (options.armDelayMs ?? 0);
     this.timeLimitSec = options.timeLimitSec ?? 60;
 
-    // 初期ネーム
     const initName = (options.initialName ?? '').trim().slice(0, MAX_NAME_LENGTH);
 
     this.state = {
@@ -156,7 +149,6 @@ export class ArcadeNameEntryCore {
     this.callbacks.onConfirm(finalName);
   }
 
-  // 1文字追加
   public appendChar(char: string): void {
     if (this.state.name.length >= MAX_NAME_LENGTH) return;
     this.state.name += char;
@@ -168,7 +160,6 @@ export class ArcadeNameEntryCore {
     this.callbacks.onChange(this.state);
   }
 
-  // 末尾1文字削除
   public backspace(): void {
     this.touch();
     if (this.state.name.length > 0) {
@@ -177,7 +168,6 @@ export class ArcadeNameEntryCore {
     }
   }
 
-  // 濁点トグル
   public toggleDakuten(): void {
     if (this.state.name.length === 0) return;
     const lastChar = this.state.name.slice(-1);
@@ -188,7 +178,6 @@ export class ArcadeNameEntryCore {
     }
   }
 
-  // 半濁点トグル
   public toggleHandakuten(): void {
     if (this.state.name.length === 0) return;
     const lastChar = this.state.name.slice(-1);
@@ -199,7 +188,6 @@ export class ArcadeNameEntryCore {
     }
   }
 
-  // 小文字トグル
   public toggleSmall(): void {
     if (this.state.name.length === 0) return;
     const lastChar = this.state.name.slice(-1);
@@ -210,7 +198,6 @@ export class ArcadeNameEntryCore {
     }
   }
 
-  // 指定キーの実行（クリックや決定ボタン押下時）
   public triggerKey(row: number, col: number): void {
     if (this.state.isConfirmed || this.isDestroyed) return;
     this.touch();
@@ -242,7 +229,6 @@ export class ArcadeNameEntryCore {
     }
   }
 
-  // 現在カーソル位置のキーを実行
   public triggerCurrent(): void {
     this.triggerKey(this.state.cursorRow, this.state.cursorCol);
   }
@@ -320,7 +306,6 @@ export class ArcadeNameEntryCore {
       e.preventDefault();
       if (!this.isArmed()) return;
       if (e.ctrlKey || e.metaKey) {
-        // Ctrl+Enter: 即確定
         this.confirm();
       } else {
         this.triggerCurrent();
@@ -341,17 +326,13 @@ export class ArcadeNameEntryCore {
 
       const pad = readPad();
 
-      // 方向入力
       let activeDir: 'up' | 'down' | 'left' | 'right' | null = null;
       if (pad.up) activeDir = 'up';
       else if (pad.down) activeDir = 'down';
       else if (pad.left) activeDir = 'left';
       else if (pad.right) activeDir = 'right';
 
-      // ボタンエッジ検出
-      // ボタン0 (A) または ボタン2 (X) または ボタン3 (Y): 現在キー実行
-      // ボタン1 (B): 1文字削除ショートカット
-      // ボタン9 (START): 即確定ショートカット
+      // ボタン割り当て: 0(A)/2(X)/3(Y)=実行, 1(B)=1字消去, 9(START)=即確定
       const btn0 = !!pad.buttons[0];
       const btn1 = !!pad.buttons[1];
       const btn2 = !!pad.buttons[2];
@@ -364,35 +345,30 @@ export class ArcadeNameEntryCore {
       const prev3 = !!this.prevButtonStates[3];
       const prev9 = !!this.prevButtonStates[9];
 
-      // A / X / Y ボタン押下（エッジ）
       if (((btn0 && !prev0) || (btn2 && !prev2) || (btn3 && !prev3)) && this.isArmed()) {
         this.triggerCurrent();
       }
 
-      // B ボタン押下（エッジ）: 1文字消去
       if (btn1 && !prev1) {
         this.backspace();
       }
 
-      // START ボタン押下（エッジ）: 決定
       if (btn9 && !prev9 && this.isArmed()) {
         this.confirm();
       }
 
       this.prevButtonStates = [...pad.buttons];
 
-      // レバー方向の処理（チョン倒し ＋ 長倒しオートリピート）
+      // レバー長押しオートリピート(初回240ms、以降110ms間隔)
       if (activeDir !== this.holdDirection) {
         this.holdDirection = activeDir;
         if (activeDir) {
           this.moveCursor(activeDir);
-          // 初回リピートまでの待ち時間: 240ms
           this.nextRepeatTime = now + 240;
         }
       } else if (activeDir) {
         if (now >= this.nextRepeatTime) {
           this.moveCursor(activeDir);
-          // リピート間隔: 110ms
           this.nextRepeatTime = now + 110;
         }
       }

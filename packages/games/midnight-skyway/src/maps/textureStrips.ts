@@ -33,12 +33,11 @@ export function usesStripUpload(r: THREE.WebGLRenderer): boolean {
   return !/ANGLE Metal Renderer/i.test(String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER)));
 }
 
-/** 実際に転送するテクスチャの大きさ。縮めるのは Firefox だけ(textureStripsCore.ts の STRIP_MAX_SIDE)、ほかは元の大きさのまま。 */
+// 解像度縮小は Firefox のみ（画質低下を他ブラウザへ広げない）
 function targetSize(w: number, h: number): { w: number; h: number; down: number } {
   return IS_FIREFOX ? stripTargetSize(w, h) : { w, h, down: 1 };
 }
 
-// ---- 確保済みテクスチャの使い回し(プール) ----
 // 計測(Firefox): 帯が遅い(約 20ms)のは、確保した直後の最初の1帯(k=0)だけ。Firefox は、確保しただけのテクスチャへ初めて書くときに、
 // テクスチャ全体(4096² で約 85MB)をゼロで埋める(警告 "incurring lazy initialization")。2帯目以降は 2ms 前後。
 // 確保・初期化は、読み込み中(見えない間)に先に済ませたテクスチャを、チャンクが解放されるたびに返して、次のチャンクで使い回す。
@@ -72,7 +71,7 @@ function stripKey(tex: THREE.Texture, w: number, h: number): string {
   return [w, h, tex.format, tex.type, tex.colorSpace, tex.wrapS, tex.wrapT, tex.minFilter, tex.magFilter, tex.anisotropy, tex.generateMipmaps ? 1 : 0].join('|');
 }
 
-/** 読み込み中に見た、大きなテクスチャの設定を覚えておく(あとで、同じ設定のテクスチャを先に確保するため)。 */
+/** 事前確保プール用に大きなテクスチャの設定だけを記録する */
 export function rememberStripTemplate(tex: THREE.Texture): void {
   const img = tex.image as PlainImage | null;
   if (!img || !(img.width >= STRIP_MIN_WIDTH)) return;
@@ -88,7 +87,6 @@ export function rememberStripTemplate(tex: THREE.Texture): void {
   templates.set(key, { tex: like, w: target.w, h: target.h, count: 1 });
 }
 
-/** プールから確保済みのテクスチャを1つ取り出す(なければ null)。 */
 function takeFree(key: string): THREE.DataTexture | null {
   const t = freeTextures.get(key)?.pop() ?? null;
   if (t) t.userData.inPool = false;
@@ -132,7 +130,7 @@ export function* prewarmStripPool(r: THREE.WebGLRenderer, perKey = 2): Generator
   }
 }
 
-/** チャンクの解放で、テクスチャを返す。プール対象(uploadInStrips で作ったもの)なら、捨てずに取っておく。捨てたときだけ false。 */
+/** プール対象のテクスチャを返却する（破棄が必要な場合は false） */
 export function releaseStripTexture(tex: THREE.Texture): boolean {
   const key = tex.userData?.stripKey as string | undefined;
   if (!key) return false;
@@ -176,7 +174,6 @@ export function decodeWithImageElement(loader: GLTFLoader): void {
   });
 }
 
-// ---- Safari: 画像の展開を Worker で ----
 let decodeWorker: Worker | null | undefined;
 let decodeSeq = 0;
 const decodeWaiters = new Map<number, { resolve: (b: ImageBitmap) => void; reject: (e: unknown) => void }>();
@@ -264,7 +261,6 @@ export function* uploadInStrips(
   const SRC_W = img.width, SRC_H = img.height;
   const { w: W, h: H, down } = targetSize(SRC_W, SRC_H);
 
-  // 1) 空のテクスチャを確保する(転送はしない)。素材が参照している設定を、そのまま引き継ぐ。プールに初期化済みのものがあれば、それを使う
   const key = stripKey(tex, W, H);
   let dst = takeFree(key);
   if (dst) {
@@ -274,7 +270,6 @@ export function* uploadInStrips(
   }
   yield;
 
-  // 2) 帯ごとに、キャンバスへ写して転送する
   const { canvas, ctx, tex: strip } = sharedStrip(W);
   strip.format = tex.format as THREE.PixelFormat; strip.type = tex.type;
   const pos = new THREE.Vector2();
@@ -289,7 +284,6 @@ export function* uploadInStrips(
     if (k < ranges.length - 1) yield;
   }
 
-  // 3) 素材のテクスチャを差し替え、元のテクスチャ(転送していない)を捨てる
   dst.needsUpdate = false;
   for (const m of users) { if (m.map === tex) m.map = dst; }
   tex.dispose();

@@ -1,8 +1,6 @@
-// 「固定 > 多数決 > 抽選」の決定ルール。主催者が固定していればそれ、していなければ参加者の希望の最多(同数はその中から抽選)、
-// 希望が1つもなければ全体から抽選。skyway のコース、えんにち射的のモードで共通。
+// 固定 > 多数決(同数は抽選) > 全体抽選 の共通決定ルール
 export const RANDOM = 'random';
 
-/** 希望の集計(選択肢 → 人数)。null(希望なし)は数えない。 */
 export function tally(choices: (string | null | undefined)[]): Record<string, number> {
   const v: Record<string, number> = {};
   for (const c of choices) if (c) v[c] = (v[c] ?? 0) + 1;

@@ -1,10 +1,8 @@
 import * as THREE from 'three';
 import { untrackedRandom as rand } from '../../../../shared/arcadeReplay';
 
-/** 砕けた旗の破片が消えるまで(秒) */
 const SHARD_LIFE = 2.6;
 
-/** Black and white chequered texture (crisp squares), `cols` x `rows` cells. */
 function chequer(cols: number, rows: number): THREE.CanvasTexture {
   const cell = 32, c = document.createElement('canvas');
   c.width = cols * cell;
@@ -21,7 +19,6 @@ function chequer(cols: number, rows: number): THREE.CanvasTexture {
   return t;
 }
 
-/** "No entry" board: hazard stripes above and below a red panel with 立入禁止. */
 function noEntry(aspect: number): THREE.CanvasTexture {
   const w = 1024, h = Math.round(w / aspect), c = document.createElement('canvas');
   c.width = w;
@@ -64,13 +61,7 @@ function noEntry(aspect: number): THREE.CanvasTexture {
   return t;
 }
 
-/**
- * Goal gate drawn as a hologram: a chequered flag hung across the whole road (deck to top bar), two light posts, a top bar and a
- * chequered strip on the deck. The flag ripples a little. It fades in / out (setVisible) so it is not there at the start.
- * The flag is single-sided. Seen from behind (the far side of the gate, where the car cannot cross back) there is a solid
- * "no entry" board instead; it and the frame are always there, only the flag and the strip fade in.
- * At the goal the flag shatters (burst): one shard per chequer cell flies off along the car's way and shrinks away.
- */
+/** ゴールゲートのホログラム。片面の旗の背面に逆走止め看板を配置し、ゴール時は破片に砕ける */
 export class GoalHologram {
   public readonly group = new THREE.Group();
   private readonly mats: { mat: THREE.Material & { opacity: number }; base: number; flicker: boolean; fade: boolean }[] = [];
@@ -83,23 +74,19 @@ export class GoalHologram {
   private alpha = 0;
   private target = 0;
   private t = 0;
-  /** 旗の破片: マスごとに1枚。出ていない間は大きさ0で置いておく(シェーダは最初から用意される) */
+  // 非表示時もスケール0で配置し、ゴール時のシェーダ初回コンパイルを防ぐ
   private readonly shards: THREE.InstancedMesh;
   private readonly shardState: { home: THREE.Vector3; p: THREE.Vector3; v: THREE.Vector3; rot: THREE.Euler; spin: THREE.Vector3 }[] = [];
   private shardAge = -1;
   private readonly dummy = new THREE.Object3D();
 
-  /**
-   * @param pos     centre of the road at the gate
-   * @param heading direction of travel (radians, atan2(dx, dz)) at the gate
-   * @param width   deck width
-   */
+  /** heading は進行方向ラジアン atan2(dx, dz) */
   constructor(pos: THREE.Vector3, heading: number, width: number) {
-    const H = 7;                                             // height of the gate
+    const H = 7;
     const make = <T extends THREE.Material & { opacity: number }>(m: T, base: number, flicker = true, fade = true): T => { m.opacity = fade ? 0 : base; this.mats.push({ mat: m, base, flicker, fade }); return m; };
     const glow = (color: number): THREE.MeshBasicMaterial => make(new THREE.MeshBasicMaterial({ color, transparent: true, fog: false, blending: THREE.AdditiveBlending, depthWrite: false }), 0.9, false, false);
 
-    // the flag: one square per metre, an even number of columns across the deck
+    // 1m四方の市松模様を左右対称にするため偶数列にする
     const cols = Math.max(2, 2 * Math.round(width / 2)), rows = Math.round(H);
     const flagTex = chequer(cols, rows);
     this.textures.push(flagTex);
@@ -107,7 +94,7 @@ export class GoalHologram {
     this.flagRest = (this.flagGeo.attributes.position.array as Float32Array).slice();
     const flag = this.flag = new THREE.Mesh(this.flagGeo, make(new THREE.MeshBasicMaterial({ map: flagTex, transparent: true, fog: false, depthWrite: false, side: THREE.FrontSide }), 0.62, false));
     flag.position.set(0, H / 2 + 0.1, 0);
-    flag.rotation.y = Math.PI;                               // PlaneGeometry faces +Z; the oncoming cars come from -Z (local)
+    flag.rotation.y = Math.PI; // PlaneGeometry は +Z 向きのため、-Z 側から進入する車へ向けて反転する
 
     const post = new THREE.BoxGeometry(0.4, H + 0.4, 0.4);
     for (const sx of [-1, 1]) {
@@ -124,14 +111,13 @@ export class GoalHologram {
     strip.rotation.x = -Math.PI / 2;
     strip.position.set(0, 0.05, 0);
 
-    // far side: solid no-entry board, a little behind the flag's ripple
+    // 旗の波打ちと干渉しないよう少し奥（+0.6m）に逆走止め看板を置く
     const boardTex = noEntry(width / H);
     this.textures.push(boardTex);
     const board = this.board = new THREE.Mesh(new THREE.PlaneGeometry(width, H), make(new THREE.MeshBasicMaterial({ map: boardTex, transparent: true, fog: false, side: THREE.FrontSide }), 0.92, false, false));
     board.position.set(0, H / 2 + 0.1, 0.6);
     this.group.add(flag, bar, strip, board);
 
-    // shards: the flag's cells, white and black
     const cellW = width / cols, cellH = H / rows;
     this.shards = new THREE.InstancedMesh(
       new THREE.PlaneGeometry(cellW * 0.92, cellH * 0.92),
@@ -152,22 +138,21 @@ export class GoalHologram {
     this.group.add(this.shards);
 
     this.group.position.copy(pos);
-    this.group.rotation.y = heading;                          // local +Z = direction of travel
+    this.group.rotation.y = heading; // ローカル +Z を進行方向とする
   }
 
   public setVisible(on: boolean): void {
     this.target = on ? 1 : 0;
   }
 
-  /** レースの準備: 砕けた旗の破片を片付け、逆走止めの看板を戻す */
   public reset(): void {
     this.hideShards();
     this.board.visible = true;
   }
 
-  /** ゴール: 旗が砕けて、車の進む向きへ飛び散る。carVel は車の速度(m/s、ワールド) */
+  /** 旗を破片に砕く。carVel はワールド速度（m/s） */
   public burst(carVel: THREE.Vector3): void {
-    const local = carVel.clone().applyAxisAngle(THREE.Object3D.DEFAULT_UP, -this.group.rotation.y);   // ゲートの向き(+Z が進行方向)へ
+    const local = carVel.clone().applyAxisAngle(THREE.Object3D.DEFAULT_UP, -this.group.rotation.y); // ゲート座標系（+Z が進行方向）へ変換
     for (const s of this.shardState) {
       s.p.copy(s.home);
       // 前へは控えめに(ゴールのカメラはゲートの少し先にいる。破片が画面を覆わないよう)、上と横へ大きく散る
@@ -180,9 +165,9 @@ export class GoalHologram {
       s.spin.set((rand() - 0.5) * 12, (rand() - 0.5) * 12, (rand() - 0.5) * 12);
     }
     this.shardAge = 0;
-    this.alpha = 0;                                          // 旗はその瞬間に消える(破片に変わる)
+    this.alpha = 0;
     this.flag.visible = this.strip.visible = false;
-    this.board.visible = false;                              // 逆走止めの「立入禁止」も、レースが終われば要らない(ウィニングランの画に映り込む)
+    this.board.visible = false; // ウィニングランの画に映り込まないよう逆走止め看板も消す
   }
 
   private hideShards(): void {
@@ -199,7 +184,7 @@ export class GoalHologram {
     const shrink = Math.min(1, Math.max(0, (SHARD_LIFE - this.shardAge) / (SHARD_LIFE * 0.45)));
     this.shardState.forEach((s, k) => {
       s.v.y -= 9.8 * dt;
-      s.v.multiplyScalar(Math.exp(-0.6 * dt));               // 空気の抵抗: ひらひらと遅くなる
+      s.v.multiplyScalar(Math.exp(-0.6 * dt));
       s.p.addScaledVector(s.v, dt);
       s.rot.x += s.spin.x * dt; s.rot.y += s.spin.y * dt; s.rot.z += s.spin.z * dt;
       this.dummy.position.copy(s.p);
@@ -220,7 +205,7 @@ export class GoalHologram {
     if (!shown) return;
     const flicker = 0.9 + 0.1 * Math.sin(this.t * 9) * Math.sin(this.t * 3.7);
     for (const { mat, base, flicker: f, fade } of this.mats) if (fade) mat.opacity = base * this.alpha * (f ? flicker : 1);
-    // ripple the flag along its width (more towards the middle of the road, fixed at the posts)
+    // 支柱側を固定し中央ほど大きく波打たせる
     const pos = this.flagGeo.attributes.position, rest = this.flagRest, halfW = Math.abs(rest[0]) || 1;
     for (let i = 0; i < pos.count; i++) {
       const x = rest[i * 3], y = rest[i * 3 + 1];

@@ -34,14 +34,12 @@ const scene = (inner: string): string =>
   + dashes()
   + inner + `</svg>`;
 
-/** オフライン走行: ひとりで走る */
 export const CAR = scene(
   `<g stroke="#fff" stroke-linecap="round" opacity=".5" stroke-width="1.6"><path d="M44 62L62 74M32 80L50 90M196 62L178 74M208 80L190 90"/></g>`
   + car(120, 105, 1, '#e8eef8', CYAN)
   + `<g transform="translate(206 28)" fill="none" stroke="${CYAN}" stroke-width="2" style="filter:drop-shadow(0 0 3px ${CYAN})"><circle cx="0" cy="3" r="9"/><path d="M0 3V-3M0 3L5 6M-3 -9H3"/></g>`,
 );
 
-/** オンライン対戦: 2台が並んで競う */
 export const VS = scene(
   car(80, 105, 0.9, '#2b7fff', CYAN) + car(160, 94, 0.66, '#ff3d8b', MAGENTA)
   + `<g style="filter:drop-shadow(0 0 6px ${CYAN})"><text x="120" y="44" text-anchor="middle" fill="#fff" font-size="26" font-family="Arial" font-weight="900" font-style="italic" stroke="${CYAN}" stroke-width="1">VS</text></g>`

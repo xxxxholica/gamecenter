@@ -21,7 +21,6 @@ export class ArcadeInput {
   public aimX: number = 0;
   public aimY: number = 0;
 
-  // Keyboard
   private keyboard = new KeyboardTracker({
     preventDefaultKeys: SCROLL_KEYS,
     trackEdges: true,
@@ -36,13 +35,11 @@ export class ArcadeInput {
   private prevStartKey: boolean = false;
   private prevCancelKey: boolean = false;
 
-  // Gamepad
   private prevPadNormal: boolean = false;
   private prevPadExplosive: boolean = false;
   private prevPadStart: boolean = false;
   private prevPadCancel: boolean = false;
 
-  // Mouse
   private mouseLeftPressed: boolean = false;
   private mouseRightPressed: boolean = false;
   private mouseLeftJustPressed: boolean = false;
@@ -50,7 +47,6 @@ export class ArcadeInput {
   private prevMouseLeft: boolean = false;
   private prevMouseRight: boolean = false;
 
-  // Touch
   private touchJustTapped: boolean = false;
 
   // アケコン(十字キー・スティック)の照準。レバーは倒すか倒さないかなので、最高速のままだと細かく狙えない。
@@ -60,9 +56,8 @@ export class ArcadeInput {
   private readonly PAD_RAMP_SEC = 0.5;      // 倒し始めから最高速になるまで
   private padHoldSec = 0;
 
-  // Rapid fire timer for continuous barrage
   private rapidFireTimer: number = 0;
-  readonly RAPID_INTERVAL = 0.14; // ~7 shots per second when held
+  readonly RAPID_INTERVAL = 0.14; // 長押し連射の間隔(約7発/秒)
 
   private menuNav = new MenuNav();
 
@@ -120,7 +115,7 @@ export class ArcadeInput {
       }
     });
 
-    // Disable default browser context menu on right-click so right-click is 100% responsive explosive shot
+    // 右クリックを爆発弾の発射に使うためコンテキストメニューを無効化
     window.addEventListener('contextmenu', (e) => {
       e.preventDefault();
     });
@@ -169,7 +164,6 @@ export class ArcadeInput {
     let padNavX = 0;
     let padNavY = 0;
 
-    // 1. Keyboard Aim
     const isW = this.keyboard.isDown('KeyW') || this.keyboard.isDown('ArrowUp');
     const isS = this.keyboard.isDown('KeyS') || this.keyboard.isDown('ArrowDown');
     const isA = this.keyboard.isDown('KeyA') || this.keyboard.isDown('ArrowLeft');
@@ -180,7 +174,6 @@ export class ArcadeInput {
     if (isA) { rawMoveX -= 1.0; hasAnyInput = true; }
     if (isD) { rawMoveX += 1.0; hasAnyInput = true; }
 
-    // Normal fire: Space, Z, Enter
     const isKeyNormal = this.keyboard.isDown('Space') || this.keyboard.isDown('KeyZ') || this.keyboard.isDown('Enter');
     const keyNormalJustPressed =
       this.keyboard.pressed.has('Space') || this.keyboard.pressed.has('KeyZ') || this.keyboard.pressed.has('Enter');
@@ -189,7 +182,7 @@ export class ArcadeInput {
       hasAnyInput = true;
     }
 
-    // Explosive fire: X, E, Shift (KeyF is reserved for fullscreen toggle)
+    // KeyF は全画面切替に予約されているため爆発弾には割り当てない
     const isKeyExplosive =
       this.keyboard.isDown('KeyX') || this.keyboard.isDown('KeyE') || this.keyboard.isDown('ShiftLeft') || this.keyboard.isDown('ShiftRight');
     const keyExplosiveJustPressed =
@@ -198,7 +191,6 @@ export class ArcadeInput {
       hasAnyInput = true;
     }
 
-    // 2. Gamepad API
     const gamepads = readGamepads();
     for (let i = 0; i < gamepads.length; i++) {
       const pad = gamepads[i];
@@ -219,7 +211,6 @@ export class ArcadeInput {
         hasAnyInput = true;
       }
 
-      // D-Pad
       if (pad.buttons[12]?.pressed) { padMoveY += 1.0; hasAnyInput = true; }
       if (pad.buttons[13]?.pressed) { padMoveY -= 1.0; hasAnyInput = true; }
       if (pad.buttons[14]?.pressed) { padMoveX -= 1.0; hasAnyInput = true; }
@@ -229,7 +220,7 @@ export class ArcadeInput {
       if (pad.buttons[14]?.pressed) padNavX = -1;
       if (pad.buttons[15]?.pressed) padNavX = 1;
 
-      // Button 0 (A/Cross): Normal Shoot & Start
+      // ボタン0(A/×): 通常弾・決定
       if (pad.buttons[0]?.pressed) {
         normalPressed = true;
         padNormalPressed = true;
@@ -237,7 +228,7 @@ export class ArcadeInput {
         hasAnyInput = true;
       }
 
-      // Button 1 (B/Circle), Button 2 (X/Square), Button 7 (RT): Explosive Shoot
+      // ボタン1(B/○)・2(X/□)・7(RT): 爆発弾(ボタン1はキャンセル兼用)
       if (pad.buttons[1]?.pressed || pad.buttons[2]?.pressed || pad.buttons[7]?.pressed) {
         padExplosivePressed = true;
         hasAnyInput = true;
@@ -253,7 +244,6 @@ export class ArcadeInput {
 
     this.menuNav.updatePad(padNavX, padNavY);
 
-    // 3. Mouse / Touch
     if (this.mouseLeftPressed || this.mouseLeftJustPressed || this.touchJustTapped) {
       normalPressed = true;
       hasAnyInput = true;
@@ -266,7 +256,6 @@ export class ArcadeInput {
       this.lastInputTime = performance.now();
     }
 
-    // アケコンの倒し続けた時間(離したら最初から)
     padMoveX = Math.max(-1, Math.min(1, padMoveX));
     padMoveY = Math.max(-1, Math.min(1, padMoveY));
     const padActive = Math.abs(padMoveX) > 0.01 || Math.abs(padMoveY) > 0.01;
@@ -274,7 +263,6 @@ export class ArcadeInput {
     const padRamp = this.PAD_SPEED_START + (1 - this.PAD_SPEED_START) * Math.min(1, this.padHoldSec / this.PAD_RAMP_SEC);
     const padSpeed = this.PAD_SPEED_MAX * padRamp;
 
-    // Apply movement
     if (Math.abs(rawMoveX) > 0.01 || Math.abs(rawMoveY) > 0.01 || padActive) {
       const speed = 1.6;
       this.aimX += (rawMoveX * speed + padMoveX * padSpeed) * dt;
@@ -283,7 +271,7 @@ export class ArcadeInput {
       this.aimY = Math.max(-0.95, Math.min(0.95, this.aimY));
     }
 
-    // Edge triggers (keyboard, gamepad, and mouse tracked independently so one never blocks another)
+    // 入力元ごとにエッジ判定を独立させ、他デバイスの押下が入力を遮らないようにする
     const normalInitialPress =
       keyNormalJustPressed ||
       (isKeyNormal && !this.prevNormalKey) ||
@@ -292,7 +280,6 @@ export class ArcadeInput {
       (this.mouseLeftPressed && !this.prevMouseLeft) ||
       this.touchJustTapped;
 
-    // Rapid fire auto-repeat when held
     let shootNormalJustPressed = false;
     if (normalPressed) {
       if (normalInitialPress) {

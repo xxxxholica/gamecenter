@@ -62,7 +62,6 @@ class ArcadeCorkShooter {
   private camera!: THREE.PerspectiveCamera;
   private renderer!: THREE.WebGLRenderer;
 
-  // Subsystems
   private stall!: FestivalStall;
   private gun!: CorkRifle;
   private corkSystem!: CorkSystem;
@@ -72,9 +71,7 @@ class ArcadeCorkShooter {
   private prizes: PrizeEntity[] = [];
   private prizePileManager = new ResultsPrizePileManager();
 
-  // Game state
   private state: GameState = 'title';
-  /** ポーズ(Backspace / SELECT): 的当ての最中に止めて、やり直せる */
   private readonly pause = new ArcadePause({
     accent: '#ff4d4f',
     isPlaying: () => this.state === 'playing' && !isPreview,
@@ -130,19 +127,15 @@ class ArcadeCorkShooter {
   private resultFocus = 0; // 0: 再挑戦, 1: タイトルに戻る, 2: ゲームを終了
   private resultArmTime = 0;
 
-  // Explosive Bomb Cooldown
   private bombCooldown: number = 0;
   readonly BOMB_RECHARGE_TIME = 1.3;
 
-  // Combo system
   private comboCount: number = 0;
   private comboTimer: number = 0;
   private lastScoreMilestone: number = 0;
 
-  // Automatic replenishment queue
   private restockQueue: RestockSlot[] = [];
 
-  // Title & state timers
   private arcadeTitleScreen: ArcadeTitleScreen | null = null;
   private renderingReady: boolean = false;
   private stateTimer: number = 0;
@@ -154,7 +147,6 @@ class ArcadeCorkShooter {
   private previewAimGoalY: number = 0.05;
   private previewTargetPrize: PrizeEntity | null = null;
 
-  // 3D vectors
   private aimTargetWorld: THREE.Vector3 = new THREE.Vector3();
   /** 狙いの先を求める時の使い回し(毎フレーム new しない) */
   private readonly aimNdc = new THREE.Vector2();
@@ -173,16 +165,14 @@ class ArcadeCorkShooter {
   private initThree() {
     const container = document.getElementById('canvas-container')!;
 
-    // 1. Scene
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x05070e);
     this.scene.fog = new THREE.FogExp2(0x05070e, 0.07);
 
-    // 2. Camera: adjusted for 4.6m widened stall
+    // 幅4.6mの屋台全体が収まる画角・位置
     this.camera = new THREE.PerspectiveCamera(54, window.innerWidth / window.innerHeight, 0.1, 50);
     this.camera.position.set(0, 1.48, 2.15);
 
-    // 3. Renderer
     // 高解像度(Retina等)では描画解像度自体が高くギザギザが目立たないため、MSAA(antialias)は等倍の画面だけで使う。
     // 2倍解像度でのMSAAはGPU負荷が大きい割に見た目の差がほとんど無い
     this.renderer = new THREE.WebGLRenderer({ antialias: window.devicePixelRatio < 1.5, powerPreference: 'high-performance' });
@@ -194,7 +184,6 @@ class ArcadeCorkShooter {
     this.renderer.toneMappingExposure = 1.25;
     container.appendChild(this.renderer.domElement);
 
-    // 4. Lights
     const ambientLight = new THREE.AmbientLight(0xffe2b8, 1.0);
     this.scene.add(ambientLight);
     this.prizePileManager.prepareLights(this.scene); // 結果画面の照明は、光の数が変わらないよう、ここで先に置いておく
@@ -207,7 +196,6 @@ class ArcadeCorkShooter {
     mainDirLight.shadow.bias = -0.001;
     this.scene.add(mainDirLight);
 
-    // Focused Spotlights for wide Hinadan
     const darumaSpot = new THREE.SpotLight(0xffd700, 3.8, 7.0, 0.55, 0.5, 1.0);
     darumaSpot.position.set(0, 2.8, 0.8);
     darumaSpot.target.position.set(0, 1.65, -0.95);
@@ -239,11 +227,9 @@ class ArcadeCorkShooter {
 
     this.corkSystem = new CorkSystem(this.scene);
 
-    // Shelf prizes
     this.prizes = createAllPrizes(this.stall.shelves);
     this.prizes.forEach((p) => this.scene.add(p.mesh));
 
-    // Dynamic moving ducks, flying balloons, and golden UFO
     this.dynamicTargets = new DynamicTargetsManager();
     this.scene.add(this.dynamicTargets.group);
     this.keepEffectPrograms();
@@ -290,7 +276,7 @@ class ArcadeCorkShooter {
       new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.7 }), // CorkRifle.fire の煙
       new THREE.MeshBasicMaterial({ transparent: true, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }), // CorkSystem.triggerExplosion の衝撃波
       new THREE.MeshBasicMaterial({ blending: THREE.AdditiveBlending }), // CorkSystem.triggerExplosion の火花
-      new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), // DynamicTargetsManager.spawnConfetti
+      new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), // DynamicTargetsManager.spawnConfetti の紙吹雪
     ];
     for (const mat of samples) {
       mat.colorWrite = false;
@@ -338,7 +324,6 @@ class ArcadeCorkShooter {
 
     window.addEventListener('click', handleScreenTouchOrClick);
 
-    // Handle returning from another screen/tab/window cleanly
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) {
         this.prevTimestamp = performance.now();
@@ -382,8 +367,6 @@ class ArcadeCorkShooter {
       button.onfocus = () => button.blur();
     });
   }
-
-  // --- STATE TRANSITIONS ---
 
   private cancelPreGameTimers() {
     this.tutorialHandle?.cancel();
@@ -492,7 +475,6 @@ class ArcadeCorkShooter {
       return;
     }
 
-    // 開始ボタンを押した直後にまずアクティブチュートリアルを実施し、その後に 3・2・1・GO! を挟む
     this.beginTutorial();
   }
 
@@ -543,7 +525,7 @@ class ArcadeCorkShooter {
     });
   }
 
-  // --- HIGH SCORE (共通ランキング=サーバーの1位。「新記録」の判定に使う) ---
+  // 共通ランキングの1位スコアを「新記録」判定用に取得する
   private loadHighScores() {
     void loadRawScores(SLUG).then((list) => {
       if (list.length > 0) this.highScore = Math.max(this.highScore, list[0].score);
@@ -606,7 +588,6 @@ class ArcadeCorkShooter {
     this.stall.titleRifleGroup.visible = false;
     this.gun.group.visible = false;
 
-    // Trigger 3D digital scale presentation on counter
     this.prizePileManager.startPile(this.scene, this.prizes, this.dynamicTargets);
 
     const breakdown = this.prizePileManager.getDefeatedBreakdown();
@@ -621,10 +602,7 @@ class ArcadeCorkShooter {
     this.restockQueue = [];
   }
 
-  // --- SHOOTING LOGIC ---
-
   private tryShootNormal(): boolean {
-    // 弾切れ(再装填中)は撃てない
     if (this.ammo <= 0) return false;
     this.ammo--;
     if (this.ammo === 0) this.reloadTimer = this.RELOAD_TIME;
@@ -659,15 +637,13 @@ class ArcadeCorkShooter {
     return true;
   }
 
-  // --- ANIMATION LOOP ---
-
   private prevTimestamp: number = 0;
 
   private animate = (timestamp: number) => {
     requestAnimationFrame(this.animate);
 
     const rawDt = this.prevTimestamp === 0 ? 0.016 : (timestamp - this.prevTimestamp) / 1000;
-    // Guard against time warp / accumulated delta spikes when returning from another screen
+    // 画面復帰時の大きな経過時間スパイクを1フレーム分に抑える
     const dt = rawDt > 0.35 ? 0.016 : Math.min(0.05, Math.max(0.001, rawDt));
     this.prevTimestamp = timestamp;
     const elapsed = timestamp / 1000;
@@ -693,7 +669,6 @@ class ArcadeCorkShooter {
       }
     }
 
-    // 再装填
     if (this.ammo <= 0 && this.reloadTimer > 0) {
       this.reloadTimer -= dt;
       if (this.reloadTimer <= 0) {
@@ -734,14 +709,12 @@ class ArcadeCorkShooter {
     this.updatePrizes(dt);
     this.updateAutomaticRestock(dt);
 
-    // Step projectiles with shelf prizes and dynamic moving/flying targets
     this.corkSystem.update(
       dt,
       this.prizes,
       this.dynamicTargets,
       (targetName, directPoints, _hitPoint, isExplosive) => {
         if (directPoints > 0) {
-          // Dynamic target hit (Balloon / Duck / UFO)
           this.totalDefeatedCount++;
           this.comboCount++;
           this.maxComboSeen = Math.max(this.maxComboSeen, this.comboCount);
@@ -777,7 +750,6 @@ class ArcadeCorkShooter {
     this.renderer.render(this.scene, this.camera);
   };
 
-  // Score-based time recovery (+0.5 seconds per 2500 points milestone)
   private checkScoreMilestones() {
     const MILESTONE_STEP = 2500;
     while (this.score >= this.lastScoreMilestone + MILESTONE_STEP) {
@@ -815,8 +787,6 @@ class ArcadeCorkShooter {
     }
   }
 
-  // --- AUTOMATIC REPLENISHMENT ---
-
   private updateAutomaticRestock(dt: number) {
     for (let i = this.restockQueue.length - 1; i >= 0; i--) {
       const item = this.restockQueue[i];
@@ -832,8 +802,6 @@ class ArcadeCorkShooter {
       }
     }
   }
-
-  // --- STATE UPDATES ---
 
   private updateTitle(dt: number, _elapsed: number, inputState: ReturnType<ArcadeInput['update']>) {
     this.stateTimer += dt;
@@ -853,14 +821,12 @@ class ArcadeCorkShooter {
     }
   }
 
-  // Active Gameplay Loop
   private updatePlaying(dt: number, elapsed: number, inputState: ReturnType<ArcadeInput['update']>) {
     if (this.inTutorial) {
       this.updateTutorial(dt, elapsed, inputState);
       return;
     }
 
-    // 1. Time countdown
     if (isPreview) {
       this.timeLeft = ENNICHI_ROUND_SECONDS;
       this.updatePreviewAutoPlay(dt);
@@ -875,7 +841,6 @@ class ArcadeCorkShooter {
       this.lastTickInt = curSec;
     }
 
-    // 2. Crosshair & 3D Aim Target
     this.updateAimPlane();
 
     let isHovering = false;
@@ -909,10 +874,8 @@ class ArcadeCorkShooter {
 
     this.hud.updateCrosshair(this.input.aimX, this.input.aimY, true, isHovering);
 
-    // 3. Update Gun aiming
     this.gun.update(dt, elapsed, this.camera, this.aimTargetWorld, true);
 
-    // 4. Shooting Inputs (カウントダウン中は撃てない)
     if (!this.offlineCountdown) {
       if (inputState.shootExplosiveJustPressed) {
         this.tryShootExplosive();
@@ -921,11 +884,9 @@ class ArcadeCorkShooter {
       }
     }
 
-    // 5. Update HUD
     const bombRatio = 1.0 - this.bombCooldown / this.BOMB_RECHARGE_TIME;
     this.hud.updateInGame(this.score, this.timeLeft, bombRatio, this.comboCount, this.scoreMultiplier());
 
-    // 6. Game Over check
     if (this.timeLeft <= 0) {
       sounds.playTimeUp();
       this.enterResults();
@@ -1065,10 +1026,9 @@ class ArcadeCorkShooter {
   private updateResults(dt: number, inputState: ReturnType<ArcadeInput['update']>) {
     this.stateTimer += dt;
 
-    // 1. Update 3D physics prize drop simulation and off-screen despawning
     this.prizePileManager.update(dt, this.camera);
 
-    // 2. Smooth cinematic camera glide framing the tabletop desk (机の下を見切れさせる)
+    // 商品台の下端が見切れる構図へカメラを滑らかに寄せる
     const isWide = window.innerWidth >= 860;
     let targetCamX = isWide ? -0.18 : 0.05;
     let targetCamY = 1.20;
@@ -1156,7 +1116,6 @@ class ArcadeCorkShooter {
     return 1.0 + Math.min(2.0, (this.comboCount - 1) * 0.2) + this.darumaDropCount;
   }
 
-  // Step Prize physics simulation and handle toppling/scoring/restocking
   private updatePrizes(dt: number) {
     for (const prize of this.prizes) {
       const newlyDefeated = prize.update(dt);
@@ -1173,25 +1132,21 @@ class ArcadeCorkShooter {
         this.score += addedPoints;
         this.screenShake = 0.65;
 
-        // Capped time bonus: ONLY Golden Daruma recovers time (+1.5 seconds)
-        // All other prizes (treasure, lucky cat, tv, etc.) do not restore time.
-        // 通常の撃破はスコア加算と3Dの命中演出だけで十分伝わるため、下部中央へのフラッシュ通知は出さない
+        // 時間延長する棚景品は金の大ダルマのみに制限し、通常撃破の下部フラッシュ通知も省略する
         if (prize.config.type === 'daruma') {
           this.darumaDropCount++;
           this.addTimeBonus(1.5);
         }
 
-        // 連鎖(5・10)と得点による時間延長(延長枠の範囲内)
         this.checkComboBonus();
         this.checkScoreMilestones();
 
-        // Automatic restocking queue:
-        // Top shelf (Tier 2) has slowed replenishment speed (6.5s) to preserve luxury rarity!
+        // 上段の高額景品は希少性を保つため補充間隔を長めにする
         let restockDelay = 1.8;
         if (prize.config.shelfIndex === 2) {
-          restockDelay = 6.5; // Slow down top shelf restocking significantly
+          restockDelay = 6.5;
         } else if (prize.config.shelfIndex === 1) {
-          restockDelay = 3.0; // Medium shelf restocking
+          restockDelay = 3.0;
         }
 
         this.restockQueue.push({

@@ -17,51 +17,46 @@ export class CarController {
   public position: THREE.Vector3;
   public rotationY: number = 0;
 
-  // Dynamics & Speed
-  public speed: number = 0;             // m/s
-  public canDrive: boolean = true;      // Controlled by TimeAttackManager (countdown etc.)
-  public maxSpeed: number = 38.0;       // ~137 km/h (Kei-car top speed)
-  public maxReverseSpeed: number = 10.0;// ~36 km/h
-  public acceleration: number = 14.0;   // m/s^2
-  public braking: number = 8.0;         // m/s^2 (a gentler brake: it used to stop the car too hard)
-  public dragCoeff: number = 0.985;     // Natural deceleration / air resistance
-  public currentSteerAngle: number = 0; // Front wheels steer angle (radians)
-  public maxSteerAngle: number = 0.55;  // Max wheel turn angle
+  public speed: number = 0; // 単位: m/s
+  public canDrive: boolean = true; // カウントダウン中などに TimeAttackManager から制御する
+  public maxSpeed: number = 38.0; // 約137 km/h（基準車の最高速）
+  public maxReverseSpeed: number = 10.0; // 約36 km/h
+  public acceleration: number = 14.0; // 単位: m/s^2
+  public braking: number = 8.0; // 急停車しすぎないよう弱めに設定 (m/s^2)
+  public dragCoeff: number = 0.985;
+  public currentSteerAngle: number = 0; // 単位: rad
+  public maxSteerAngle: number = 0.55;
 
-  // Body Dynamics (Roll, Pitch, Suspension)
   public bodyRoll: number = 0;
   public bodyPitch: number = 0;
 
-  // Drift Dynamics (Brake-initiated drift)
   public isDrifting: boolean = false;
-  public driftDirection: number = 0;   // -1: right, 1: left
-  public driftFactor: number = 0;      // 0.0 (grip) to 1.0 (drift slide)
-  public slipAngle: number = 0;        // Car yaw vs velocity heading difference
-  public velocityHeading: number = 0;  // Direction car is sliding/moving
+  public driftDirection: number = 0; // -1: 右、1: 左
+  public driftFactor: number = 0; // 0.0（グリップ）〜 1.0（ドリフト）
+  public slipAngle: number = 0; // 車体の向きと進行方向の差 (rad)
+  public velocityHeading: number = 0;
 
-  // Drift score & boost (only when a map switches them on: competitive courses)
+  // 競技コースのマップ側で有効化した場合のみ使用する
   public driftBoostEnabled: boolean = false;
-  public driftScore: number = 0;          // banked points of this run
-  public driftChain: number = 0;          // points of the drift in progress (banked when it ends cleanly)
-  public driftChainTime: number = 0;      // seconds the current drift has lasted
-  public boostTimer: number = 0;          // seconds of boost left
-  public boostMax: number = 1;            // length of the boost in progress (for the meter)
-  /** Fired when a drift is banked: points and the boost it earned. */
+  public driftScore: number = 0; // 確定済みのドリフトスコア
+  public driftChain: number = 0; // 進行中のドリフトスコア（正常終了時に確定）
+  public driftChainTime: number = 0;
+  public boostTimer: number = 0;
+  public boostMax: number = 1; // メーター表示用の現在ブースト上限時間
+  /** ドリフト確定時に獲得ポイントとブースト秒数を通知する。 */
   public onDriftBanked: ((points: number, boostSec: number) => void) | null = null;
 
-  /** When set, the car drives itself (winning run): analog steer -1..1 (+ = towards +rotationY), throttle, brake. */
+  /** 設定時は自動運転に切り替わる（steer は -1..1、+ が +rotationY 方向）。 */
   public autopilot: { steer: number; throttle: boolean; brake: boolean } | null = null;
 
-  // Road-surface attitude set by the map (radians); added to the suspension motion
+  // マップ側が設定する路面勾配 (rad)。サスペンション姿勢に加算される
   public groundPitch: number = 0;
 
-  // Active camera mode
   public cameraMode: CameraMode = 'chase';
 
-  /** Returns true while a menu owns the arcade pad (set by main.ts). */
+  /** メニュー操作中は true を返しパッド入力を無効化する（main.ts から設定）。 */
   public padBlocked: () => boolean = () => false;
 
-  // Input states
   private inputs: DriveInputState = {
     forward: false,
     backward: false,
@@ -90,12 +85,7 @@ export class CarController {
     this.applyCarSpecs();
   }
 
-  /**
-   * Applies car-specific dynamic parameters based on vehicle class and mass.
-   * Dragon Azure (1,150kg): Speedster & agile handling
-   * Dragon Crimson (1,420kg): Balanced hypercar
-   * Dragon Gold (1,980kg): Armored heavy GT, slowest top speed, high knockback resistance
-   */
+  /** 車種クラスと重量に応じて最高速・加速・旋回性能を設定する（Azure: 軽量高速 / Crimson: バランス / Gold: 重量級）。 */
   public applyCarSpecs(): void {
     const name = this.car?.specs?.name?.toUpperCase() || '';
     if (name.includes('AZURE')) {
@@ -183,13 +173,10 @@ export class CarController {
     }
   }
 
-  /**
-   * Main Physics & Animation update tick (called every frame)
-   */
   public update(delta: number): void {
-    const dt = Math.min(delta, 0.05); // Clamp max timestep
+    const dt = Math.min(delta, 0.05); // フレーム落ち時の物理破綻を防ぐため dt を上限クランプ
 
-    // Keyboard + arcade pad (lever left/right = steer, A = accelerate, B = handbrake). The pad is ignored while a pause/result menu is using it.
+    // メニュー操作中はパッド入力を無視する（レバー左右: ハンドル、A: 加速、B: ハンドブレーキ）
     const pad = this.padBlocked() ? null : readPad();
     const inp: DriveInputState = {
       forward: this.inputs.forward || !!pad?.buttons[0],
@@ -205,8 +192,6 @@ export class CarController {
       inp.left = inp.right = inp.handbrake = false;
     }
 
-    // Check drift trigger:
-    // When speed > 7.5 m/s (~27 km/h), the wheel is actually turned, and brake is pressed (S key/Down/Handbrake)
     const isBraking = inp.backward || inp.handbrake;
     const steerIntent = inp.left ? 1 : (inp.right ? -1 : 0);
 
@@ -216,24 +201,20 @@ export class CarController {
       this.velocityHeading = this.rotationY;
     }
 
-    // Drift continuation & exit conditions
     if (this.isDrifting) {
       if (this.speed < 5.0) {
-        // Drop out of drift if car slows down too much
         this.isDrifting = false;
       } else if (!isBraking) {
-        // The drift lasts only while the brake / handbrake button is held: letting go ends it at once
+        // ブレーキ/ハンドブレーキを離した瞬間にドリフトを終了する仕様
         this.isDrifting = false;
       }
     }
 
     if (this.driftBoostEnabled) this.updateDriftScore(dt);
 
-    // Smooth drift transition factor (0 = grip, 1 = full drift)
     const targetDriftFactor = this.isDrifting ? 1.0 : 0.0;
     this.driftFactor = THREE.MathUtils.lerp(this.driftFactor, targetDriftFactor, Math.min(1, (this.isDrifting ? 16.0 : 9.0) * dt));   // ドリフトに入るのは素早く
 
-    // 1. Steering with speed sensitivity & drift allowance
     const v = Math.abs(this.speed);
     const normalMaxSteer = Math.min(this.maxSteerAngle, Math.atan((2.45 * 14) / Math.max(v * v, 1)));
     // ドリフト中は、通常より大きく切れる(ただし、切れ角の上限の95%まで)
@@ -249,11 +230,10 @@ export class CarController {
     const rate = targetSteer === 0 ? 16 : (this.isDrifting ? 11 : 9);
     this.currentSteerAngle = THREE.MathUtils.lerp(this.currentSteerAngle, targetSteer, Math.min(1, rate * dt));
 
-    // 2. Acceleration & Braking Dynamics
     const vMax = this.boostTimer > 0 ? this.maxSpeed * 1.2 : this.maxSpeed;
     if (this.boostTimer > 0) {
       this.boostTimer = Math.max(0, this.boostTimer - dt);
-      if (this.speed > 0 && this.speed < vMax && this.canDrive) this.speed = Math.min(vMax, this.speed + 11.0 * dt);   // extra push, with or without the throttle
+      if (this.speed > 0 && this.speed < vMax && this.canDrive) this.speed = Math.min(vMax, this.speed + 11.0 * dt); // アクセル入力の有無にかかわらずブースト中は押し上げる
     }
     // 変速: 加速中にギアが上がると、一瞬だけ駆動が抜けて加速が鈍る(惰性で進む)
     const gearBefore = this.gearNum;
@@ -263,49 +243,45 @@ export class CarController {
     this.shiftTimer = Math.max(0, this.shiftTimer - dt);
     if (inp.forward) {
       if (this.speed < -0.1) {
-        // Braking in reverse
         this.speed += this.braking * dt;
       } else {
-        // Accelerate forward (power curve: responsive at low-mid, tapering at top)
+        // 低中速の伸びを優先し、最高速付近で加速を緩める
         const powerFactor = Math.max(0.2, 1.0 - (this.speed / vMax) * 0.8);
-        // In drift, give full power/boost so the player can power-slide at top speed
+        // ドリフト中も最高速でパワースライドできるよう出力をやや上げる
         const driftPowerFactor = this.isDrifting ? 1.05 : 1.0;
         this.speed += this.acceleration * powerFactor * driftPowerFactor * shiftFactor * dt;
-        if (this.speed > vMax) this.speed -= (this.speed - vMax) * 0.35 * dt;   // above the top speed (boost ended, downhill) it eases back instead of snapping
+        if (this.speed > vMax) this.speed -= (this.speed - vMax) * 0.35 * dt; // ブースト終了後や下り坂での最高速超過は急減速させず自然に戻す
       }
     } else if (inp.backward) {
       if (this.speed > 0.1) {
-        // Braking while going forward:
-        // In drift, keep high speed momentum (only very light scrub: ~1.5 m/s^2 instead of 24 m/s^2)
+        // ドリフト中は速度を保ちやすくするため減速を弱くする
         const currentBraking = this.isDrifting ? 1.5 : this.braking;
         this.speed -= currentBraking * dt;
       } else {
-        // Reversing
         this.speed -= this.acceleration * 0.6 * dt;
         if (this.speed < -this.maxReverseSpeed) this.speed = -this.maxReverseSpeed;
       }
     } else {
-      // Coasting deceleration: in drift, slide friction is low so car keeps high forward speed
+      // ドリフト中の惰性減速を抑え、高速スライドを維持する
       const currentDrag = this.isDrifting ? 0.998 : this.dragCoeff;
       this.speed *= Math.pow(currentDrag, dt * 60);
       if (Math.abs(this.speed) < 0.05) this.speed = 0;
     }
 
-    // Handbrake: minimal speed scrub in drift to allow sustained slide
+    // ドリフト中のハンドブレーキ減速を最小限にし、スライドを持続させる
     if (inp.handbrake) {
       const handbrakeDecel = this.isDrifting ? 0.9995 : 0.97;
       this.speed *= Math.pow(handbrakeDecel, dt * 60);
     }
 
-    // Sliding sideways costs speed: the more the car is turned against its direction of travel, the more it scrubs
+    // 横滑り角が大きいほど摩擦で減速させる
     if (this.isDrifting && this.speed > 0) this.speed -= 1.2 * Math.min(1, Math.abs(this.slipAngle) / 0.35) * dt;
 
     if (!this.canDrive) {
       this.speed = 0;
     }
 
-    // 3. Turning angular velocity (Bicycle model + Gentle drift slide)
-    const wheelbase = 2.45; // ~2.45m
+    const wheelbase = 2.45;
     let turnAngularVel = (this.speed / wheelbase) * Math.sin(this.currentSteerAngle);
 
     if (this.driftFactor > 0.01) {
@@ -313,27 +289,26 @@ export class CarController {
       const oversteerMultiplier = 1.0 + 0.7 * this.driftFactor;
       turnAngularVel *= oversteerMultiplier;
 
-      // Responsive counter-steering to easily straighten out
+      // カウンターステア時に立て直しやすくするため旋回角速度を抑える
       const isCounterSteering = (this.driftDirection === 1 && inp.right) || (this.driftDirection === -1 && inp.left);
       if (isCounterSteering) {
         turnAngularVel *= 0.4;
       }
     }
 
-    // Clamp turn angular velocity to prevent sudden aggressive spinning (ドリフト中は上限を少し上げて、小さく回り込めるようにする)
+    // 急スピン防止のため旋回角速度を制限（ドリフト中は小回りできるよう上限を上げる）
     const maxTurn = THREE.MathUtils.lerp(1.25, 1.6, this.driftFactor);
     turnAngularVel = THREE.MathUtils.clamp(turnAngularVel, -maxTurn, maxTurn);
 
     this.rotationY += turnAngularVel * dt;
 
-    // 4. Inertial Velocity Heading & Slip Angle
     if (this.driftFactor > 0.01) {
       const followRate = inp.forward ? 2.5 : 3.2;
       let diff = this.rotationY - this.velocityHeading;
       while (diff > Math.PI) diff -= 2 * Math.PI;
       while (diff < -Math.PI) diff += 2 * Math.PI;
 
-      // Clamp max slip angle (~20 degrees / 0.35 rad) so the car maintains speed and smooth arc through corners
+      // 速度維持と滑らかな弧のためスリップ角を約20度(0.35 rad)までに制限
       const maxSlip = 0.35;
       diff = THREE.MathUtils.clamp(diff, -maxSlip, maxSlip);
 
@@ -344,7 +319,7 @@ export class CarController {
       this.slipAngle = 0;
     }
 
-    // 5. Position update (Movement follows inertial slide strongly, letting the car slide outward)
+    // ドリフト中は慣性方向を強く混ぜて外側へ滑らせる
     const actualMoveHeading = THREE.MathUtils.lerp(this.rotationY, this.velocityHeading, this.driftFactor * 0.90);
     const forwardX = Math.sin(actualMoveHeading);
     const forwardZ = Math.cos(actualMoveHeading);
@@ -352,7 +327,6 @@ export class CarController {
     this.position.x += forwardX * this.speed * dt;
     this.position.z += forwardZ * this.speed * dt;
 
-    // 6. Suspension Dynamics (Body Roll on cornering/drift, Pitch on accel/brake)
     const lateralAcc = turnAngularVel * this.speed;
     const maxRoll = this.isDrifting ? 0.10 : 0.07;
     const rollScale = this.isDrifting ? 0.008 : 0.006;
@@ -362,16 +336,15 @@ export class CarController {
     this.bodyRoll = THREE.MathUtils.lerp(this.bodyRoll, targetRoll, 7.0 * dt);
     this.bodyPitch = THREE.MathUtils.lerp(this.bodyPitch, targetPitch, 8.0 * dt);
 
-    // 7. Update Car Meshes and Wheels
     this.updateCarTransforms();
     this.animateWheels(dt);
   }
 
-  /** Scores the drift in progress; when it ends cleanly and long enough it is banked and pays out a boost. */
+  /** 進行中のドリフトを加点し、条件を満たして終了したら確定してブーストを付与する。 */
   private updateDriftScore(dt: number): void {
     if (this.isDrifting) {
       this.driftChainTime += dt;
-      const combo = 1 + Math.min(2, this.driftChainTime * 0.5);          // x1 -> x3 over four seconds
+      const combo = 1 + Math.min(2, this.driftChainTime * 0.5); // 4秒かけて倍率 1倍 → 3倍
       this.driftChain += Math.abs(this.speed) * Math.abs(this.slipAngle) * 20 * combo * dt;
     } else if (this.driftChainTime > 0) {
       if (this.driftChainTime >= 0.35 && this.driftChain >= 15 && this.speed > 8) {   // 短いドリフトでも、早めにポイントとして認める
@@ -387,9 +360,7 @@ export class CarController {
     }
   }
 
-  /**
-   * Returns world contact positions for all 4 tires (used for tire smoke and skid effects)
-   */
+  /** 4輪の路面接地位置をワールド座標で返す（煙・タイヤ痕用）。 */
   public getTireContactPositions(): { rearLeft: THREE.Vector3; rearRight: THREE.Vector3; frontLeft: THREE.Vector3; frontRight: THREE.Vector3 } {
     const wheels = this.car.wheels;
     const groundY = this.position.y;
@@ -414,22 +385,21 @@ export class CarController {
   }
 
   private updateCarTransforms(): void {
-    // Whole car: position, heading and the slope of the road (wheels stay on the surface)
+    // 路面勾配は車全体へ適用しタイヤを路面に密着させる
     this.car.group.position.copy(this.position);
     this.car.group.rotation.set(this.groundPitch, this.rotationY, 0, 'YXZ');
-    // Suspension: only the body pitches / rolls, around its pivot, so the wheels never sink into the road
+    // サスペンションのロール/ピッチは車体ピボットのみに適用しタイヤの沈み込みを防ぐ
     this.car.bodyPivot?.rotation.set(this.bodyPitch, 0, this.bodyRoll);
   }
 
-  /** Re-apply the transform after a map moved the car (ground snap / boundary push-back). */
+  /** マップ側が位置を補正（接地スナップ・壁押し戻し）した後に姿勢を再適用する。 */
   public syncTransform(): void {
     this.updateCarTransforms();
   }
 
   /**
-   * Wheels spin with the speed (capped: faster than ~4 turns a second the spokes would strobe and seem to stand still or
-   * turn backwards; the garage spins them at the same rate). The front pair (indices 0 and 1) also turns with the steering,
-   * always relative to the yaw each wheel was built with (outer face outward); the rear wheels keep their built orientation.
+   * 速度に応じてタイヤを回転させる（毎秒約4回転を超えるとストロボ効果で逆回転に見えるため上限を設ける）。
+   * 前輪(0,1)のステア角は各ホイールの初期向き(wheelBaseYaw)を基準に加算する。
    */
   private animateWheels(dt: number): void {
     const wheels = this.car.wheels;
@@ -450,9 +420,6 @@ export class CarController {
   private static readonly WHEEL_SPIN_MAX = 26;
   private wheelAngle = 0;
 
-  /**
-   * Speed in km/h for UI display
-   */
   public get speedKmH(): number {
     return Math.abs(Math.round(this.speed * 3.6));
   }
@@ -473,9 +440,7 @@ export class CarController {
     while (this.gearNum > 1 && v < top[this.gearNum - 2] * 0.62) this.gearNum--;
   }
 
-  /**
-   * Current gear for HUD: 停止 P / 後退 R / 前進 1〜6
-   */
+  /** HUD表示用のギア（停止 P / 後退 R / 前進 1〜6）。 */
   public get gear(): string {
     if (this.speed < -0.1) return 'R';
     if (Math.abs(this.speed) < 0.1) return 'P';
@@ -483,9 +448,7 @@ export class CarController {
     return String(this.gearNum);
   }
 
-  /**
-   * Simulated RPM for gauges / engine sound: ギアごとに上がり、変速で落ちる
-   */
+  /** ゲージ・エンジン音用の擬似RPM（ギアごとに上昇し変速時に低下）。 */
   public get rpm(): number {
     const idle = 850;
     const maxRpm = 6500;

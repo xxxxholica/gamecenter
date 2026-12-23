@@ -5,31 +5,23 @@ import { InputSender, SnapBuffer, lerpFighter } from './snapshot';
 export type ResultsMsg = Extract<ServerMsg, { t: 'results' }>;
 
 export interface MatchHandlers {
-  /** 試合の結果が届いた(最後の1人になった・二本先取) */
   onResults(res: ResultsMsg): void;
-  /** 接続が切れた */
   onDisconnect(): void;
 }
 
-/** 描画に使う、補間済みの状態 */
 export interface MatchView {
   /** ラウンド進行(ROUND_NAMES の添字) */
   rs: number;
-  /** 力士ごとの得点 */
   w: number[];
   f: FighterSnap[];
-  /** 位置が瞬間移動した(リセット)ので、画面は置き直す。変わったかを見る */
+  /** リセット回数（変化時に補間を切るために使う） */
   rc: number;
 }
 
-/**
- * 対戦中のネットワーク側。物理・当たり判定・ラウンド進行は、すべてサーバーが持つ。
- * 自分の操作をまとめて送り(InputSender)、サーバーから約20Hzで届く全力士の状態を溜めて、遅らせて補間して返す(SnapBuffer)。
- */
+/** サーバー権威の対戦状態を管理し、入力の送信間引き（InputSender）と約 20Hz スナップショットの遅延補間（SnapBuffer）を担う */
 export class OnlineMatch {
   /** 自分の力士の番号(start の players の並びでの位置) */
   public readonly slot: number;
-  /** 参加者の数 */
   public readonly count: number;
   public disconnected = false;
 
@@ -63,7 +55,6 @@ export class OnlineMatch {
     if (i) this.net.send({ t: 'input', i });
   }
 
-  /** 描画時刻の状態(補間済み)。まだ何も届いていなければ null。 */
   public view(nowMs: number): MatchView | null {
     const s = this.buffer.sample(nowMs);
     if (!s) return null;
@@ -76,7 +67,6 @@ export class OnlineMatch {
     };
   }
 
-  /** 描画時刻に達した演出を取り出す。 */
   public drainEvents(nowMs: number): FxEvent[] {
     return this.buffer.drainEvents(nowMs);
   }

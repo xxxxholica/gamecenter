@@ -13,7 +13,6 @@ export class Player {
   public mesh: THREE.Group;
   public isGrinding: boolean = false;
 
-  // Hierarchical Body Parts for Animation
   private hipGroup: THREE.Group;
   private torso: THREE.Mesh;
   private headGroup: THREE.Group;
@@ -26,7 +25,6 @@ export class Player {
   private rightLeg: THREE.Group;
   private originalMaterials: THREE.Material[] = [];
 
-  // Physics State
   public x: number = 0;
   public y: number = 0;
   public prevX: number = 0;
@@ -37,11 +35,9 @@ export class Player {
   public isFacingRight: boolean = true;
   public isCrouching: boolean = false;
 
-  // Dimensions
   public readonly width: number = 0.8;
   public height: number = 1.7;
 
-  // Jump Parameters
   private coyoteTimer: number = 0;
   private jumpBufferTimer: number = 0;
   private readonly gravity: number = 30;
@@ -50,7 +46,6 @@ export class Player {
   private readonly accel: number = 46;
   private readonly friction: number = 30;
 
-  // Actions & States
   public isSpinning: boolean = false;
   public spinTimer: number = 0;
   public spinCooldown: number = 0;
@@ -63,39 +58,33 @@ export class Player {
   /** 落下速度の上限(m/s)。縦穴の中では小さくして、ゆっくり舞い降りる */
   public fallSpeedLimit: number = 24;
 
-  // Animation Timer
   private animTimer: number = 0;
 
   constructor() {
     this.mesh = new THREE.Group();
     this.mesh.castShadow = true;
 
-    // Materials
-    const skinMat = new THREE.MeshStandardMaterial({ color: 0xe0a97c, roughness: 0.5 }); // Warm skin tone
-    const hatMat = new THREE.MeshStandardMaterial({ color: 0xff1a1a, roughness: 0.6 }); // VIVID RED BEANIE
+    const skinMat = new THREE.MeshStandardMaterial({ color: 0xe0a97c, roughness: 0.5 });
+    const hatMat = new THREE.MeshStandardMaterial({ color: 0xff1a1a, roughness: 0.6 });
     const hatRimMat = new THREE.MeshStandardMaterial({ color: 0xcc1111, roughness: 0.7 });
-    const hoodieMat = new THREE.MeshStandardMaterial({ color: 0x182030, roughness: 0.8 }); // Dark baggy hoodie
-    const pantsMat = new THREE.MeshStandardMaterial({ color: 0x2e3540, roughness: 0.8 }); // Baggy street pants
-    const shoeMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 }); // White sneakers
-    const headphoneMat = new THREE.MeshStandardMaterial({ color: 0x00f0ff, roughness: 0.2, metalness: 0.5 }); // Neon cyan headphones
+    const hoodieMat = new THREE.MeshStandardMaterial({ color: 0x182030, roughness: 0.8 });
+    const pantsMat = new THREE.MeshStandardMaterial({ color: 0x2e3540, roughness: 0.8 });
+    const shoeMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 });
+    const headphoneMat = new THREE.MeshStandardMaterial({ color: 0x00f0ff, roughness: 0.2, metalness: 0.5 });
 
-    // 1. Hips (Center of root transformation)
     this.hipGroup = new THREE.Group();
     this.mesh.add(this.hipGroup);
 
-    // 2. Torso (Baggy Hoodie)
     const torsoGeo = new THREE.BoxGeometry(0.72, 0.7, 0.48);
     this.torso = new THREE.Mesh(torsoGeo, hoodieMat);
     this.torso.position.y = 0.85;
     this.hipGroup.add(this.torso);
 
-    // Hoodie pocket front
     const pocketGeo = new THREE.BoxGeometry(0.5, 0.22, 0.08);
     const pocket = new THREE.Mesh(pocketGeo, hoodieMat);
     pocket.position.set(0, -0.15, 0.22);
     this.torso.add(pocket);
 
-    // Hoodie back graffiti logo
     const backLogoGeo = new THREE.PlaneGeometry(0.52, 0.52);
     const backLogoMat = new THREE.MeshStandardMaterial({
       map: TextureGenerator.getHoodieBackTexture(),
@@ -106,38 +95,32 @@ export class Player {
     backLogo.position.set(0, 0, -0.245);
     this.torso.add(backLogo);
 
-    // 3D Hood folded behind neck
     const hoodFoldGeo = new THREE.CylinderGeometry(0.24, 0.28, 0.16, 12);
     const hoodFold = new THREE.Mesh(hoodFoldGeo, hoodieMat);
     hoodFold.rotation.x = 0.55;
     hoodFold.position.set(0, 0.35, -0.2);
     this.torso.add(hoodFold);
 
-    // 3. Head & Vivid Red Knit Hat (Beanie)
     this.headGroup = new THREE.Group();
     this.headGroup.position.set(0, 1.35, 0);
     this.hipGroup.add(this.headGroup);
 
-    // Skin Head
     const headGeo = new THREE.SphereGeometry(0.26, 16, 16);
     this.headMesh = new THREE.Mesh(headGeo, skinMat);
     this.headGroup.add(this.headMesh);
 
-    // Red Knit Hat (Beanie main body)
     const hatGeo = new THREE.CylinderGeometry(0.24, 0.29, 0.32, 16);
     this.hatMesh = new THREE.Mesh(hatGeo, hatMat);
     this.hatMesh.position.set(0, 0.16, -0.04);
-    this.hatMesh.rotation.x = -0.15; // Slouchy street tilt
+    this.hatMesh.rotation.x = -0.15;
     this.headGroup.add(this.hatMesh);
 
-    // Red Knit Hat Cuff / Rim
     const hatRimGeo = new THREE.TorusGeometry(0.28, 0.06, 8, 24);
     this.hatRimMesh = new THREE.Mesh(hatRimGeo, hatRimMat);
     this.hatRimMesh.rotation.x = Math.PI / 2 - 0.15;
     this.hatRimMesh.position.set(0, 0.06, -0.02);
     this.headGroup.add(this.hatRimMesh);
 
-    // Headphones around neck
     const hpRingGeo = new THREE.TorusGeometry(0.28, 0.04, 8, 20);
     const hpRing = new THREE.Mesh(hpRingGeo, hoodieMat);
     hpRing.rotation.x = Math.PI / 2;
@@ -154,8 +137,6 @@ export class Player {
     rightEar.position.set(0.28, -0.14, 0);
     this.headGroup.add(rightEar);
 
-    // 4. Arms
-    // Left Arm
     this.leftArm = new THREE.Group();
     this.leftArm.position.set(-0.44, 1.15, 0);
     const sleeveGeo = new THREE.BoxGeometry(0.2, 0.5, 0.22);
@@ -167,7 +148,6 @@ export class Player {
     this.leftArm.add(leftSleeve, leftHand);
     this.hipGroup.add(this.leftArm);
 
-    // Right Arm
     this.rightArm = new THREE.Group();
     this.rightArm.position.set(0.44, 1.15, 0);
     const rightSleeve = new THREE.Mesh(sleeveGeo, hoodieMat);
@@ -177,18 +157,14 @@ export class Player {
     this.rightArm.add(rightSleeve, rightHand);
     this.hipGroup.add(this.rightArm);
 
-    // 5. Legs & Baggy Pants + White Sneakers
-    // Left Leg
     this.leftLeg = new THREE.Group();
     this.leftLeg.position.set(-0.2, 0.6, 0);
     const legGeo = new THREE.BoxGeometry(0.26, 0.45, 0.3);
     const leftPant = new THREE.Mesh(legGeo, pantsMat);
     leftPant.position.y = -0.2;
-    // Sneaker Materials
-    const gumSoleMat = new THREE.MeshStandardMaterial({ color: 0xb57833, roughness: 0.6 }); // Classic gum sole
-    const stripeMat = new THREE.MeshBasicMaterial({ color: 0x00f0ff }); // Neon cyan accent stripe
+    const gumSoleMat = new THREE.MeshStandardMaterial({ color: 0xb57833, roughness: 0.6 });
+    const stripeMat = new THREE.MeshBasicMaterial({ color: 0x00f0ff });
 
-    // Sneaker Left
     const shoeGeo = new THREE.BoxGeometry(0.24, 0.18, 0.4);
     const leftShoe = new THREE.Mesh(shoeGeo, shoeMat);
     leftShoe.position.set(0, -0.42, 0.06);
@@ -204,7 +180,6 @@ export class Player {
     this.leftLeg.add(leftPant, leftShoe, leftSole, leftStripe);
     this.hipGroup.add(this.leftLeg);
 
-    // Right Leg
     this.rightLeg = new THREE.Group();
     this.rightLeg.position.set(0.2, 0.6, 0);
     const rightPant = new THREE.Mesh(legGeo, pantsMat);
@@ -222,7 +197,6 @@ export class Player {
     this.rightLeg.add(rightPant, rightShoe, rightSole, rightStripe);
     this.hipGroup.add(this.rightLeg);
 
-    // Cache original materials for invincibility flash / glow
     this.mesh.traverse((child) => {
       if ((child as THREE.Mesh).isMesh) {
         child.castShadow = true;
@@ -276,8 +250,9 @@ export class Player {
   public triggerSpin(): boolean {
     if (this.isSpinning || this.spinCooldown > 0 || this.isDead || this.isVictory) return false;
     this.isSpinning = true;
-    this.spinTimer = 0.38; // Spin attack duration
-    this.spinCooldown = 0.85; // Total cooldown(連打で敵を片づけ続けられないよう、スピンの持続0.38秒より十分長くする)
+    this.spinTimer = 0.38;
+    // 連打で敵を片づけ続けられないよう、スピン持続(0.38秒)より十分長くする
+    this.spinCooldown = 0.85;
     return true;
   }
 
@@ -323,7 +298,6 @@ export class Player {
     }
 
     if (this.isVictory) {
-      // One-hand freeze pose on top of turntable
       this.hipGroup.rotation.set(0, 0, -Math.PI * 0.7);
       this.hipGroup.position.set(0.1, 0.4, 0);
       this.leftArm.rotation.z = Math.PI * 0.45;
@@ -334,14 +308,12 @@ export class Player {
       return { spawnedSmoke, jumped };
     }
 
-    // Cooldowns
     if (this.spinCooldown > 0) this.spinCooldown -= dt;
     if (this.spinTimer > 0) {
       this.spinTimer -= dt;
       if (this.spinTimer <= 0) this.isSpinning = false;
     }
 
-    // Invincibility timer
     if (this.isInvincible) {
       this.invincibilityTimer -= dt;
       if (this.invincibilityTimer <= 0) {
@@ -349,7 +321,6 @@ export class Player {
       }
     }
 
-    // Spawn Shield Protection Timer (Blinks mesh to show invulnerability)
     if (this.spawnShieldTimer > 0) {
       this.spawnShieldTimer -= dt;
       this.mesh.visible = Math.floor(this.animTimer * 20) % 2 === 0;
@@ -360,17 +331,14 @@ export class Player {
       this.mesh.visible = true;
     }
 
-    // Movement multipliers (faster when invincible!)
     const currentSpeed = this.isInvincible ? this.moveSpeed * 1.35 : this.moveSpeed;
 
-    // Crouch / Sliding
     if (input.down && this.isGrounded && !this.isSpinning) {
       this.isCrouching = true;
     } else {
       this.isCrouching = false;
     }
 
-    // Left / Right movement
     let targetVx = 0;
     if (!this.isCrouching) {
       if (input.left) {
@@ -381,23 +349,19 @@ export class Player {
         this.isFacingRight = true;
       }
     } else {
-      // Sliding deceleration
       targetVx = this.vx * 0.96;
     }
 
-    // Acceleration & Friction
     if (targetVx !== 0) {
       this.vx = THREE.MathUtils.damp(this.vx, targetVx, this.accel, dt);
     } else {
       this.vx = THREE.MathUtils.damp(this.vx, 0, this.friction, dt);
     }
 
-    // Smoke check: high speed or turning
     if (this.isGrounded && Math.abs(this.vx) > currentSpeed * 0.8) {
       spawnedSmoke = Math.random() < 0.35;
     }
 
-    // Coyote time & Jump buffer
     if (this.isGrounded) {
       this.coyoteTimer = 0.12;
     } else {
@@ -410,7 +374,6 @@ export class Player {
       this.jumpBufferTimer -= dt;
     }
 
-    // Execute Jump
     if (this.jumpBufferTimer > 0 && this.coyoteTimer > 0) {
       this.vy = this.jumpForce;
       this.isGrounded = false;
@@ -419,29 +382,24 @@ export class Player {
       jumped = true;
     }
 
-    // Variable jump height: release jump button cuts upward velocity
+    // ボタンを早く離すと上昇を抑えて小ジャンプにする
     if (input.jumpReleased && this.vy > 4) {
       this.vy *= 0.45;
     }
 
-    // Gravity
     this.vy -= this.gravity * dt;
-    if (this.vy < -this.fallSpeedLimit) this.vy = -this.fallSpeedLimit; // Terminal fall velocity
+    if (this.vy < -this.fallSpeedLimit) this.vy = -this.fallSpeedLimit;
 
-    // Update position
     this.prevX = this.x;
     this.prevY = this.y;
     this.x += this.vx * dt;
     this.y += this.vy * dt;
 
-    // Update Mesh position and orientation: turn to a side profile while actually
-    // travelling so the character reads as facing where it's going; settle back to
-    // facing the camera once stopped.
+    // 移動中のみ進行方向へ横向きにし、停止時はカメラ正面へ戻す
     this.mesh.position.set(this.x, this.y, 0);
     const isMoving = Math.abs(this.vx) > 0.3;
     this.mesh.rotation.y = isMoving ? (this.isFacingRight ? Math.PI / 2 : -Math.PI / 2) : 0;
 
-    // Handle Animations
     this.animatePlayer(dt);
 
     return { spawnedSmoke, jumped };
@@ -453,19 +411,16 @@ export class Player {
   }
 
   private animatePlayer(dt: number): void {
-    // 1. Breakdance Spin Attack (Windmill / Air Kick Spin)
     if (this.isSpinning) {
-      const spinSpeed = 26; // High speed revolution
+      const spinSpeed = 26;
       this.hipGroup.rotation.y += spinSpeed * dt;
       if (this.isGrounded) {
-        // Ground windmill tilt
         this.hipGroup.rotation.z = Math.sin(this.animTimer * 20) * 0.4;
         this.leftLeg.rotation.z = 1.2;
         this.rightLeg.rotation.z = -1.2;
         this.leftArm.rotation.z = 1.5;
         this.rightArm.rotation.z = -1.5;
       } else {
-        // Air helicopter kick spin
         this.hipGroup.rotation.z = 0.2;
         this.leftLeg.rotation.x = 1.4;
         this.rightLeg.rotation.x = -1.4;
@@ -475,23 +430,20 @@ export class Player {
       return;
     }
 
-    // Reset rotation from spin
     this.hipGroup.rotation.y = 0;
     this.hipGroup.rotation.z = 0;
 
-    // 2. Grinding Rail Pose
     if (this.isGrinding) {
       this.hipGroup.position.y = -0.15;
       this.torso.rotation.x = 0.35;
       this.headGroup.rotation.x = -0.2;
-      this.leftArm.rotation.z = 1.2; // Arms out for balance
+      this.leftArm.rotation.z = 1.2;
       this.rightArm.rotation.z = -1.2;
       this.leftLeg.rotation.x = 0.4;
       this.rightLeg.rotation.x = -0.6;
       return;
     }
 
-    // 3. Sliding / Crouching
     if (this.isCrouching) {
       this.hipGroup.position.y = -0.35;
       this.headGroup.position.y = 1.05;
@@ -508,17 +460,14 @@ export class Player {
       this.headGroup.rotation.x = 0;
     }
 
-    // 3. Air (Jump / Fall)
     if (!this.isGrounded) {
       if (this.vy > 0) {
-        // Jumping up
         this.leftLeg.rotation.x = -0.6;
         this.rightLeg.rotation.x = 0.4;
-        this.leftArm.rotation.x = 2.2; // Hands up in the air
+        this.leftArm.rotation.x = 2.2;
         this.rightArm.rotation.x = 2.4;
         this.headGroup.rotation.x = -0.3;
       } else {
-        // Falling down
         this.leftLeg.rotation.x = 0.3;
         this.rightLeg.rotation.x = 0.3;
         this.leftArm.rotation.x = 0.8;
@@ -528,7 +477,6 @@ export class Player {
       return;
     }
 
-    // 4. Running
     const speedRatio = Math.abs(this.vx) / this.moveSpeed;
     if (speedRatio > 0.1) {
       const runCycle = this.animTimer * 14 * speedRatio;
@@ -537,18 +485,16 @@ export class Player {
       this.leftArm.rotation.x = -Math.sin(runCycle) * 1.1;
       this.rightArm.rotation.x = Math.sin(runCycle) * 1.1;
 
-      // Torso forward lean and rhythmic bounce
       this.hipGroup.position.y = Math.abs(Math.sin(runCycle)) * 0.12;
       this.torso.rotation.z = Math.sin(runCycle * 0.5) * 0.08;
       this.headGroup.position.y = 1.35 + Math.abs(Math.sin(runCycle)) * 0.05;
       return;
     }
 
-    // 5. Idle Rhythm Groove (Classic B-Boy Step & Head Bob)
     const groove = Math.sin(this.animTimer * 6.5);
     this.hipGroup.position.y = Math.max(0, groove * 0.08);
     this.headGroup.position.y = 1.35 + groove * 0.05;
-    this.headGroup.rotation.x = groove * 0.15; // Head nodding to the beat
+    this.headGroup.rotation.x = groove * 0.15;
     this.leftArm.rotation.x = 0.2 + groove * 0.2;
     this.rightArm.rotation.x = 0.2 - groove * 0.2;
     this.leftLeg.rotation.x = 0;
@@ -557,12 +503,8 @@ export class Player {
   }
 
   /**
-   * タイトル画面用: ブレイクダンスのルーティン
-   * Toprock -> 6-Step (Downrock) -> Windmill -> Freeze
-   *
-   * - 回転の軸は足元ではなく骨盤(DEMO_PIVOT)。体が床にめり込んだり浮いたりしない
-   * - 毎フレーム全身のバウンディングボックスから床に接地させる
-   * - ポーズは指数スムージングで補間し、フェーズ切替でも瞬間移動しない
+   * タイトル画面のブレイクダンス演出(トップロック→6ステップ→ウィンドミル→フリーズ)。
+   * 骨盤(DEMO_PIVOT)を軸に回転させ、毎フレーム全身AABBで接地補正し、指数補間で切替時の瞬間移動を防ぐ。
    */
   private demoPose: Record<string, number> = {};
   private demoYaw: number = 0;
@@ -652,7 +594,6 @@ export class Player {
     }
     const v = (key: string): number => p[key] + (osc[key] ?? 0);
 
-    // 回転速度もなめらかに加減速
     this.demoSpinRate += (spinTarget - this.demoSpinRate) * (1 - Math.exp(-dt * 5));
     this.demoYaw += this.demoSpinRate * dt;
     if (!spinning) {

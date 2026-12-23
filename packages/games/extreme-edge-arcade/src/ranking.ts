@@ -6,8 +6,8 @@ import {
 
 export interface RankingEntry {
   rank: number;
-  score: number; // 偏差値 (e.g. 72.5)
-  title: string; // 称号 (e.g. "神のギリギリ", "安全第一")
+  score: number; // 偏差値 (例: 72.5)
+  title: string; // 称号 (例: "神のギリギリ", "安全第一")
   name: string;  // カタカナ5文字
   date: string;
 }

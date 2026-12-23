@@ -73,7 +73,6 @@ const CHUNK_TOKENS = 2500;
 const MAX_RECORD_MS = 60 * 60 * 1000;
 const MAX_RECORD_CHARS = 8_000_000;
 
-// ---- 元の関数(差し替える前のもの) ----
 const g = globalThis as typeof globalThis & { __gcReplay?: ReplayApi };
 const realRaf = g.requestAnimationFrame?.bind(g);
 const realCancelRaf = g.cancelAnimationFrame?.bind(g);
@@ -142,7 +141,6 @@ let replayId = '';
 let writeKey = '';
 let header: ReplayHeader | null = null;
 
-// ---- 乱数(sfc32) ----
 function hashSeed(s: string): [number, number, number, number] {
   let h1 = 1779033703, h2 = 3144134277, h3 = 1013904242, h4 = 2773480762;
   for (let i = 0; i < s.length; i++) {
@@ -180,11 +178,9 @@ function reseed(label: string): void {
   rng = sfc32(hashSeed(`${header?.seed ?? ''}:${label}`));
 }
 
-// ---- フレームの時計 ----
 let clock = 0;
 let frameNo = 0;
 
-// ---- 記録 ----
 let tokens: ReplayToken[] = [];
 let sentChars = 0;
 let uploadSeq = 0;
@@ -202,7 +198,6 @@ function push(t: ReplayToken): void {
   tokens.push(t);
 }
 
-// ---- 再生 ----
 let data: ReplayData | null = null;
 let cursor = 0;
 let totalFrames = 0;
@@ -227,7 +222,6 @@ function diverge(note: string): void {
   console.warn('[replay] diverged:', status.divergeNote);
 }
 
-// ---- rAF ----
 type FrameCb = (t: number) => void;
 let rafSeq = 0;
 let rafQueue = new Map<number, FrameCb>();
@@ -247,7 +241,6 @@ function setTimeoutReal(fn: () => void, ms: number): void {
   realSetTimeout?.(fn, ms);
 }
 
-// ---- アケコン ----
 interface PadState { id: string; mapping: string; pressed: number; values: number[] | null; axes: number[] }
 const padStates: (PadState | null)[] = [null, null, null, null];
 const padActuators: unknown[] = [null, null, null, null];
@@ -314,7 +307,6 @@ function applyPadToken(t: (string | number | null)[]): void {
 /** 作った Gamepad の形は、状態が変わるまで使い回す(毎フレーム作り直すと、ごみが増えてカクつきの元になる) */
 let padCache: (Gamepad | null)[] | null = null;
 let padCacheVersion = -1;
-/** アケコンの状態が変わるたびに増やす */
 let padVersion = 0;
 function syntheticPads(): (Gamepad | null)[] {
   if (padCache && padCacheVersion === padVersion) return padCache;
@@ -339,7 +331,6 @@ function buildPads(): (Gamepad | null)[] {
   });
 }
 
-// ---- タイマー ----
 interface TimerEntry { fn: (...a: unknown[]) => void; args: unknown[]; interval: boolean; ms: number; real?: ReturnType<typeof setTimeout> }
 let timerSeq = 0;
 const timers = new Map<number, TimerEntry>();
@@ -358,7 +349,7 @@ const producedTimers: string[] = [];
 const producedFetches: string[] = [];
 function timerTag(fn: unknown, ms: number | undefined, interval: boolean): string {
   let src = '';
-  try { src = typeof fn === 'function' ? Function.prototype.toString.call(fn).replace(/\s+/g, ' ').slice(0, 80) : String(fn).slice(0, 40); } catch { /* ignore */ }
+  try { src = typeof fn === 'function' ? Function.prototype.toString.call(fn).replace(/\s+/g, ' ').slice(0, 80) : String(fn).slice(0, 40); } catch {}
   return `${interval ? 'I' : 'T'}${ms ?? 0}:${src}`;
 }
 
@@ -373,7 +364,6 @@ function fireTimer(id: number): void {
   try { t.fn(...t.args); } catch (e) { setTimeoutReal(() => { throw e; }, 0); }
 }
 
-// ---- 通信 ----
 let fetchSeq = 0;
 /** 応答を記録に残す時の1切れの大きさ(文字数。日本語でも小分けの上限に収まる長さ) */
 const RESPONSE_PART = 12_000;
@@ -418,7 +408,6 @@ function makeResponse(status: number, ctype: string, text: string): Response {
   return r;
 }
 
-// ---- 入れ直し(再生) ----
 const keyTarget = (): EventTarget => document.activeElement ?? document.body ?? window;
 let docHidden = false;
 
@@ -596,15 +585,14 @@ function parentOrigin(): string {
     const anc = (location as Location & { ancestorOrigins?: DOMStringList }).ancestorOrigins;
     if (anc && anc.length > 0) return anc[0];
     if (document.referrer) return new URL(document.referrer).origin;
-  } catch { /* ignore */ }
+  } catch {}
   return location.origin;
 }
 
 function postStatus(): void {
-  try { window.parent?.postMessage({ type: 'gamecenter:replay-status', status }, parentOrigin()); } catch { /* ignore */ }
+  try { window.parent?.postMessage({ type: 'gamecenter:replay-status', status }, parentOrigin()); } catch {}
 }
 
-// ---- 送信(記録) ----
 const MAX_CHUNK_BYTES = 48_000;
 const utf8 = typeof TextEncoder !== 'undefined' ? new TextEncoder() : null;
 const byteLength = (text: string): number => (utf8 && text.length > MAX_CHUNK_BYTES / 4 ? utf8.encode(text).length : text.length * 3);
@@ -679,7 +667,6 @@ export function flushReplay(final = false, beacon = false): void {
   void drainOutbox();
 }
 
-// ---- 非同期の待ち(読み込みなど)を、記録と再生で同じ所で終わらせる ----
 let barrierSeq = 0;
 interface BarrierWait { settled: boolean; ok: boolean; value: unknown; resolve?: (v: unknown) => void; reject?: (e: unknown) => void; released: boolean }
 const barriers = new Map<number, BarrierWait>();
@@ -712,7 +699,6 @@ function maybeRelease(w: BarrierWait): void {
   if (blockedOn === w) blockedOn = null;
 }
 
-// ---- 公開 ----
 export function getReplayMode(): ReplayMode { return mode; }
 export function getReplayId(): string | undefined { return mode === 'record' ? replayId : undefined; }
 
@@ -753,7 +739,6 @@ export function markReplayUnreplayable(why: string): void {
   push(['x', why]);
 }
 
-// ---- 差し替え ----
 function newId(): string {
   try { return crypto.randomUUID(); } catch { return `r-${realDateNow().toString(36)}-${Math.floor(realNowFn()).toString(36)}`; }
 }
@@ -939,7 +924,6 @@ function installRecord(game: string): void {
   window.addEventListener('pagehide', () => flushReplay(true, true));
 }
 
-// ---- 早送り中の音を消す ----
 // ゲームの音の時計(AudioContext.currentTime)は止めずに、スピーカーへ出る手前の音量だけを 0 にする(音の鳴らし方は、記録と同じまま)
 const muteGains: GainNode[] = [];
 const muteGainOf = new WeakMap<BaseAudioContext, GainNode>();
@@ -1062,7 +1046,7 @@ function installReplay(game: string, id: string): void {
   Object.defineProperty(window, 'localStorage', { configurable: true, get: () => ls });
   Object.defineProperty(window, 'sessionStorage', { configurable: true, get: () => ss });
   // 再生ではサーバーへ何も送らない
-  try { navigator.sendBeacon = () => true; } catch { /* ignore */ }
+  try { navigator.sendBeacon = () => true; } catch {}
 
   // 本物の入力は止める(記録した入力だけを届ける)
   const block = (e: Event) => { if (e.isTrusted) { e.stopImmediatePropagation(); e.preventDefault(); } };
@@ -1070,7 +1054,6 @@ function installReplay(game: string, id: string): void {
   Object.defineProperty(document, 'hidden', { configurable: true, get: () => docHidden });
   Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (docHidden ? 'hidden' : 'visible') });
 
-  // 親(管理画面)からの操作: 速さ・一時停止
   window.addEventListener('message', (e) => {
     if (e.origin !== parentOrigin() || e.source !== window.parent) return;
     const m = e.data as { type?: string; speed?: number; paused?: boolean } | null;

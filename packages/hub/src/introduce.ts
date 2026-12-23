@@ -172,7 +172,6 @@ if (!supportsNativeLazyMedia && 'IntersectionObserver' in window) {
   }
 }
 
-// Section 01: 10タイトルのサムネイル一覧からプレビュー動画を切り替え
 const showcaseStrip = document.getElementById('showcase-strip');
 const showcaseTitle = document.getElementById('showcase-title');
 const showcaseDesc = document.getElementById('showcase-desc');

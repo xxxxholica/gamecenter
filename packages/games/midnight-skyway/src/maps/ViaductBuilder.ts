@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { mulberry32 } from '../../../../shared/online/seededRandom';
 
-/** Highway asphalt: solid edge lines and ONE dashed centre line (two lanes). */
 export function makeHighwayTexture(roadWidth: number, repeatMetres: number): THREE.CanvasTexture {
   const W = 512, H = 1024;
   const c = document.createElement('canvas');
@@ -17,7 +16,6 @@ export function makeHighwayTexture(roadWidth: number, repeatMetres: number): THR
   }
   g.putImageData(img, 0, 0);
   const pxPerM = W / roadWidth;
-  // wheel-track wear in each lane
   for (const f of [1 / 4, 3 / 4]) {
     const cx = W * f, grad = g.createLinearGradient(cx - 60, 0, cx + 60, 0);
     grad.addColorStop(0, 'rgba(0,0,0,0)'); grad.addColorStop(0.5, 'rgba(15,15,18,0.28)'); grad.addColorStop(1, 'rgba(0,0,0,0)');
@@ -25,10 +23,10 @@ export function makeHighwayTexture(roadWidth: number, repeatMetres: number): THR
   }
   g.fillStyle = 'rgba(238,238,232,0.95)';
   const lw = 0.18 * pxPerM;
-  g.fillRect(0.35 * pxPerM, 0, lw, H);                 // left edge line
-  g.fillRect(W - 0.35 * pxPerM - lw, 0, lw, H);        // right edge line
+  g.fillRect(0.35 * pxPerM, 0, lw, H);
+  g.fillRect(W - 0.35 * pxPerM - lw, 0, lw, H);
   const pxPerMAlong = H / repeatMetres;
-  const dash = 4 * pxPerMAlong;                        // 4 m dash, 4 m gap (repeat 16 m -> 2 dashes)
+  const dash = 4 * pxPerMAlong; // 破線4m・間隔4m（16m周期で2本）
   for (let y = 0; y < H; y += dash * 2) g.fillRect(W / 2 - lw / 2, y, lw, dash);
   const tex = new THREE.CanvasTexture(c);
   tex.wrapT = THREE.RepeatWrapping;

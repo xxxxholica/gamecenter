@@ -80,19 +80,17 @@ class StreetBBoyGame {
   private stage: Stage | null = null;
   private player: Player | null = null;
 
-  // Title Scene specific entities
   private titleGroup: THREE.Group | null = null;
   private titleDancer: Player | null = null;
 
   private state: GameState = 'title';
   private stateTimer: number = 0;
-  /** ポーズ(Backspace / SELECT): プレイ中に止めて、やり直せる */
   private readonly pause = new ArcadePause({
     accent: '#ffe600',
     isPlaying: () => this.state === 'playing' && !!this.player && !this.player.isDead,
     onOpen: () => {
       this.tutorialHandle?.pause();
-      this.countdownHandle?.pause();     // 3・2・1 の最中も開ける(数字はポーズの間、止まる)
+      this.countdownHandle?.pause(); // カウントダウン中もポーズ可能
     },
     onClose: () => {
       this.tutorialHandle?.resume();
@@ -101,12 +99,11 @@ class StreetBBoyGame {
     onRestart: () => this.retryFromResult(),
   });
 
-  // Gameplay metrics
   private currentStage: number = 1;
   private hordeAlerted: boolean = false;
   private score: number = 0;
   private timeLeft: number = 99;
-  /** ゲーム開始前のアクティブチュートリアル中は true(時間は進まず、開始地点で自由に操作を試せる) */
+  /** チュートリアル中フラグ(タイマーと敵・死亡判定を停止する) */
   private inTutorial = false;
   private tutorialLastStep = -1;
   private tutorialMoveDist = 0;
@@ -117,11 +114,10 @@ class StreetBBoyGame {
   private tutorialEnemy: SecurityBot | null = null;
   private tutorialProj: EnemyProjectile | null = null;
   private tutorialHandle: ArcadeTutorialHandle | null = null;
-  /** ステージ開始前の 3・2・1・GO! の間は true(時間が進まず、操作できない) */
+  /** 開始カウントダウン中フラグ(タイマーと入力を停止する) */
   private countingDown = false;
   private countdownHandle: ArcadeCountdownHandle | null = null;
   private lives: number = INITIAL_LIVES;
-  // 分析用: 1プレイ内の統計
   private lastDeathCause = '';
   private deathsByCause: Record<string, number> = {};
   private cassettesTaken = 0;
@@ -129,11 +125,10 @@ class StreetBBoyGame {
   private maxComboSeen = 0;
   private stompKills = 0;
 
-  // Result Menu Navigation (0: 再挑戦, 1: タイトルに戻る, 2: ゲームを終了)
+  // リザルト選択肢 (0: 再挑戦, 1: タイトルに戻る, 2: ゲームを終了)
   private resultMenuFocus: number = 0;
   private resultArmTime: number = 0;
 
-  // Camera Shake & Combo System
   private cameraShakeTimer: number = 0;
   private cameraShakeIntensity: number = 0;
   private comboHits: number = 0;
@@ -142,24 +137,20 @@ class StreetBBoyGame {
 
   // 縦穴を落ちて1面の舞台へ戻る演出の進み具合(0=天国〜1=1面の夜の街)
   private returnBlend: number = 0;
-  // 1面の街が現れてから、操作が効かず、自動でゴールまで走っている間
+  // FINALの縦穴を正規に落下通過したかのフラグ(ゴール到達条件)
   private homecoming: boolean = false;
-  // ゴールの爆発の続き(秒)。ゴール後しばらく、花火と火花を連続して上げる
   private goalBlastTimer: number = 0;
   private goalBlastTick: number = 0;
   private goalFlashEl: HTMLDivElement | null = null;
 
-  // 最後に通過したチェックポイント(ミスした時の再開地点)
   private checkpoint: { x: number; y: number } | null = null;
   // ミスから再開(またはゲームオーバー)までの待ちタイマー。やり直し・タイトルに戻るときに取り消す
   private respawnTimer: number | null = null;
 
-  // ?debug=collision のときだけ有効な、判定の可視化
   private collisionDebug: CollisionDebugOverlay | null = null;
 
   private lastTime: number = performance.now();
 
-  // ベンチマーク(?bench=1): 指定のステージを、ボットの操作で走る
   private readonly benchScene = benchParam('scene');
   private benchClock = 0;
   private benchBestX = 0;
@@ -192,7 +183,7 @@ class StreetBBoyGame {
     this.sound = new SoundManager();
     this.hud = new HudManager();
 
-    // 結果画面の Backspace(アケコンは SELECT)は、タイトルへ戻る
+    // リザルト画面の Backspace はホーム帰還ではなくタイトル戻りに割り当てる
     window.addEventListener('keydown', (e) => {
       if (e.code !== 'Backspace' || e.repeat) return;
       if ((this.state === 'game_over' || this.state === 'clear') && !this.hud.isNameEntryOpen && performance.now() >= this.resultArmTime) {
@@ -221,7 +212,6 @@ class StreetBBoyGame {
     this.renderer.getContext().finish();
     this.lastTime = performance.now();
 
-    // Start rendering loop
     requestAnimationFrame(this.gameLoop);
 
     declareBenchTargets([
@@ -300,7 +290,6 @@ class StreetBBoyGame {
       this.resultArmTime = performance.now() + 800;
     };
 
-    // Ranking screen click to play
     const rankingOverlay = document.getElementById('ranking-overlay');
     if (rankingOverlay) {
       rankingOverlay.addEventListener('click', () => {
@@ -326,7 +315,7 @@ class StreetBBoyGame {
   }
 
   private openResultScreen(status: 'clear' | 'gameover'): void {
-    this.resultMenuFocus = 0; // 再挑戦がデフォルト
+    this.resultMenuFocus = 0;
     this.resultArmTime = performance.now() + 600;
     const totalDeaths = Object.values(this.deathsByCause).reduce((a, b) => a + b, 0);
     const perfect = status === 'clear' && totalDeaths === 0 && this.goldTaken === 0;
@@ -355,13 +344,11 @@ class StreetBBoyGame {
     }
     if (performance.now() < this.resultArmTime) return;
 
-    // 確定: アケコンAボタン または Enter/Space (W・矢印上のジャンプでは確定しない)
     if (input.confirmPressed) {
       if (this.resultMenuFocus === 0) this.retryFromResult();
       else if (this.resultMenuFocus === 1) this.setupTitleScene();
       else returnToHub();
     } else if (input.cancelPressed) {
-      // Bボタン / Backspace: タイトルへ戻る
       this.setupTitleScene();
     }
   }
@@ -374,9 +361,6 @@ class StreetBBoyGame {
     this.renderer.setSize(w, h);
   };
 
-  // -------------------------------------------------------------
-  // TITLE SCENE (Dynamic 3D Street Showcase)
-  // -------------------------------------------------------------
   private setupTitleScene(): void {
     this.cleanupGameplay();
 
@@ -407,10 +391,8 @@ class StreetBBoyGame {
     }
     this.arcadeTitleScreen.show();
 
-    // 最初のステージ(Stage 1: BRONX STREET)を背景として生成
     this.stage = new Stage(this.scene, 1);
 
-    // 主人公ダンサーをステージ1のスタート地点に配置
     this.titleDancer = new Player();
     this.titleDancer.reset(2.2, 0);
     this.titleDancer.isGrounded = true;
@@ -418,7 +400,6 @@ class StreetBBoyGame {
     this.titleDancer.mesh.position.set(this.titleDancer.x, this.titleDancer.y, TITLE_DANCER_Z);
     this.scene.add(this.titleDancer.mesh);
 
-    // 主人公を照らすドラマチックなフロントスポットライト
     this.titleGroup = new THREE.Group();
     const titleKeyLight = new THREE.SpotLight(0xffea00, 4.5, 12, Math.PI / 3, 0.4);
     titleKeyLight.position.set(2.2, 3.5, 3.5);
@@ -428,16 +409,12 @@ class StreetBBoyGame {
     this.titleGroup.add(titleKeyLight, titleRimLight);
     this.scene.add(this.titleGroup);
 
-    // 主人公をズームインしつつロゴの下に全身が美しく収まるカメラアングル
     this.camera.position.set(2.2, 1.1, 4.5 + TITLE_DANCER_Z);
     this.camera.lookAt(2.2, 0.8, TITLE_DANCER_Z);
 
     this.input.resetIdleTimer();
   }
 
-  // -------------------------------------------------------------
-  // GAMEPLAY INITIALIZATION
-  // -------------------------------------------------------------
   private startGame(isDemo: boolean = false): void {
     const canReuseTitleStage = (this.state === 'title' || this.state === 'attract_ranking')
       && this.stage !== null
@@ -528,7 +505,6 @@ class StreetBBoyGame {
     this.input.resetIdleTimer();
   }
 
-  /** ベンチマークで指定されたステージ(通常は常に1)。 */
   private benchStartStage(): number {
     if (this.benchScene !== 'play') return 1;
     const n = Number(benchParam('stage'));
@@ -699,7 +675,6 @@ class StreetBBoyGame {
     }
   }
 
-  /** ステージ1開始前: 時間を止めたまま、開始地点で実際にギミックや敵にアクションを当てて覚えるチュートリアル */
   private beginTutorial(): void {
     this.hud.hideCenterBanner();
     this.hud.setGameplayHUDVisible(false);
@@ -764,27 +739,21 @@ class StreetBBoyGame {
     return (STAGE_CONFIGS[stage] ?? STAGE_CONFIGS[1]).timeLimit;
   }
 
-  // -------------------------------------------------------------
-  // MAIN LOOP
-  // -------------------------------------------------------------
   private gameLoop = (timestamp: number): void => {
     requestAnimationFrame(this.gameLoop);
 
-    const dt = Math.min((timestamp - this.lastTime) / 1000, 0.05); // Cap delta time for stable physics
+    const dt = Math.min((timestamp - this.lastTime) / 1000, 0.05); // 物理安定化のためΔtを50msで上限クランプ
     this.lastTime = timestamp;
 
     let inputState = this.input.update();
     if (this.benchScene === 'play') inputState = this.applyBenchBot(inputState, dt);
 
-    // ポーズ中は進めない(描画だけ続ける)
     if (this.pause.isOpen) {
       this.renderer.render(this.scene, this.camera);
       return;
     }
 
-    // 1. 無操作デモは撤廃。タイトル画面を常時維持する。
-
-    // 2. State Machine Update
+    // 無操作デモは撤廃し、タイトル画面を常時維持する
     switch (this.state) {
       case 'title':
         this.updateTitle(dt, timestamp);
@@ -815,7 +784,6 @@ class StreetBBoyGame {
     this.renderer.render(this.scene, this.camera);
   };
 
-  /** 判定の可視化(?debug=collision)。solid=緑 / oneWay=青 / trigger=黄 / hazard=赤 / player=白 / attack=マゼンタ */
   private updateCollisionDebug(): void {
     if (!this.collisionDebug) return;
     const shapes: DebugShape[] = [];
@@ -830,9 +798,6 @@ class StreetBBoyGame {
     this.collisionDebug.update(shapes);
   }
 
-  // -------------------------------------------------------------
-  // TITLE UPDATE
-  // -------------------------------------------------------------
   private updateTitle(dt: number, time: number): void {
     this.stateTimer += dt;
 
@@ -845,27 +810,21 @@ class StreetBBoyGame {
       this.titleDancer.mesh.position.set(this.titleDancer.x, this.titleDancer.y, TITLE_DANCER_Z);
     }
 
-    // 主人公を中心にしたズームインカメラ（臨場感ある微細スウィング）
     const camSwayX = Math.sin(this.stateTimer * 0.6) * 0.15;
     const camSwayY = Math.cos(this.stateTimer * 0.8) * 0.04;
     this.camera.position.set(2.2 + camSwayX, 1.1 + camSwayY, 4.5 + TITLE_DANCER_Z);
     this.camera.lookAt(2.2, 0.8, TITLE_DANCER_Z);
   }
 
-  // -------------------------------------------------------------
-  // ATTRACT DEMO UPDATE
-  // -------------------------------------------------------------
   private updateAttractDemo(dt: number, time: number, input: InputState): void {
     this.stateTimer += dt;
 
-    // Interrupt attract demo immediately on ANY input!
     if (input.anyActionPressed) {
       this.sound.init();
       this.startGame();
       return;
     }
 
-    // Demo duration ~10s -> Switch to ranking
     if (this.stateTimer >= 10) {
       this.state = 'attract_ranking';
       this.stateTimer = 0;
@@ -874,10 +833,9 @@ class StreetBBoyGame {
       return;
     }
 
-    // Automated script for Stage 1 demo
     const demoInput: InputState = {
       left: false,
-      right: true, // Auto dash right
+      right: true,
       down: false,
       jump: false,
       jumpPressed: false,
@@ -892,12 +850,10 @@ class StreetBBoyGame {
     };
 
     if (this.player) {
-      // Auto jump over first pit (X: 23-28)
       if (this.player.x > 22 && this.player.x < 24 && this.player.isGrounded) {
         demoInput.jump = true;
         demoInput.jumpPressed = true;
       }
-      // Auto spin attack through first cardboard box (X: 18)
       if (this.player.x > 16.5 && this.player.x < 18.5) {
         demoInput.spinPressed = true;
       }
@@ -906,43 +862,32 @@ class StreetBBoyGame {
     this.runPhysicsAndCollisions(dt, time, demoInput);
   }
 
-  // -------------------------------------------------------------
-  // ATTRACT RANKING UPDATE
-  // -------------------------------------------------------------
   private updateAttractRanking(dt: number, input: InputState): void {
     this.stateTimer += dt;
 
-    // Interrupt immediately on any input to start real game
     if (input.anyActionPressed) {
       this.sound.init();
       this.startGame();
       return;
     }
 
-    // After ~6s, return to title screen
     if (this.stateTimer >= 6) {
       this.setupTitleScene();
     }
   }
 
-  // -------------------------------------------------------------
-  // PLAYING UPDATE
-  // -------------------------------------------------------------
   private updatePlaying(dt: number, time: number, input: InputState): void {
-    // カウントダウン中: 時間も操作も止め、ステージとカメラだけ動かす
     if (this.countingDown) {
       this.stage?.update(dt, time * 0.001, this.camera.position.x);
       this.updateCamera(dt);
       return;
     }
 
-    // チュートリアル中: 敵・大群・死亡判定・タイマーを完全に止め、開始地点の地面上だけで安全に自機を動かす
     if (this.inTutorial) {
       this.updateTutorial(dt, time, input);
       return;
     }
 
-    // Time countdown
     this.timeLeft -= dt;
     this.hud.updateTime(this.timeLeft);
 
@@ -954,7 +899,6 @@ class StreetBBoyGame {
       return;
     }
 
-    // Combo timer decay
     if (this.comboTimer > 0) {
       this.comboTimer -= dt;
       if (this.comboTimer <= 0) {
@@ -965,10 +909,7 @@ class StreetBBoyGame {
     this.runPhysicsAndCollisions(dt, time, input);
   }
 
-  /**
-   * チュートリアル専用の安全な自機＆練習ギミック更新。
-   * 開始地点(x: -1.5〜4.5, y: 0)の床の上で、左右移動・ジャンプ・敵と箱のスピン撃破を実物で体験させる。
-   */
+  /** 開始地点(x: -1.5〜4.5, y: 0)の安全な床上でチュートリアル専用の自機と練習ギミックを更新する */
   private updateTutorial(dt: number, time: number, input: InputState): void {
     if (!this.player || !this.stage) return;
 
@@ -1029,7 +970,6 @@ class StreetBBoyGame {
       this.stage.particleSystem.spawnSmoke(this.player.x, this.player.y);
     }
 
-    // 開始地点の安全範囲にクランプし、地面(y=0)で着地させる
     this.player.x = Math.max(-1.5, Math.min(4.5, this.player.x));
     if (this.player.y <= 0) {
       this.player.y = 0;
@@ -1070,7 +1010,6 @@ class StreetBBoyGame {
       this.tutorialProj.update(dt);
       const projBox = this.tutorialProj.getAABB();
       if (!this.tutorialProj.isDeflected) {
-        // スピン攻撃中（またはレーザー接近中にスピン入力）でレーザーを跳ね返す
         const deflectBox = { x: pBox.x - 1.6, y: pBox.y - 0.2, w: pBox.w + 3.2, h: pBox.h + 0.6 };
         if (this.player.isSpinning && (this.checkAABB(deflectBox, projBox) || activeInput.spinPressed)) {
           const dirToEnemy = this.tutorialEnemy && this.tutorialEnemy.x < this.player.x ? -1 : 1;
@@ -1171,13 +1110,9 @@ class StreetBBoyGame {
     }
   }
 
-  // -------------------------------------------------------------
-  // CORE PHYSICS & COLLISION ENGINE (Mario-grade 2.5D AABB)
-  // -------------------------------------------------------------
   private runPhysicsAndCollisions(dt: number, time: number, input: InputState): void {
     if (!this.player || !this.stage) return;
 
-    // If player is already dead, run death physics/animation and skip all gameplay collisions
     if (this.player.isDead) {
       this.player.update(dt, input);
       this.player.mesh.position.set(this.player.x, this.player.y, 0);
@@ -1186,21 +1121,18 @@ class StreetBBoyGame {
       return;
     }
 
-    // 縦穴を通過して地上へ帰還したことを記録
     const dropShaft = this.stage.dropShaft;
     if (dropShaft && !this.homecoming && this.player.x > dropShaft.x0 && this.player.x < dropShaft.x1 && this.player.y < dropShaft.revealY) {
       this.homecoming = true;
       this.stage.vanishShaft();
     }
 
-    // Spin attack trigger
     if (input.spinPressed && this.player.triggerSpin()) {
       this.sound.playSpin();
       this.stage.particleSystem.spawnShockwave(this.player.x, this.player.y);
       this.triggerCameraShake(0.15, 0.15);
     }
 
-    // Update player movement & physics
     // 縦穴の中では、落下速度に上限をつけて、ゆっくり舞い降りる(レーザーを避ける時間をつくる)
     const shaft = this.stage?.dropShaft;
     this.player.fallSpeedLimit = shaft && this.player.x > shaft.x0 && this.player.x < shaft.x1 ? shaft.fallSpeedLimit : 24;
@@ -1212,7 +1144,6 @@ class StreetBBoyGame {
       this.stage.particleSystem.spawnSmoke(this.player.x, this.player.y);
     }
 
-    // Invincibility fx
     if (this.player.isInvincible) {
       this.player.animateGoldGlow(time * 0.001);
       this.hud.setInvincibleBorder(true);
@@ -1224,17 +1155,11 @@ class StreetBBoyGame {
       this.hud.setInvincibleBorder(false);
     }
 
-    // Pit fall check
     if (this.player.y < -5) {
       this.handlePlayerDeath(false, '穴に落下');
       return;
     }
 
-    // -------------------------------------------------------------
-    // 体を止める判定(ソリッド / 一方通行)。すべて resolveSolid を通す。
-    //  solid  : 地面・ブロック・缶・消火栓の本体・サブウーファー → 上に乗れる / 横は壁 / 下から頭突き
-    //  oneWay : 薄い足場板・ゴンドラ・レールカート・崩れる足場 → 下からは通り抜け、上からだけ着地
-    // -------------------------------------------------------------
     let groundedThisFrame = false;
     const attackBox = this.player.getAttackAABB();
 
@@ -1251,7 +1176,6 @@ class StreetBBoyGame {
       }
     }
 
-    // 動く足場(ゴンドラ・レールカート): 上に乗ると一緒に運ばれる
     for (const mp of this.stage.movingPlatforms) {
       if (this.resolveSolid(mp.getAABB(), 'oneWay') === 'top') {
         groundedThisFrame = true;
@@ -1260,7 +1184,6 @@ class StreetBBoyGame {
       }
     }
 
-    // 崩れる足場: 乗ると崩壊のカウントダウンが始まる
     for (const cp of this.stage.crumblingPlatforms) {
       if (!cp.isActive) continue;
       if (this.resolveSolid(cp.getAABB(), 'oneWay') === 'top') {
@@ -1269,7 +1192,6 @@ class StreetBBoyGame {
       }
     }
 
-    // ブロック(?ブロック / レンガ)
     for (const block of this.stage.blocks) {
       if (block.isDestroyed) continue;
       const hit = this.resolveSolid(block.getAABB(), 'solid', 0.08, 0.08);
@@ -1280,7 +1202,7 @@ class StreetBBoyGame {
       }
     }
 
-    // 壊せる障害物(缶・段ボール): スピン/無敵の攻撃で壊れる。壊れなければソリッド
+    // 攻撃判定が当たれば破壊し、当たらなければソリッド壁として扱う
     for (let i = this.stage.obstacles.length - 1; i >= 0; i--) {
       const obs = this.stage.obstacles[i];
       if (obs.isDestroyed) continue;
@@ -1314,7 +1236,6 @@ class StreetBBoyGame {
       if (this.resolveSolid(hydBox, 'solid') === 'top') groundedThisFrame = true;
     }
 
-    // サブウーファー: ソリッド。上から乗ると高く跳ね上げる
     for (const sub of this.stage.subwoofers) {
       if (this.resolveSolid(sub.getAABB(), 'solid') === 'top') {
         sub.bounce();
@@ -1332,10 +1253,9 @@ class StreetBBoyGame {
       this.player.isGrounded = false;
     }
 
-    // Refresh player AABB after all solid collision adjustments
+    // ソリッド補正後の座標でプレイヤーAABBを再取得する
     const pBox = this.player.getAABB();
 
-    // Cassette Collection
     for (const cassette of this.stage.cassettes) {
       if (cassette.isCollected) continue;
       if (this.checkAABB(pBox, cassette.getAABB())) {
@@ -1361,12 +1281,10 @@ class StreetBBoyGame {
       }
     }
 
-    // Check if player invincibility expired to revert BGM tempo
     if (!this.player.isInvincible) {
       this.sound.setGoldMode(false);
     }
 
-    // Grind Rails
     let onRail = false;
     for (const rail of this.stage.grindRails) {
       const rBox = rail.getAABB();
@@ -1410,7 +1328,6 @@ class StreetBBoyGame {
       this.player.isGrinding = false;
     }
 
-    // Steam Vents (Updraft Lift)
     for (const vent of this.stage.steamVents) {
       if (vent.isSteaming) {
         const vBox = vent.getAABB();
@@ -1421,8 +1338,7 @@ class StreetBBoyGame {
       }
     }
 
-    // 消火栓の水柱(トリガー): 噴出中に触れると高く打ち上げる。
-    // 打ち上げは触れている間ずっと続けるが、得点・コンボ・効果音は「入った瞬間」の1回だけ(毎フレーム出すと、1回通るだけで数万点入る)
+    // 水柱の打ち上げは滞在中継続するが、コンボ・効果音は毎フレーム多重加算を防ぐため進入時の1回のみ
     for (const hyd of this.stage.fireHydrants) {
       const column = hyd.getColumnAABB();
       const inside = !!column && this.checkAABB(pBox, column);
@@ -1439,7 +1355,6 @@ class StreetBBoyGame {
       }
     }
 
-    // チェックポイント(トリガー): 通過するとミス後の再開地点になる
     for (const cp of this.stage.checkpoints) {
       if (!cp.isReached && this.checkAABB(pBox, cp.getAABB())) {
         cp.reach();
@@ -1453,7 +1368,6 @@ class StreetBBoyGame {
       }
     }
 
-    // Security Laser Grids (Slide Underneath to Evade!)
     for (const laser of this.stage.laserGrids) {
       const beamBox = laser.getBeamAABB();
       if (this.checkAABB(pBox, beamBox)) {
@@ -1468,7 +1382,6 @@ class StreetBBoyGame {
       }
     }
 
-    // Enemies Interaction
     for (const enemy of this.stage.enemies) {
       enemy.update(dt, this.player.x, (proj) => {
         if (this.stage) {
@@ -1479,12 +1392,10 @@ class StreetBBoyGame {
       }, this.player.y);
       if (enemy.isDead) continue;
 
-      // Solid environment wall collision (platforms, stairs, blocks, street obstacles)
       this.stage.updateEnemyCollisions(enemy);
 
       const eBox = enemy.getAABB();
 
-      // Attack Box check (Spin or Gold Invincible)
       // 浮遊する敵(ドローン)は、上でも下でも横でも、スピンが近くをかすめれば落とせる(判定を上下に広げる)
       const hurtBox = enemy instanceof SurveillanceDrone
         ? { x: eBox.x, y: eBox.y - DRONE_SPIN_REACH, w: eBox.w, h: eBox.h + DRONE_SPIN_REACH * 2 }
@@ -1499,9 +1410,7 @@ class StreetBBoyGame {
         continue;
       }
 
-      // Normal Player Contact Check
       if (this.checkAABB(pBox, eBox)) {
-        // Stomp from above (Player is falling and the feet are in the top half of the enemy)
         if (this.player.vy < 0 && pBox.y >= eBox.y + eBox.h * 0.5) {
           enemy.defeat(4, 6);
           this.player.bounceOnEnemy();
@@ -1512,18 +1421,16 @@ class StreetBBoyGame {
           this.stompKills++;
           this.triggerCameraShake(0.18, 0.18);
         } else if (this.player.spawnShieldTimer <= 0) {
-          // Hurt / Death by contact
           this.handlePlayerDeath(false, '敵との接触');
           return;
         }
       }
     }
 
-    // 後ろから追ってくる犬の大群の出現と後片付け。迫ってくる圧力を画面の縁の警告で伝える
     this.stage.updateEnemies(dt, this.player.x, this.player.y);
     const pressure = this.stage.getHordePressure(this.player.x);
     this.hud.setHordeWarning(pressure);
-    // 群れがすぐ後ろまで迫った瞬間に、警告音を一度鳴らす(離れたら、また鳴るようにする)
+    // 接近警告音の連続再生を防ぐヒステリシス(0.65で鳴動、0.3未満で再武装)
     if (pressure > 0.65 && !this.hordeAlerted) {
       this.hordeAlerted = true;
       this.sound.playLaserWarning();
@@ -1531,7 +1438,6 @@ class StreetBBoyGame {
       this.hordeAlerted = false;
     }
 
-    // Projectile Collisions (Deflection with Spin Attack, Damage on Player, Deflected hitting Enemies, Obstacle Blocking)
     for (const proj of this.stage.projectiles) {
       if (proj.isDead) continue;
       const projBox = proj.getAABB();
@@ -1544,7 +1450,6 @@ class StreetBBoyGame {
         continue;
       }
 
-      // Deflected Projectile hitting Enemies
       if (proj.isDeflected) {
         for (const enemy of this.stage.enemies) {
           if (enemy.isDead) continue;
@@ -1562,10 +1467,8 @@ class StreetBBoyGame {
         continue;
       }
 
-      // Enemy Projectile hitting Player
       if (this.checkAABB(pBox, projBox)) {
         if (this.player.isSpinning) {
-          // Spin attack deflects projectile!
           proj.deflect();
           this.sound.playDeflect();
           this.stage.particleSystem.spawnSparkles(proj.x, proj.y, 12, 0x00f0ff);
@@ -1573,7 +1476,6 @@ class StreetBBoyGame {
           this.addScore(300);
           this.triggerCameraShake(0.2, 0.15);
         } else if (this.player.isInvincible || this.player.spawnShieldTimer > 0) {
-          // Gold invincibility or spawn shield destroys projectile
           proj.isDead = true;
           this.sound.playSmash();
           this.stage.particleSystem.spawnSparkles(proj.x, proj.y, 8, 0xffea00);
@@ -1585,7 +1487,6 @@ class StreetBBoyGame {
       }
     }
 
-    // Goal Reach Check (Turntable stage at end of level)
     const goalBox = this.stage.getGoalAABB();
     if (this.checkAABB(pBox, goalBox)) {
       // 自由落下の縦穴があるステージ(FINAL)では、落下シーケンス(homecoming)を正規に通過していなければゴール無効
@@ -1596,20 +1497,14 @@ class StreetBBoyGame {
       return;
     }
 
-    // Sync 3D player mesh to post-collision coordinates
     this.player.mesh.position.set(this.player.x, this.player.y, 0);
 
-    // Update Stage World
     this.updateReturnBlend(dt);
     this.stage.update(dt, time * 0.001, this.camera.position.x);
 
-    // 2.5D Camera Tracking
     this.updateCamera(dt);
   }
 
-  // -------------------------------------------------------------
-  // 2.5D CAMERA TRACKING
-  // -------------------------------------------------------------
   /** 縦穴を落ちるあいだ、天国から1面の夜の街へ景色を移す(縦穴の上の台にいる間・リスポーン直後は天国のまま) */
   private updateReturnBlend(dt: number): void {
     if (!this.stage || !this.player) return;
@@ -1644,7 +1539,6 @@ class StreetBBoyGame {
     this.camera.position.y = THREE.MathUtils.lerp(this.camera.position.y, targetY, lerpSpeed);
     this.camera.position.z = 13.0;
 
-    // Apply Arcade Camera Shake
     if (this.cameraShakeTimer > 0) {
       this.cameraShakeTimer -= dt;
       this.camera.position.x += (Math.random() - 0.5) * this.cameraShakeIntensity;
@@ -1657,9 +1551,6 @@ class StreetBBoyGame {
     this.camera.lookAt(this.camera.position.x + 0.5, this.camera.position.y - 0.8, 0);
   }
 
-  // -------------------------------------------------------------
-  // STAGE CLEAR GOAL SEQUENCE
-  // -------------------------------------------------------------
   private handleGoalClear(): void {
     if (!this.player || !this.stage || this.state !== 'playing') return;
 
@@ -1685,12 +1576,10 @@ class StreetBBoyGame {
     this.player.vy = 0;
     this.player.isVictory = true;
 
-    // Time Bonus Calculation
     const timeBonus = Math.floor(this.timeLeft) * 100;
     const stageBonus = stageClearBonus(this.currentStage);
     this.addScore(timeBonus + stageBonus);
 
-    // 縦穴を落ちてきたゴールは、爆発で華々しく飾る
     if (this.stage.dropShaft) this.startGoalExplosion();
 
     if (this.currentStage === FINAL_STAGE) {
@@ -1700,7 +1589,6 @@ class StreetBBoyGame {
     }
   }
 
-  /** 落下のゴールの爆発: 一瞬の閃光、衝撃波、火花と花火の連発、大きな画面の揺れと爆発音 */
   private startGoalExplosion(): void {
     if (!this.stage) return;
     const gx = this.stage.goalX;
@@ -1721,7 +1609,6 @@ class StreetBBoyGame {
     this.goalBlastTimer = 1.6;
     this.goalBlastTick = 0;
 
-    // 画面全体の白い閃光
     if (!this.goalFlashEl) {
       const el = document.createElement('div');
       el.style.cssText = 'position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:8;';
@@ -1734,7 +1621,6 @@ class StreetBBoyGame {
   private updateClear(dt: number, time: number, input: InputState): void {
     this.stateTimer += dt;
 
-    // ゴールの爆発の続き(0.12秒ごとに、花火と火花を上げて、少し揺らす)
     if (this.goalBlastTimer > 0 && this.stage) {
       this.goalBlastTimer -= dt;
       this.goalBlastTick -= dt;
@@ -1750,7 +1636,6 @@ class StreetBBoyGame {
 
     if (this.stage) {
       this.stage.update(dt, time * 0.001, this.camera.position.x);
-      // Continuous celebratory fireworks!
       if (Math.random() < 0.25) {
         this.stage.particleSystem.spawnFireworks(
           this.stage.goalX + (Math.random() - 0.5) * 8,
@@ -1768,7 +1653,6 @@ class StreetBBoyGame {
       this.player.update(dt, dummyInput);
     }
 
-    // Camera zooms dramatically into B-Boy freeze pose!
     if (this.stage) {
       this.camera.position.x = THREE.MathUtils.lerp(this.camera.position.x, this.stage.goalX, 3.0 * dt);
       this.camera.position.y = THREE.MathUtils.lerp(this.camera.position.y, this.stage.goalY + 1.8, 3.0 * dt);
@@ -1776,13 +1660,11 @@ class StreetBBoyGame {
       this.camera.lookAt(this.stage.goalX, this.stage.goalY + 0.8, 0);
     }
 
-    // Stage progression logic
     if (this.currentStage < FINAL_STAGE) {
       if (this.stateTimer >= 3.2) {
         this.advanceToNextStage();
       }
     } else {
-      // FINAL STAGE: All Clear result overlay
       if (this.stateTimer >= 3.5 && this.resultArmTime === 0) {
         this.openResultScreen('clear');
       }
@@ -1792,9 +1674,6 @@ class StreetBBoyGame {
     }
   }
 
-  // -------------------------------------------------------------
-  // PLAYER DEATH & GAME OVER
-  // -------------------------------------------------------------
   private handlePlayerDeath(skipHurtSound: boolean = false, cause: string = '不明'): void {
     if (!this.player || this.player.isDead) return;
     this.lastDeathCause = cause;
@@ -1806,7 +1685,7 @@ class StreetBBoyGame {
 
     this.player.isDead = true;
     this.hud.setHordeWarning(0);
-    this.player.vy = 12; // Death bounce
+    this.player.vy = 12;
     if (!skipHurtSound) {
       this.sound.playHurt();
       this.hud.showCenterBanner('dead');
@@ -1821,7 +1700,6 @@ class StreetBBoyGame {
     this.respawnTimer = window.setTimeout(() => {
       this.respawnTimer = null;
       if (this.lives > 0) {
-        // 通過済みのチェックポイントがあればそこから。無ければ、ステージの開始地点から再開する
         if (this.player && this.stage) {
           const safePos: { x: number; y: number } = this.checkpoint
             ? { x: this.checkpoint.x, y: this.checkpoint.y + 0.3 }
@@ -1832,15 +1710,13 @@ class StreetBBoyGame {
             this.hud.updateTime(this.timeLeft);
           }
           this.player.reset(safePos.x, safePos.y, true);
-          // 追ってきていた犬の大群はいったん消し、少し猶予をおいてからやり直す
           this.stage.resetHorde(4);
-          // Snap camera immediately to respawn location to prevent camera disorientation
+          // リスポーン時にカメラの遅れで位置を見失わないよう即座にスナップする
           this.camera.position.x = safePos.x;
           this.camera.position.y = Math.max(3.2, safePos.y + 2.0);
           this.hud.hideCenterBanner();
         }
       } else {
-        // Game Over
         this.state = 'game_over';
         this.stateTimer = 0;
         this.sound.stopBgm();
@@ -1864,9 +1740,6 @@ class StreetBBoyGame {
     this.handleResultInput(input);
   }
 
-  // -------------------------------------------------------------
-  // UTILITIES & FEEDBACK
-  // -------------------------------------------------------------
   private triggerCameraShake(intensity: number = 0.25, duration: number = 0.25): void {
     this.cameraShakeIntensity = Math.max(this.cameraShakeIntensity, intensity);
     this.cameraShakeTimer = Math.max(this.cameraShakeTimer, duration);
@@ -1928,20 +1801,17 @@ class StreetBBoyGame {
       return null;
     }
 
-    // 1. 下から頭突き
     if ((p.vy > 0 && prevTop <= bBottom + 0.38) || (overlapY < overlapX && p.vy > 0 && pBottom < bBottom)) {
       p.y = bBottom - p.height;
       p.vy = -1.5;
       return 'bottom';
     }
-    // 2. 上から着地
     if ((p.vy <= 0 && prevBottom >= bTop - 0.38) || (overlapY < overlapX && p.vy <= 0 && pBottom >= bBottom + (bTop - bBottom) * 0.25)) {
       p.y = bTop;
       p.vy = 0;
       p.isGrounded = true;
       return 'top';
     }
-    // 3. 横から押し戻し
     if (p.prevX < bLeft || (p.x < bLeft + box.w / 2 && overlapX < overlapY)) {
       p.x = bLeft - p.width / 2;
       p.vx = Math.min(0, p.vx);
@@ -1952,7 +1822,6 @@ class StreetBBoyGame {
     return 'side';
   }
 
-  /** ブロックを下から叩いたときの効果(レンガは砕け、?ブロックはカセットを出す) */
   private onBlockHit(block: StageBlock): void {
     if (!this.stage) return;
     const hitResult = block.hit();
@@ -1965,14 +1834,12 @@ class StreetBBoyGame {
       this.triggerCameraShake(0.12, 0.15);
     } else if (hitResult.type === 'question' && hitResult.spawnedItem) {
       if (hitResult.isGold) {
-        // Spawn Gold Cassette popping out!
         this.sound.playPowerup();
         const gold = new CassetteTape(block.x, block.y + 1.2, true);
         this.stage.cassettes.push(gold);
         this.stage.scene.add(gold.mesh);
         this.stage.particleSystem.spawnSparkles(block.x, block.y + 1.2, 14, 0xffea00);
       } else {
-        // Spawn Cassette Coin
         this.sound.playCoin();
         this.addScore(100);
         this.stage.particleSystem.spawnSparkles(block.x, block.y + 1.2, 8, 0x00f0ff);
@@ -1990,7 +1857,6 @@ class StreetBBoyGame {
   }
 }
 
-// Instantiate game on load
 window.addEventListener('DOMContentLoaded', () => {
   new StreetBBoyGame();
 });

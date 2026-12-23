@@ -1,6 +1,5 @@
-// オンライン対戦で、相手のステージ(土台とタワー)を自分のステージの横に並べて3Dで描く。
-// 相手のタワーは、サーバーが約10Hzで配る様子(ブロックの種類・位置・角度)から作り、届いた位置へなめらかに寄せる。
-// 物理は動かさない(見た目だけ)。自分のステージは原点、相手は参加の番号の順に左右へ STAGE_SPACING ずつずらして置く。
+// オンライン対戦用の相手ステージ表示（物理は持たず、約 10Hz の配信状態を補間描画する）。
+// 自分のステージを原点とし、相手は参加順の差 × STAGE_SPACING だけ左右に配置する。
 import * as THREE from 'three';
 import type { TowerState } from '../../../../shared/towerProtocol';
 import { PIECES } from '../pieces';
@@ -9,7 +8,7 @@ import { BestMarker } from '../bestMarker';
 
 /** ステージどうしの間隔(m)。土台の幅 + すき間 */
 export const STAGE_SPACING = 16;
-/** 最高到達のブロックを、2人の間に置くときの位置(自分のステージの中心から、相手側へ何m)。間(間隔の半分=8m)の中で、2人のブロックが重ならない位置 */
+/** 2人の間のスペース(半幅 8m)で最高到達ラベル同士が重ならない X オフセット(m) */
 export const BETWEEN_TAG_X = 7;
 
 interface Ghost {
@@ -37,9 +36,7 @@ interface Stage {
 }
 
 export interface RivalStagesOptions {
-  /** 土台(と支柱)の見た目を新しく作る */
   makePlatform: () => THREE.Object3D;
-  /** 爆発の演出 */
   explode: (x: number, y: number, color: number, power: number) => void;
 }
 
@@ -49,7 +46,7 @@ export class RivalStages {
 
   constructor(private readonly scene: THREE.Scene, private readonly opts: RivalStagesOptions) {}
 
-  /** ステージを並べる。players は参加の番号順(index が色)。自分は原点、相手は番号の差 × 間隔の位置 */
+  /** players は参加順（配列添字で色を決定）。自身は原点、相手は添字差 × STAGE_SPACING に配置する */
   public setup(players: { id: number; name: string }[], myId: number): void {
     this.clear();
     const myIndex = Math.max(0, players.findIndex((p) => p.id === myId));
@@ -65,7 +62,6 @@ export class RivalStages {
       const platform = this.opts.makePlatform();
       root.add(platform);
       this.scene.add(root);
-      // 相手の最高到達の点線とブロック(ステージの中。線は相手の色)
       const marker = new BestMarker({ color, width: 300, tagX: offset > 0 ? -BETWEEN_TAG_X : BETWEEN_TAG_X, stripe: color });
       root.add(marker.group);
       this.stages.push({
@@ -75,14 +71,13 @@ export class RivalStages {
     });
   }
 
-  /** 並んだステージ全体の幅の中心(自分のステージからの距離) と ステージの数 */
+  /** 全ステージ配置の中心 X(m) とステージ総数を返す */
   public layout(): { center: number; count: number } | null {
     if (!this.mine) return null;
     const offsets = [0, ...this.stages.map((s) => s.offset)];
     return { center: (Math.min(...offsets) + Math.max(...offsets)) / 2, count: offsets.length };
   }
 
-  /** サーバーからの様子を反映する(落とした・脱落したら演出を出す) */
   public update(p: Record<number, TowerState & { out: boolean }>, gone: number[], camBottom: number): void {
     for (const s of this.stages) {
       if (gone.includes(s.id) && !s.gone) {
@@ -104,18 +99,15 @@ export class RivalStages {
     }
   }
 
-  /** おじゃまを受けた相手の名札を一瞬赤くする */
   public flash(id: number): void {
     const s = this.stages.find((x) => x.id === id);
     if (s) s.flash = 0.8;
   }
 
-  /** 自分の名前と色(上部のHUDに出す) */
   public myInfo(): { name: string; color: string } | null {
     return this.mine;
   }
 
-  /** 相手のステージごとの表示用の情報(上部のHUDを置く位置と中身) */
   public rivals(): { id: number; name: string; color: string; offset: number; drops: number; items: number[]; next: number[]; flags: number; out: boolean; gone: boolean; flash: boolean }[] {
     return this.stages.map((s) => ({
       id: s.id, name: s.name, color: s.color, offset: s.offset, drops: s.state.d, items: s.state.it ?? [], next: s.state.n ?? [], flags: s.state.f ?? 0,
@@ -123,7 +115,6 @@ export class RivalStages {
     }));
   }
 
-  /** 毎フレーム: 届いた位置へ寄せる・最高到達の線を動かす */
   public tick(dt: number): void {
     const k = Math.min(1, dt * 14);
     for (const s of this.stages) {
@@ -149,7 +140,6 @@ export class RivalStages {
 
   private syncGhosts(s: Stage): void {
     const list = s.state.k;
-    // 並びの同じ位置で種類が違う・余ったものは作り直す/捨てる
     for (let i = 0; i < list.length; i++) {
       const [piece, x, y, a] = list[i];
       let g = s.ghosts[i];
@@ -197,7 +187,7 @@ function greyObject(obj: THREE.Object3D): void {
   });
 }
 
-/** 相手のブロックの材質と、そのピースだけの形状を捨てる(使い回しの形状は残す) */
+// 共有フラグ付きのジオメトリは他ピースでも使うため破棄しない
 function disposeObject(obj: THREE.Object3D): void {
   obj.traverse((o) => {
     const mesh = o as THREE.Mesh;

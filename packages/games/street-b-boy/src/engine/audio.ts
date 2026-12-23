@@ -39,17 +39,16 @@ export class SoundManager {
 
   private stepIndex: number = 0;
   private nextNoteTime: number = 0;
-  private tempo: number = 96; // 96 BPM classic 90s Boom-Bap
+  private tempo: number = 96;
   private baseTempo: number = 96;
   private timerId: number | null = null;
 
-  // Sound synthesis noise buffer for snares & scratches
   private noiseBuffer: AudioBuffer | null = null;
   private lastLaserWarningTime: number = 0;
   private lastGeyserTime: number = 0;
 
   constructor() {
-    // AudioContext is initialized on first user gesture
+    // ブラウザの自動再生制限のため、最初のユーザー操作時に init() で生成する
   }
 
   public init(): void {
@@ -89,16 +88,15 @@ export class SoundManager {
 
   public setGoldMode(active: boolean): void {
     this.isGoldMode = active;
-    this.tempo = active ? this.baseTempo * 1.5 : this.baseTempo; // Fast frantic tempo during invincibility!
+    this.tempo = active ? this.baseTempo * 1.5 : this.baseTempo;
   }
 
-  /** ステージごとのBGMテンポ(BPM)を設定する */
   public setBaseTempo(bpm: number): void {
     this.baseTempo = bpm;
     this.tempo = this.isGoldMode ? bpm * 1.5 : bpm;
   }
 
-  /** BGMの種類を切り替える。次の startBgm から有効 */
+  /** 次の startBgm から反映される */
   public setBgmStyle(style: 'street' | 'heaven'): void {
     this.bgmStyle = style;
   }
@@ -109,7 +107,7 @@ export class SoundManager {
     const secondsPer16th = (60 / this.tempo) / 4;
     while (this.nextNoteTime < this.ctx.currentTime + 0.15) {
       this.playStep(this.stepIndex, this.nextNoteTime);
-      this.stepIndex = (this.stepIndex + 1) % (this.bgmStyle === 'heaven' ? HEAVEN_LOOP_STEPS : 32); // street: 2 bars of 16 steps / heaven: 8 bars
+      this.stepIndex = (this.stepIndex + 1) % (this.bgmStyle === 'heaven' ? HEAVEN_LOOP_STEPS : 32); // streetは2小節(32歩)、heavenは8小節(128歩)
       this.nextNoteTime += secondsPer16th;
     }
 
@@ -123,43 +121,37 @@ export class SoundManager {
       return;
     }
 
-    // Classic Boom-Bap / Breakbeat pattern
-    // Kick on steps 0, 8, 10, 24, 26
     const kickSteps = [0, 8, 10, 18, 24, 26];
     if (kickSteps.includes(step)) {
       this.triggerKick(time);
     }
 
-    // Snare on 4, 12, 20, 28 (the 2 and 4 beats)
     const snareSteps = [4, 12, 20, 28];
     if (snareSteps.includes(step)) {
       this.triggerSnare(time);
     }
 
-    // Hi-Hats every even 16th with swing / accent
     if (step % 2 === 0) {
       const openHat = (step === 6 || step === 22);
       this.triggerHat(time, openHat);
     }
 
-    // Turntable Scratch sound on occasional groove steps
     if (step === 14 || step === 30) {
       this.triggerScratch(time);
     }
 
-    // Funky Sub-Bassline (Key: F Minor / Eb / Db hip-hop groove)
-    // F1=43.65Hz, Ab1=51.91Hz, Bb1=58.27Hz, C2=65.41Hz, Eb1=38.89Hz
+    // Fマイナー基準のベース音高(Hz): Eb1=38.89, F1=43.65, Ab1=51.91, Bb1=58.27, C2=65.41
     const bassline: Record<number, number> = {
-      0: 43.65, // F
+      0: 43.65,
       3: 43.65,
-      6: 51.91, // Ab
-      8: 58.27, // Bb
+      6: 51.91,
+      8: 58.27,
       12: 58.27,
-      14: 65.41, // C
-      16: 38.89, // Eb
+      14: 65.41,
+      16: 38.89,
       19: 38.89,
-      22: 43.65, // F
-      24: 51.91, // Ab
+      22: 43.65,
+      24: 51.91,
       28: 43.65
     };
 
@@ -169,21 +161,16 @@ export class SoundManager {
       this.triggerBass(time, freq);
     }
 
-    // Synth Lead / Stabs for Gold mode or Title
     if (this.isGoldMode) {
-      // Frantic high arpeggio
       const goldMelody = [261.63, 329.63, 392.00, 523.25, 659.25, 783.99, 1046.50, 783.99];
       const pitch = goldMelody[step % goldMelody.length];
       this.triggerLead(time, pitch);
     } else if (step === 0 || step === 16) {
-      // Warm chord stab
       this.triggerChords(time, step === 0 ? [174.61, 207.65, 261.63] : [155.56, 196.00, 233.08]);
     }
   }
 
-  // --- HEAVEN BGM (FINAL STAGE): コーラスとハープの、天に昇るような曲 ---
-
-  /** 天国の曲の出力を作る: 音量を整え、そのまま(ドライ)と長い残響(リバーブ)の両方へ送る */
+  /** 天国BGM用のドライ+リバーブ共通バスを遅延生成する */
   private getHeavenBus(): GainNode {
     if (this.heavenBus || !this.ctx) return this.heavenBus as GainNode;
     const ctx = this.ctx;
@@ -219,13 +206,11 @@ export class SoundManager {
     const chord = HEAVEN_CHORDS[bar];
     const gold = this.isGoldMode;
 
-    // 1. コーラスの和音: 小節のはじめに、全員で長く伸ばして歌う
     if (inBar === 0) {
       const dur = (60 / this.tempo) * 4 * 0.98;
       chord.pad.forEach((m, i) => this.triggerChoirVoice(time, midiToHz(m), dur, 0.05, i * 0.012));
     }
 
-    // 2. コーラスの旋律(高い声で、和音の上を歌う)
     for (const [start, midi, len] of HEAVEN_MELODY) {
       if (start === step) {
         const dur = (60 / this.tempo / 4) * len * 0.96;
@@ -234,7 +219,6 @@ export class SoundManager {
       }
     }
 
-    // 3. ハープのアルペジオ: 8分音符ごとに、和音の音を上り下りする
     if (inBar % 2 === 0) {
       const tones = [chord.pad[0], chord.pad[1], chord.pad[2], chord.pad[3], chord.pad[1] + 12];
       const order = [0, 1, 2, 3, 4, 3, 2, 1];
@@ -242,7 +226,6 @@ export class SoundManager {
       this.triggerHarp(time, midiToHz(note), gold ? 0.2 : 0.16);
     }
 
-    // 4. 深い低音と、やわらかいティンパニ(拍の頭を支える)
     if (inBar === 0 || inBar === 8) {
       this.triggerHeavenBass(time, midiToHz(chord.bass), (60 / this.tempo) * 2 * 0.95);
     }
@@ -250,7 +233,6 @@ export class SoundManager {
       this.triggerTimpani(time, inBar === 0 ? 0.42 : 0.26);
     }
 
-    // 5. 鈴の輝き(2小節ごとの頭に、高い鐘が鳴る)と、ささやかなタンバリン
     if (step % 32 === 0) {
       this.triggerBell(time, midiToHz(HEAVEN_MELODY[0][1] + 24), 0.06);
       this.triggerBell(time + 0.09, midiToHz(HEAVEN_MELODY[0][1] + 28), 0.04);
@@ -260,7 +242,7 @@ export class SoundManager {
     }
   }
 
-  /** 「あー」と歌うコーラスの1声: 2本の少しずれたのこぎり波を、母音(a)のフォルマントで響かせ、ゆるいビブラートをかける */
+  /** 母音「あ」のフォルマントとデチューン2声+ビブラートでコーラスを合成する */
   private triggerChoirVoice(time: number, freq: number, dur: number, volume: number, delay: number): void {
     if (!this.ctx) return;
     const ctx = this.ctx;
@@ -270,12 +252,12 @@ export class SoundManager {
 
     const env = ctx.createGain();
     env.gain.setValueAtTime(0.0001, start);
-    env.gain.linearRampToValueAtTime(volume, start + Math.min(0.35, dur * 0.4));   // ゆっくり立ち上がる
+    env.gain.linearRampToValueAtTime(volume, start + Math.min(0.35, dur * 0.4));
     env.gain.setValueAtTime(volume, Math.max(start + 0.4, end - 0.3));
-    env.gain.exponentialRampToValueAtTime(0.0001, end + 0.45);                     // 長い余韻
+    env.gain.exponentialRampToValueAtTime(0.0001, end + 0.45);
     env.connect(out);
 
-    // 母音「あ」のフォルマント(口の共鳴): 700 / 1100 / 2500 Hz
+    // 母音「あ」のフォルマント帯域(Hz, Q, ゲイン)
     const formants: [number, number, number][] = [[700, 5, 1.0], [1100, 6, 0.55], [2500, 8, 0.25]];
     const sum = ctx.createGain();
     for (const [hz, q, g] of formants) {
@@ -290,11 +272,10 @@ export class SoundManager {
       fg.connect(env);
     }
 
-    // ビブラート(5.4Hz、ごく浅く)
     const lfo = ctx.createOscillator();
     const lfoGain = ctx.createGain();
     lfo.frequency.value = 5.4;
-    lfoGain.gain.value = 9;   // cent
+    lfoGain.gain.value = 9; // セント単位の揺れ幅
     lfo.connect(lfoGain);
 
     for (const detune of [-7, 7]) {
@@ -311,7 +292,6 @@ export class SoundManager {
     lfo.stop(end + 0.5);
   }
 
-  /** ハープの1音: 正弦波に倍音をひとつ重ね、はじいたあとすぐ減衰する */
   private triggerHarp(time: number, freq: number, volume: number): void {
     if (!this.ctx) return;
     const ctx = this.ctx;
@@ -330,7 +310,6 @@ export class SoundManager {
     }
   }
 
-  /** 低音: やわらかい正弦波(重く響かせすぎない) */
   private triggerHeavenBass(time: number, freq: number, dur: number): void {
     if (!this.ctx) return;
     const ctx = this.ctx;
@@ -347,7 +326,6 @@ export class SoundManager {
     osc.stop(time + dur + 0.05);
   }
 
-  /** ティンパニ: 低い太鼓。拍の頭を支えて、追われている緊張感を保つ */
   private triggerTimpani(time: number, volume: number): void {
     if (!this.ctx) return;
     const ctx = this.ctx;
@@ -365,11 +343,11 @@ export class SoundManager {
     osc.stop(time + 0.5);
   }
 
-  /** 鐘: 高い正弦波の倍音を重ねて、長く響かせる */
   private triggerBell(time: number, freq: number, volume: number): void {
     if (!this.ctx) return;
     const ctx = this.ctx;
     const out = this.getHeavenBus();
+    // 鐘の非整数倍音比(1 : 2.76 : 5.4)
     for (const [mult, g] of [[1, 1], [2.76, 0.4], [5.4, 0.18]] as [number, number][]) {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
@@ -384,7 +362,6 @@ export class SoundManager {
     }
   }
 
-  /** きらめき(タンバリンのような、短く細かい高音) */
   private triggerShimmer(time: number, volume: number): void {
     if (!this.ctx || !this.noiseBuffer) return;
     const ctx = this.ctx;
@@ -402,8 +379,6 @@ export class SoundManager {
     noise.start(time);
     noise.stop(time + 0.08);
   }
-
-  // --- INSTRUMENT SYNTHESIS ---
 
   private triggerKick(time: number): void {
     if (!this.ctx) return;
@@ -427,7 +402,6 @@ export class SoundManager {
   private triggerSnare(time: number): void {
     if (!this.ctx || !this.noiseBuffer) return;
 
-    // Noise component
     const noise = this.ctx.createBufferSource();
     noise.buffer = this.noiseBuffer;
     const filter = this.ctx.createBiquadFilter();
@@ -442,7 +416,6 @@ export class SoundManager {
     filter.connect(noiseGain);
     noiseGain.connect(this.ctx.destination);
 
-    // Body tone
     const osc = this.ctx.createOscillator();
     const oscGain = this.ctx.createGain();
     osc.type = 'triangle';
@@ -577,8 +550,6 @@ export class SoundManager {
     noise.stop(time + 0.14);
   }
 
-  // --- SOUND EFFECTS (SFX) ---
-
   public playJump(): void {
     this.init();
     if (!this.ctx) return;
@@ -679,14 +650,14 @@ export class SoundManager {
     if (!this.ctx) return;
     const now = this.ctx.currentTime;
 
-    // Dual retro ping
     const osc1 = this.ctx.createOscillator();
     const osc2 = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
 
+    // B5 → E6 の2音チャイム
     osc1.type = 'sine';
-    osc1.frequency.setValueAtTime(987.77, now); // B5
-    osc1.frequency.setValueAtTime(1318.51, now + 0.08); // E6
+    osc1.frequency.setValueAtTime(987.77, now);
+    osc1.frequency.setValueAtTime(1318.51, now + 0.08);
 
     osc2.type = 'triangle';
     osc2.frequency.setValueAtTime(987.77 * 1.5, now);
@@ -751,7 +722,7 @@ export class SoundManager {
     osc.stop(now + 0.4);
   }
 
-  /** 時間切れSE: 耳障りにならないよう柔らかく控えめな音量で鳴らすレトロ警告トーン */
+  /** 耳障りにならないよう三角波・低音量(0.05)で鳴らす時間切れSE */
   public playTimeUp(): void {
     this.init();
     if (!this.ctx) return;

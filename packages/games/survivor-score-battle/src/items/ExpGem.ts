@@ -13,7 +13,6 @@ export class PickupItem implements HasPosition {
   public color: string = '#00f0ff';
   public lifeTimer: number = 0;
 
-  // Magnet target
   public target: { x: number; y: number } | null = null;
   public magnetSpeed: number = 0;
 
@@ -26,7 +25,6 @@ export class PickupItem implements HasPosition {
     this.magnetSpeed = 0;
     this.lifeTimer = 0;
 
-    // Small random outward pop
     const angle = Math.random() * Math.PI * 2;
     const pop = 40 + Math.random() * 60;
     this.vx = Math.cos(angle) * pop;
@@ -76,7 +74,6 @@ export class PickupItem implements HasPosition {
     this.lifeTimer += dt;
 
     if (this.target) {
-      // Accelerate towards magnet target (faster pull for swords)
       const dx = this.target.x - this.x;
       const dy = this.target.y - this.y;
       const dist = Math.hypot(dx, dy);
@@ -93,7 +90,6 @@ export class PickupItem implements HasPosition {
         this.y += (dy / dist) * step;
       }
     } else {
-      // Normal physics drift
       this.x += this.vx * dt;
       this.y += this.vy * dt;
       this.vx *= 0.9;
@@ -108,7 +104,6 @@ export class PickupItem implements HasPosition {
     ctx.translate(this.x, this.y);
 
     if (this.type === 'SWORD_ITEM') {
-      // Pulsing golden beacon ground aura
       const pulse = 1.0 + Math.sin(this.lifeTimer * 5) * 0.25;
       ctx.strokeStyle = 'rgba(255, 215, 0, 0.45)';
       ctx.lineWidth = 2;
@@ -117,18 +112,15 @@ export class PickupItem implements HasPosition {
       ctx.stroke();
     }
 
-    // Sparkling floating animation
     const bob = Math.sin(this.lifeTimer * 6) * 3;
     ctx.translate(0, bob);
 
     ctx.fillStyle = this.color;
 
     if (this.type === 'SWORD_ITEM') {
-      // Floating glowing golden sword icon
       const spinAngle = this.lifeTimer * 3.5;
       ctx.rotate(spinAngle);
 
-      // Blade
       ctx.fillStyle = '#ffffff';
       ctx.strokeStyle = '#ffd700';
       ctx.lineWidth = 2.5;
@@ -137,15 +129,12 @@ export class PickupItem implements HasPosition {
       ctx.moveTo(0, -18);
       ctx.lineTo(4, -6);
       ctx.lineTo(3, 4);
-      // Guard
       ctx.lineTo(8, 4);
       ctx.lineTo(8, 7);
       ctx.lineTo(2, 7);
-      // Grip
       ctx.lineTo(2, 14);
       ctx.lineTo(-2, 14);
       ctx.lineTo(-2, 7);
-      // Left Guard
       ctx.lineTo(-8, 7);
       ctx.lineTo(-8, 4);
       ctx.lineTo(-3, 4);
@@ -154,13 +143,11 @@ export class PickupItem implements HasPosition {
       ctx.fill();
       ctx.stroke();
 
-      // Gleam core
       ctx.fillStyle = '#ff3366';
       ctx.beginPath();
       ctx.arc(0, 5, 2.5, 0, Math.PI * 2);
       ctx.fill();
     } else if (this.type.startsWith('EXP')) {
-      // Diamond crystal shape
       ctx.beginPath();
       ctx.moveTo(0, -this.radius);
       ctx.lineTo(this.radius * 0.7, 0);
@@ -169,17 +156,14 @@ export class PickupItem implements HasPosition {
       ctx.closePath();
       ctx.fill();
 
-      // White shiny highlight
       ctx.fillStyle = '#ffffff';
       ctx.beginPath();
       ctx.arc(-2, -3, this.radius * 0.25, 0, Math.PI * 2);
       ctx.fill();
     } else if (this.type === 'HEAL') {
-      // Cross / Heart shape
       ctx.fillRect(-this.radius * 0.3, -this.radius, this.radius * 0.6, this.radius * 2);
       ctx.fillRect(-this.radius, -this.radius * 0.3, this.radius * 2, this.radius * 0.6);
     } else {
-      // Glowing orb
       ctx.beginPath();
       ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
       ctx.fill();

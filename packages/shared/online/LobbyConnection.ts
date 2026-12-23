@@ -45,7 +45,6 @@ export class LobbyConnection<R extends BaseRoom, S extends { t: string }, C exte
     return this.view === 'closed' || this.view === 'lost';
   }
 
-  /** 参加できなくなった時の案内メッセージ */
   public get problemMessage(): string {
     return this.view === 'closed' ? '現在、オンライン対戦は開催していません' : this.message || '接続エラーが発生しました';
   }
@@ -213,7 +212,6 @@ export class LobbyConnection<R extends BaseRoom, S extends { t: string }, C exte
     this.pollTimer = null;
   }
 
-  /** 開始までの表示: 「あと5秒」/「待機中」(自分だけ・誰もいない時・満員や対戦中で空き待ちの時)など。 */
   public label(): string {
     if (this.view === 'connecting') return '接続中…';
     if (this.view === 'blocked') return '待機中';

@@ -1,5 +1,3 @@
-// モード選択カードの絵(インラインSVG)。固定の文字列だけを返す。
-
 const ACCENT = '#e63946';
 const SKIN = '#efc49b';
 const SKIN_DARK = '#d29f74';
@@ -22,7 +20,6 @@ const frame = (inner: string): string =>
   + `<g stroke="${ACCENT}" stroke-width="1.5" fill="none" opacity=".6"><path d="M6 14V6H14M234 14V6H226M6 106V114H14M234 106V114H226"/></g>`
   + inner + `</svg>`;
 
-/** CPU対戦: 土俵の上で組み合う2人の力士 */
 export const CPU_ART = frame(
   `<ellipse cx="120" cy="107" rx="108" ry="9" fill="#6b4f2c"/><ellipse cx="120" cy="103" rx="108" ry="9" fill="url(#smo-sand)"/>`
   + `<ellipse cx="120" cy="103" rx="78" ry="6" fill="none" stroke="${STRAW}" stroke-width="3.5" stroke-dasharray="8 3"/>`
@@ -31,7 +28,6 @@ export const CPU_ART = frame(
   + `<text x="120" y="39.5" text-anchor="middle" fill="#2a1d18" font-size="8" font-family="Arial" font-weight="900" font-style="italic">VS</text>`,
 );
 
-/** 土俵を上から見て、4人が乱戦 */
 export const ONLINE_ART = frame(
   `<ellipse cx="120" cy="66" rx="106" ry="46" fill="#6b4f2c"/><ellipse cx="120" cy="62" rx="106" ry="46" fill="url(#smo-sand)"/>`
   + `<ellipse cx="120" cy="62" rx="80" ry="34" fill="none" stroke="${STRAW}" stroke-width="4" stroke-dasharray="9 3"/>`

@@ -1,6 +1,3 @@
-// ===========================================================
-//  入力（キーボード + Gamepad API / アーケードコントローラー）
-// ===========================================================
 import type { ControlState } from './game/player.ts';
 
 export interface FrameInput extends ControlState {
@@ -56,7 +53,6 @@ export class Input {
     let cancel = this.hit(['Backspace']);
     let anyPressed = this.pressed.size > 0;
 
-    // ---- ゲームパッド / アケコン ----
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
     let padAction = false, padConfirm = false, padCancel = false, padStart = false;
     let padDx = 0, padDy = 0;

@@ -21,7 +21,7 @@ export class NightCity {
   private readonly disposables: Array<{ dispose(): void }> = [];
 
   constructor() {
-    // ---- 道路(模様を流して、走っているように見せる)
+    // 模様をスクロールさせて走行感を出す道路
     this.roadTex = makeHighwayTexture(ROAD_W, ROAD_REPEAT);
     this.roadTex.wrapS = this.roadTex.wrapT = THREE.RepeatWrapping;
     this.roadTex.repeat.set(1, 700 / ROAD_REPEAT);
@@ -33,7 +33,7 @@ export class NightCity {
     this.group.add(road);
     this.disposables.push(roadGeo, road.material as THREE.Material, this.roadTex);
 
-    // ---- 高架の欄干(長いので、流さず固定)
+    // 高架の欄干は十分長いためスクロールせず固定する
     const railGeo = new THREE.BoxGeometry(0.28, 0.95, 700);
     const railMat = new THREE.MeshStandardMaterial({ color: 0x6b7280, roughness: 0.5, metalness: 0.4 });
     const stripGeo = new THREE.BoxGeometry(0.05, 0.05, 700);
@@ -48,7 +48,6 @@ export class NightCity {
     }
     this.disposables.push(railGeo, railMat, stripGeo, stripMat);
 
-    // ---- 流れるタイル(ビル・街灯)
     const buildingGeo = new THREE.BoxGeometry(1, 1, 1);
     const buildingMat = this.makeBuildingMaterial();
     const poleGeo = new THREE.BoxGeometry(0.16, 9, 0.16);

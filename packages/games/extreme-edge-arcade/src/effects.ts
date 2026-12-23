@@ -22,11 +22,9 @@ export class EffectsManager {
   private zoomDuration = 1.8;
   private scene: THREE.Scene;
 
-  // Screen shake
-  private trauma = 0; // 0 to 1
+  private trauma = 0; // 揺れ強度 (0〜1)
   private shakeTime = 0;
 
-  // Particles
   private particles: Particle[] = [];
   private particleGroup: THREE.Group;
   /**
@@ -64,9 +62,9 @@ export class EffectsManager {
   private keepParticlePrograms(): void {
     const geom = new THREE.BoxGeometry(0.001, 0.001, 0.001);
     const samples = [
-      new THREE.MeshStandardMaterial({ roughness: 0.8 }),                 // spawnExplosionChunks
-      new THREE.MeshBasicMaterial(),                                       // spawnSparks
-      new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.9 }),    // spawnLiquidSplash・spawnSmoke
+      new THREE.MeshStandardMaterial({ roughness: 0.8 }),                 // 破片用
+      new THREE.MeshBasicMaterial(),                                       // 火花用
+      new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.9 }),    // しぶき・煙用
     ];
     for (const mat of samples) {
       mat.colorWrite = false;
@@ -103,7 +101,6 @@ export class EffectsManager {
     geom.dispose();
   }
 
-  /** 消えていく粒の材質(使い回しがあればそれを使う) */
   private fadeMaterial(color: number, opacity: number): THREE.MeshBasicMaterial {
     const mat = this.fadePool.pop() ?? new THREE.MeshBasicMaterial({ transparent: true });
     mat.userData.fade = true;
@@ -121,7 +118,7 @@ export class EffectsManager {
     return mat;
   }
 
-  /** 粒を消す。消えていく粒の材質は使い回しに戻し、共有の材質は最後の粒が消えた時に破棄する(形は共有なので破棄しない) */
+  // 形状は共有のため破棄せず、フェード材質はプールへ戻し共有材質は参照 0 で破棄する
   private release(p: Particle): void {
     this.particleGroup.remove(p.mesh);
     const mat = p.mesh.material as THREE.Material;
@@ -134,7 +131,6 @@ export class EffectsManager {
     while (this.particles.length > EffectsManager.MAX_PARTICLES) this.release(this.particles.shift()!);
   }
 
-  /** 共有している形と、使い回しの材質を破棄する(ゲームを作り直す時) */
   dispose() {
     this.clear();
     for (const g of this.shapes.values()) g.dispose();
@@ -152,7 +148,6 @@ export class EffectsManager {
     this.origCamRot.copy(this.camera.rotation);
   }
 
-  // Dramatic Arcade Zoom: Camera swoops from far away into play position
   startIntroZoom(duration = 1.8) {
     this.zoomDuration = duration;
     this.zoomTimer = 0;
@@ -171,17 +166,14 @@ export class EffectsManager {
     this.origCamRot.copy(this.camera.rotation);
   }
 
-  // Add screen shake trauma (0.0 to 1.0)
   addTrauma(amount: number) {
     this.trauma = Math.min(1.0, this.trauma + amount);
   }
 
   update(dt: number) {
-    // 0. Update Intro Zoom from distance
     if (this.isZooming) {
       this.zoomTimer += dt;
       const t = Math.min(1.0, this.zoomTimer / this.zoomDuration);
-      // Fast start, dramatic smooth deceleration into position
       const ease = 1 - Math.pow(1 - t, 3);
 
       this.origCamPos.lerpVectors(this.introCamPos, this.targetCamPos, ease);
@@ -198,13 +190,12 @@ export class EffectsManager {
       }
     }
 
-    // 1. Update screen shake
     if (this.trauma > 0) {
       this.shakeTime += dt * 35;
-      const shake = this.trauma * this.trauma; // quadratic response feels punchier
+      const shake = this.trauma * this.trauma; // 2乗カーブで衝撃のメリハリを出す
       
-      const maxOffset = 0.25; // max position displacement
-      const maxRot = 0.05;    // max angular displacement
+      const maxOffset = 0.25;
+      const maxRot = 0.05;
 
       const offsetX = (Math.sin(this.shakeTime * 1.7) + (Math.random() - 0.5) * 0.4) * maxOffset * shake;
       const offsetY = (Math.cos(this.shakeTime * 2.1) + (Math.random() - 0.5) * 0.4) * maxOffset * shake;
@@ -217,14 +208,12 @@ export class EffectsManager {
       this.camera.position.z = this.origCamPos.z + offsetZ;
       this.camera.rotation.z = this.origCamRot.z + rotZ;
 
-      // Decay trauma
       this.trauma = Math.max(0, this.trauma - dt * 1.5);
     } else {
       this.camera.position.copy(this.origCamPos);
       this.camera.rotation.copy(this.origCamRot);
     }
 
-    // 2. Update particles
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const p = this.particles[i];
       p.life += dt;
@@ -235,7 +224,6 @@ export class EffectsManager {
         continue;
       }
 
-      // Physics
       p.velocity.y -= p.gravity * dt;
       p.velocity.multiplyScalar(Math.pow(p.drag, dt * 60));
       p.mesh.position.addScaledVector(p.velocity, dt);
@@ -244,7 +232,6 @@ export class EffectsManager {
       p.mesh.rotation.y += p.angularVelocity.y * dt;
       p.mesh.rotation.z += p.angularVelocity.z * dt;
 
-      // Scale down or fade near end of life
       const progress = p.life / p.maxLife;
       const scale = 1.0 - progress * 0.5;
       p.mesh.scale.setScalar(scale);
@@ -254,7 +241,6 @@ export class EffectsManager {
     }
   }
 
-  // Spawn bursting chunks (for meat bun explosion, food splat, plastic bits)
   spawnExplosionChunks(pos: THREE.Vector3, color: number, count = 25, size = 0.08) {
     const mat = this.sharedMaterial(new THREE.MeshStandardMaterial({ color, roughness: 0.8 }), count);
     for (let i = 0; i < count; i++) {
@@ -267,7 +253,6 @@ export class EffectsManager {
       const mesh = new THREE.Mesh(geom, mat);
       mesh.position.copy(pos);
 
-      // Random outwards velocity
       const theta = Math.random() * Math.PI * 2;
       const phi = (Math.random() - 0.2) * Math.PI;
       const speed = 2.0 + Math.random() * 4.5;
@@ -296,7 +281,6 @@ export class EffectsManager {
     }
   }
 
-  // Liquid splash droplets
   spawnLiquidSplash(pos: THREE.Vector3, color: number, count = 30) {
     for (let i = 0; i < count; i++) {
       const v = Math.floor(Math.random() * 4);
@@ -325,7 +309,6 @@ export class EffectsManager {
     }
   }
 
-  // Smoke / Steam puffs
   spawnSmoke(pos: THREE.Vector3, color = 0x222222, count = 15) {
     for (let i = 0; i < count; i++) {
       const v = Math.floor(Math.random() * 4);
@@ -350,13 +333,12 @@ export class EffectsManager {
         angularVelocity: new THREE.Vector3(),
         life: 0,
         maxLife: 1.0 + Math.random() * 0.6,
-        gravity: -1.0, // rises
+        gravity: -1.0, // 上昇させるため負の重力
         drag: 0.92,
       });
     }
   }
 
-  // Sparks
   spawnSparks(pos: THREE.Vector3, count = 20) {
     const mat = this.sharedMaterial(new THREE.MeshBasicMaterial({ color: 0xffea00 }), count);
     for (let i = 0; i < count; i++) {

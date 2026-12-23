@@ -82,7 +82,7 @@ export class HudManager {
 
     this.elCombo.style.display = 'block';
     this.elCombo.style.animation = 'none';
-    // Trigger reflow to restart animation
+    // アニメーションを再始動するためリフローを強制する
     void this.elCombo.offsetWidth;
     this.elCombo.style.animation = 'pop-bounce 0.2s ease-out';
 
@@ -94,7 +94,7 @@ export class HudManager {
     }, 1500);
   }
 
-  /** 後ろから犬の大群が迫っているときの、画面の左の縁の赤い警告。intensity は 0(なし)〜1(すぐ後ろ) */
+  /** 犬の大群接近時の左端警告。intensity は 0〜1 */
   public setHordeWarning(intensity: number): void {
     const v = Math.min(1, Math.max(0, intensity));
     this.elHordeWarning.style.opacity = v.toFixed(2);

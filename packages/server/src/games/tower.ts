@@ -1,6 +1,4 @@
-// tower-stack(グラグラタワー)の対戦ルール。物理は各プレイヤーのブラウザで動き、サーバーは様子の中継・おじゃまの宛先決め・時間と結果を持つ。
-// 1on1(2人)で同時に自分のタワーを積み、先に3個落とした方の負け(人数を増やしても、最後の1人が勝ち・順位は脱落が遅かった順で動く)。
-// 途中で抜けた人は脱落扱い。残りが1人以下になったら結果を送って場を空に戻す。決着がつかないときは MAX_MATCH_MS で打ち切る。
+// クライアント側物理の対戦ルール。サーバーは状態中継・おじゃま宛先決定・時間制限と順位確定のみ担う
 import {
   ATTACK_KINDS, ATTACK_MIN_INTERVAL_MS, COUNTDOWN_SEC, MAX_MATCH_MS, MAX_PLAYERS, MAX_SNAP_BLOCKS, PIECE_COUNT, STATE_INTERVAL_MS,
 } from '../../../shared/towerProtocol.ts';
@@ -14,18 +12,15 @@ const MAX_HEIGHT = 400;
 /** 最高到達が1回の送信で伸びてよい量(m)。様子は約10Hzで届くので、普通に積んでいれば届かない */
 const MAX_BEST_STEP = 12;
 
-/** 参加者に付ける名前(使われていないものからランダム) */
 export const TOWER_NAMES = ['大工のゲン', 'つみき名人', 'クレーン王', '鳶のタツ', 'ブロック侍', 'バランス姫', 'ビル建てっ子', '高所の鬼'];
 
 const round2 = (v: number) => Math.round(v * 100) / 100;
 
-/** 整数の短い一覧の検証。範囲外や多すぎるものは捨てる(不正なら空) */
 function cleanIntList(v: unknown, maxLen: number, lo: number, hi: number): number[] {
   if (!Array.isArray(v) || v.length > maxLen) return [];
   return v.every((x) => Number.isInteger(x) && x >= lo && x <= hi) ? (v as number[]) : [];
 }
 
-/** タワーの様子の検証。不正なら null(数値は小数2桁に丸める)。 */
 export function cleanState(msg: Record<string, unknown>): TowerState | null {
   const { h, b, d, lv, k } = msg;
   if (!isNum(h, 0, MAX_HEIGHT) || !isNum(b, 0, MAX_HEIGHT) || !isNum(d, 0, 3) || !isNum(lv, 1, 99)) return null;
@@ -71,7 +66,6 @@ export class TowerGame implements GameModule<TowerData> {
   /** 1on1 なので、2人そろったら10秒待って始める(マッチ後の待機) */
   readonly startWhenFullMs = 10000;
   readonly maxPlayMs = MAX_MATCH_MS;
-  /** 管理画面の設定項目: なし */
   readonly config: ConfigField[] = [];
 
   private room!: Room<TowerData>;
@@ -201,7 +195,6 @@ export class TowerGame implements GameModule<TowerData> {
     slot.outOrder = ++this.outCount;
   }
 
-  /** 残りが1人以下になったら決着 */
   isDone(): boolean {
     return this.finished || (this.slots.length > 0 && this.slots.filter((s) => !s.out).length <= 1);
   }

@@ -26,7 +26,6 @@ export class InputManager {
   private keyboard = new KeyboardTracker({
     trackEdges: true,
     trackReleased: true,
-    // Prevent scrolling with arrow keys / space
     preventDefaultKeys: SCROLL_KEYS,
     onKeyDown: (e) => {
       this.menuNav.pushKey(e);
@@ -55,7 +54,6 @@ export class InputManager {
   }
 
   public update(): InputState {
-    // 1. Keyboard inputs
     const kLeft = this.keysHeld.has('KeyA') || this.keysHeld.has('ArrowLeft');
     const kRight = this.keysHeld.has('KeyD') || this.keysHeld.has('ArrowRight');
     const kDown = this.keysHeld.has('KeyS') || this.keysHeld.has('ArrowDown');
@@ -72,7 +70,6 @@ export class InputManager {
     
     const kStartPressed = this.keysJustPressed.has('Enter') || this.keysJustPressed.has('Space');
 
-    // 2. Gamepad API
     let gLeft = false;
     let gRight = false;
     let gDown = false;
@@ -90,7 +87,6 @@ export class InputManager {
     const gp = gamepads.find((g) => g !== null && g.connected);
 
     if (gp) {
-      // Axes
       const ax0 = gp.axes[0] ?? 0;
       const ax1 = gp.axes[1] ?? 0;
       if (ax0 < -0.3) gLeft = true;
@@ -99,17 +95,16 @@ export class InputManager {
       padNavX = ax0;
       padNavY = ax1;
 
-      // Buttons (D-Pad & Face buttons)
-      const bJump = gp.buttons[0]?.pressed || false; // Button 0 (A/Cross)
+      // 標準ゲームパッド配置: 0=A, 1=B, 2=X, 3=Y, 5=RB, 9=Start, 12-15=十字キー
+      const bJump = gp.buttons[0]?.pressed || false;
       const bSpin =
         gp.buttons[1]?.pressed ||
         gp.buttons[2]?.pressed ||
         gp.buttons[3]?.pressed ||
         gp.buttons[5]?.pressed ||
-        false; // Button 1 (B) / Button 2 (X) / Button 3 (Y) / Button 5 (RB)
-      const bStart = gp.buttons[9]?.pressed || false; // Start / Menu button
+        false;
+      const bStart = gp.buttons[9]?.pressed || false;
 
-      // D-Pad buttons
       if (gp.buttons[14]?.pressed) gLeft = true;
       if (gp.buttons[15]?.pressed) gRight = true;
       if (gp.buttons[13]?.pressed) gDown = true;
@@ -134,7 +129,6 @@ export class InputManager {
       if (bStart && !prevStart) gStartPressed = true;
       if (gp.buttons[1]?.pressed && !this.prevGamepadButtons[1]) gCancelPressed = true;
 
-      // Any gamepad button pressed
       for (let i = 0; i < gp.buttons.length; i++) {
         if (gp.buttons[i]?.pressed) {
           gAnyPressed = true;
@@ -147,7 +141,6 @@ export class InputManager {
         this.lastInputTime = performance.now();
       }
 
-      // Store current button states
       this.prevGamepadButtons = gp.buttons.map((b) => b.pressed);
     }
 
@@ -175,7 +168,6 @@ export class InputManager {
       lastInputTime: this.lastInputTime
     };
 
-    // Clear frame-specific sets
     this.keysJustPressed.clear();
     this.keysJustReleased.clear();
 

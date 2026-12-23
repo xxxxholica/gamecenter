@@ -1,4 +1,3 @@
-// ドリラー（プレイヤー）の 3D モデル（プリミティブの組み合わせ）
 import * as THREE from 'three';
 import type { Game } from '../game/game.ts';
 
@@ -60,7 +59,6 @@ export class PlayerModel {
     this.body.position.y = -0.08;
     this.root.add(this.body);
 
-    // ドリル（狙う方向へ回転）
     const housing = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.16, 12), suit);
     housing.position.y = 0.18;
     this.drillTip = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.3, 10, 1), metal);
@@ -79,12 +77,11 @@ export class PlayerModel {
     const p = game.player;
     this.root.position.set(p.x - half, p.y + 0.12, 0.05);
 
-    // 向き（カメラ側を少し向く）
+    // カメラ側へ少し向けるため ±π/2 より浅い角度にする
     const target = p.facing > 0 ? 0.95 : -0.95;
     this.facingAngle += (target - this.facingAngle) * (1 - Math.exp(-dt * 16));
     this.body.rotation.y = this.facingAngle;
 
-    // 歩き・落下アニメ
     const moving = p.state === 'walk' || p.state === 'climb';
     if (moving) this.walkPhase += dt * 16;
     const swing = moving ? Math.sin(this.walkPhase) * 0.6 : 0;
@@ -97,7 +94,6 @@ export class PlayerModel {
     if (p.landedImpact > 6) this.squash = 1;
     this.squash = Math.max(0, this.squash - dt * 5);
 
-    // ドリルの向き
     const aimAngle = Math.atan2(p.aimY, p.aimX) - Math.PI / 2;
     let cur = this.armPivot.rotation.z;
     let d = aimAngle - cur;
@@ -109,7 +105,6 @@ export class PlayerModel {
     this.drill.rotation.y = this.spin;
     this.drill.position.y = p.digAnim * 0.12;
 
-    // 被弾・死亡演出
     let sy = 1 + this.squash * -0.25 + Math.sin(game.time * 3) * 0.015;
     let sxz = 1 + this.squash * 0.2;
     this.root.rotation.z = 0;
@@ -123,7 +118,6 @@ export class PlayerModel {
         this.root.position.y += t * 0.5;
       }
     }
-    // クリア時はぴょんぴょん跳ねて喜ぶ
     if (game.phase === 'clear') {
       this.cheer += dt;
       this.root.position.y += Math.abs(Math.sin(this.cheer * 7)) * 0.35;

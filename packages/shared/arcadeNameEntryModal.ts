@@ -1,6 +1,4 @@
-// アーケード用 カタカナ5文字ネームエントリー バーチャルキーボード共通モーダルUI
-// 洗練されたアーケードキャビネット・ソフトキーボード式ネームエントリー
-// 見た目・配色・フォント・文言は各ゲームのテーマクラスで独自UI設計に完全準拠する（絵文字不使用）
+// カタカナ5文字ネームエントリーおよびオフライン用ランクイン通知の共通モーダル
 
 import { playArcadeFanfare } from './arcadeFanfare';
 import {
@@ -938,7 +936,6 @@ function buildRankIconHtml(rankDisplay: string): { rankNum: number; iconHtml: st
   };
 }
 
-/** オーバーレイを表示して紙吹雪・ファンファーレを再生する(オンライン登録・ローカル達成で共通) */
 function presentModalOverlay(overlay: HTMLElement): HTMLElement {
   document.body.appendChild(overlay);
   const card = overlay.querySelector<HTMLElement>('.ane-card')!;
@@ -1087,8 +1084,6 @@ function mountNow(options: ArcadeNameEntryModalOptions): () => void {
   const overlay = document.createElement('div');
   overlay.className = 'ane-overlay';
 
-
-  // キーボードグリッドHTMLの構築
   const keyboardHtml = `
     <div class="ane-keyboard-container">
       ${KEYBOARD_GRID.map((row, r) => `
@@ -1109,10 +1104,8 @@ function mountNow(options: ArcadeNameEntryModalOptions): () => void {
     </div>
   `;
 
-  // 名前の枠の左に置くメダル(順位で色が変わる: 1位=金、2位=銀、3位=銅、4位以降=鋼)
   const { iconHtml } = buildRankIconHtml(options.rankDisplay);
 
-  // プレビューボックス（5文字）HTMLの構築
   const previewBoxesHtml = Array.from({ length: MAX_NAME_LENGTH }, (_, i) => `
     <div class="ane-preview-box" id="ane-pbox-${i}"></div>
   `).join('');
@@ -1163,12 +1156,11 @@ function mountNow(options: ArcadeNameEntryModalOptions): () => void {
   let prevActiveKeyEl: HTMLElement | null = null;
 
   const updateView = (state: NameEntryState) => {
-    // 登録される名前: 入力があればそれ、なければ(薄く見せている)予約した匿名名
     const typed = state.name.trim();
     const anonName = (anon as { name: string } | null)?.name ?? '匿名';
     const registerName = typed || anonName;
 
-    // 1. ネームプレビューボックスの更新(何も入力していない間は、匿名名を薄く見せる)
+    // 未入力時は予約済み匿名名を薄くプレビュー表示する
     const chars = Array.from(state.name);
     const ghost = typed ? [] : Array.from(anonName).slice(0, MAX_NAME_LENGTH);
     for (let i = 0; i < MAX_NAME_LENGTH; i++) {
@@ -1183,14 +1175,13 @@ function mountNow(options: ArcadeNameEntryModalOptions): () => void {
       box.classList.toggle('current', isCurrent);
     }
 
-    // 2. 登録ボタン: いつも「何で登録されるか」を書く(匿名=赤、入力した名前=緑)
+    // 登録ボタンには常に登録対象の名前を出す(匿名=赤、入力名=緑)
     if (footKeyEl) {
       footKeyEl.textContent = `${registerName} で登録 (${state.timeRemaining}秒)`;
       footKeyEl.classList.toggle('ane-foot-anon', !typed);
       footKeyEl.classList.toggle('ane-foot-confirm', !!typed);
     }
 
-    // 3. キーボード・フッターのアクティブキー更新
     if (prevActiveKeyEl) {
       prevActiveKeyEl.classList.remove('active');
     }
@@ -1263,7 +1254,6 @@ function mountNow(options: ArcadeNameEntryModalOptions): () => void {
     return finishAndSubmit(name, true);
   };
 
-  // 名前を入力して確定。空のまま(時間切れ含む)なら匿名で登録する
   const confirmTyped = (typed: string) => (typed ? finishAndSubmit(typed) : fillAnonAndSubmit());
 
   // 開いた直後は少しだけ決定操作を受け付けない(直前の連打で、そのまま登録されないように)
@@ -1272,7 +1262,6 @@ function mountNow(options: ArcadeNameEntryModalOptions): () => void {
     { initialName: options.initialName, timeLimitSec: NAME_ENTRY_TIME_LIMIT_SEC, armDelayMs: 500 },
   );
 
-  // マウス/タッチ操作: 各キー・ボタンをクリック/タップしたらそれを実行
   const allKeys = overlay.querySelectorAll<HTMLElement>('.ane-key');
   allKeys.forEach((keyEl) => {
     keyEl.addEventListener('click', (e) => {

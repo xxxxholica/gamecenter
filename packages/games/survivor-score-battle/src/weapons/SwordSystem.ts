@@ -16,7 +16,7 @@ export class SwordSystem {
   public baseDamage: number = 75;
   public damageMult: number = 1.0;
 
-  public baseSpeed: number = 3.6; // radians / sec
+  public baseSpeed: number = 3.6; // rad/秒
   public speedMult: number = 1.0;
 
   public baseSize: number = 1.0;
@@ -28,7 +28,7 @@ export class SwordSystem {
   public orbitAngle: number = 0;
   public stormTimer: number = 0;
 
-  // Target cooldown map (target -> timestamp when damage can next be dealt)
+  // 対象ごとの次回ヒット可能時刻（ms）
   private hitCooldowns: Map<any, number> = new Map();
 
   constructor(ownerId: string, isPlayer: boolean, initialSwords: number = 1) {
@@ -60,7 +60,6 @@ export class SwordSystem {
 
     this.orbitAngle += currentSpeed * dt;
 
-    // Clean up hit cooldowns
     const now = performance.now();
     for (const [target, expireTime] of this.hitCooldowns) {
       if (now >= expireTime) {
@@ -76,13 +75,10 @@ export class SwordSystem {
   }
 
   public registerHit(target: any) {
-    const hitInterval = this.isStormActive ? 25 : 45; // ms (allows rapid cutting of all swords)
+    const hitInterval = this.isStormActive ? 25 : 45; // ms（複数剣の連続斬りを活かす短い再ヒット間隔）
     this.hitCooldowns.set(target, performance.now() + hitInterval);
   }
 
-  /**
-   * Calculates hitboxes for all currently orbiting swords
-   */
   public getBladeHitboxes(ownerX: number, ownerY: number): BladeHitbox[] {
     const hitboxes: BladeHitbox[] = [];
     const count = this.swordCount;
@@ -94,34 +90,31 @@ export class SwordSystem {
     const stormRadiusScale = isStorm ? 1.35 : 1.0;
 
     if (count <= 8) {
-      // Single orbit ring
       const r = (this.baseRadius * this.radiusMult + (count > 4 ? (count - 4) * 6 : 0)) * stormRadiusScale;
       for (let i = 0; i < count; i++) {
         const a = this.orbitAngle + (i * Math.PI * 2) / count;
-        // Sword center
         const x = ownerX + Math.cos(a) * r;
         const y = ownerY + Math.sin(a) * r;
         hitboxes.push({ x, y, radius: hitRadius, damage, angle: a });
 
-        // Inner hilt coverage (prevents inside-orbit deadzone)
+        // 軌道内側の当たり抜けを防ぐ柄側判定
         const inX = ownerX + Math.cos(a) * (r * 0.62);
         const inY = ownerY + Math.sin(a) * (r * 0.62);
         hitboxes.push({ x: inX, y: inY, radius: hitRadius * 0.85, damage, angle: a });
 
-        // Outer tip coverage (extends forward cutting edge)
+        // 刃先側の斬撃リーチを補う外側判定
         const tipX = ownerX + Math.cos(a) * (r * 1.25);
         const tipY = ownerY + Math.sin(a) * (r * 1.25);
         hitboxes.push({ x: tipX, y: tipY, radius: hitRadius * 0.85, damage, angle: a });
       }
     } else {
-      // Dual orbit rings (inner and outer rings)
+      // 9本以上は内外の二重軌道に配置する
       const innerCount = 6;
       const outerCount = count - innerCount;
 
       const innerR = (this.baseRadius * this.radiusMult) * 0.75 * stormRadiusScale;
       const outerR = ((this.baseRadius * this.radiusMult) * 1.25 + (outerCount > 8 ? 15 : 0)) * stormRadiusScale;
 
-      // Inner ring
       for (let i = 0; i < innerCount; i++) {
         const a = this.orbitAngle + (i * Math.PI * 2) / innerCount;
         const x = ownerX + Math.cos(a) * innerR;
@@ -133,7 +126,6 @@ export class SwordSystem {
         hitboxes.push({ x: inX, y: inY, radius: hitRadius * 0.8, damage, angle: a });
       }
 
-      // Outer ring
       for (let i = 0; i < outerCount; i++) {
         const a = -this.orbitAngle * 1.15 + (i * Math.PI * 2) / outerCount;
         const x = ownerX + Math.cos(a) * outerR;
@@ -174,7 +166,7 @@ export class SwordSystem {
     const ox = sprite.originX / sprite.pxPerUnit, oy = sprite.originY / sprite.pxPerUnit;
     for (let i = 0; i < hitboxes.length; i++) {
       const hb = hitboxes[i];
-      // Tangential or outward sword orientation (cutting angle)
+      // 進行方向の接線向きに刃を合わせる
       const a = hb.angle + Math.PI * 0.5;
       const cos = Math.cos(a), sin = Math.sin(a);
       ctx.setTransform(m.a * cos + m.c * sin, m.b * cos + m.d * sin, -m.a * sin + m.c * cos, -m.b * sin + m.d * cos, m.a * hb.x + m.c * hb.y + m.e, m.b * hb.x + m.d * hb.y + m.f);
@@ -182,7 +174,6 @@ export class SwordSystem {
     }
     ctx.setTransform(m);
 
-    // Motion Orbit Arc Trail
     if (hitboxes.length > 0) {
       const firstR = Math.hypot(hitboxes[0].x - ownerX, hitboxes[0].y - ownerY);
       ctx.strokeStyle = isStorm ? 'rgba(255, 215, 0, 0.4)' : 'rgba(0, 240, 255, 0.15)';

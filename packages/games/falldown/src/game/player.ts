@@ -1,16 +1,11 @@
-// ===========================================================
-//  プレイヤー（ドリラー）の移動・掘削ロジック（純粋ロジック）
-// ===========================================================
 import { World, type Kind } from './world.ts';
 
 export interface ControlState {
-  /** -1 / 0 / 1 */
   dx: number;
   /** -1(下) / 0 / 1(上) */
   dy: number;
-  /** アクションボタンを押している */
   dig: boolean;
-  /** このフレームで押された */
+  /** このフレームで押された瞬間のみ true */
   digPressed: boolean;
 }
 
@@ -76,7 +71,6 @@ export class Player {
     this.landedImpact = 0;
     let action: DigAction | null = null;
 
-    // 掘削方向（移動キーとの同時押しで上下左右を選べる）
     let ax: number = this.facing;
     let ay = 0;
     if (c.dy < 0) { ax = 0; ay = -1; }
@@ -160,8 +154,7 @@ export class Player {
         }
         this.x += clampStep(this.tx - this.x, AIR_SHIFT_SPEED * dt);
 
-        // 落下中に、いま重なりかけている下のマスへブロックが入ってきたら、その上に着地する
-        // （そのまま落ち続けると、ブロックの中に埋まってしまう）
+        // 落下中に下のマスへブロックが入った場合、埋まり込みを防ぐためその上へ着地させる
         const under = Math.floor(this.y - 1e-4);
         if (this.y - under > 1e-4 && world.isSolid(this.tx, under)) {
           this.y = under + 1;
@@ -181,7 +174,7 @@ export class Player {
         } else {
           this.y = ny;
         }
-        // 落下中も掘れる（左右・下）
+        // 落下中は上掘り不可（左右・下のみ）
         if (wantsDig && this.digCooldown <= 0.05 && ay <= 0) {
           action = this.doDig(world, this.tx + ax, Math.round(this.y) + ay, ax, ay);
         }

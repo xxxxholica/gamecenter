@@ -1,12 +1,7 @@
-// ============================================================
-// Course items: ゲートの間に置く障害物(課題)とアイテム(友達)、ボーナス飛行のリング
-// ============================================================
-
 import type { Rng } from './gateGenerator.ts';
 import { LEVELS, pickRequirementFor } from './levels.ts';
 import type { LevelId } from './levels.ts';
 
-/** 隊列を減らす障害物。一部は左右に揺れる */
 export interface ObstacleSpec {
   z: number;
   centerX: number;
@@ -17,7 +12,6 @@ export interface ObstacleSpec {
   phase: number;
 }
 
-/** 近くを通ると人数が増えるアイテム */
 export interface PickupSpec {
   z: number;
   x: number;
@@ -34,18 +28,13 @@ export interface CourseItems {
   pickups: PickupSpec[];
 }
 
-/** 卒業要件の抽選(レベルごとの候補から、重み付きで選ぶ) */
 export function pickRequirement(level: LevelId = 'kosen', rng: Rng = Math.random): number {
   return pickRequirementFor(level, rng);
 }
 
 const TRACK_HALF = 5.0;
 
-/**
- * 各ゲートの間(最後のゲートと壁の間を除く)に、障害物・アイテム・ボーナス列のどれかを置く。
- * 配分・障害物の幅・揺れやすさ・アイテムの量はレベルで変わる(levels.ts)。ボーナス列は最大2回。
- * 障害物は道幅(10)の一部だけを塞ぐので、必ず避けて通れる。
- */
+/** 各ゲート間（最終ゲートと壁の間を除く）に障害物やアイテムを配置する。障害物は道幅の一部のみ塞ぎ必ず回避可能にする。 */
 export function generateCourseItems(gateZs: number[], level: LevelId = 'kosen', rng: Rng = Math.random): CourseItems {
   const cfg = LEVELS[level];
   const mixCut1 = cfg.mix.obstacleOnly;

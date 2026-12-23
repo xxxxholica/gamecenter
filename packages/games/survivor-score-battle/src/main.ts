@@ -19,8 +19,7 @@ window.addEventListener('DOMContentLoaded', () => {
     return;
   }
 
-  // canvasはウィンドウ全体に広げ、論理サイズはウィンドウ比率にそのまま追従する。
-  // UIが潰れないよう、論理サイズの下限を幅1280 x 高さ1080とする。
+  // UIが潰れないよう論理サイズの下限を 1280x1080 に保ちつつウィンドウ比率へ追従させる
   const MIN_W = 1280;
   const BASE_H = 1080;
   let viewW = 1920;
@@ -43,7 +42,6 @@ window.addEventListener('DOMContentLoaded', () => {
   resize();
   window.addEventListener('resize', resize);
 
-  // Initialize Game Engine
   const engine = new GameEngine();
 
   // ベンチマーク(?bench=1): タイトル(CPU のデモが動く) / 試合(ランダム入力。レベルアップ・結果の画面もそのまま通る) / 5分間を最後まで(自動操作)
@@ -56,7 +54,7 @@ window.addEventListener('DOMContentLoaded', () => {
   if (benchScene === 'play' || benchScene === 'full') engine.startBenchMatch();
   else if (benchScene === 'title') void waitFramesSettled().then(() => benchReady('title'));
 
-  // AudioContext unlock on first interaction
+  // ブラウザの自動再生制限を解除するため初回操作で AudioContext を有効化する
   const unlockAudio = () => {
     engine.sound.ensureContext();
     window.removeEventListener('click', unlockAudio);
@@ -65,20 +63,16 @@ window.addEventListener('DOMContentLoaded', () => {
   window.addEventListener('click', unlockAudio);
   window.addEventListener('keydown', unlockAudio);
 
-  // Prevent right-click context menu
   window.addEventListener('contextmenu', (e) => e.preventDefault());
 
-  // Game Loop
   let lastTime = performance.now();
 
   function gameLoop(now: number) {
-    const dt = Math.min((now - lastTime) / 1000, 0.1); // Clamp to max 100ms
+    const dt = Math.min((now - lastTime) / 1000, 0.1); // タブ復帰時などの大きな dt 飛びを防ぐ
     lastTime = now;
 
-    // Update
     engine.update(dt);
 
-    // Render
     ctx!.setTransform(scale, 0, 0, scale, 0, 0);
     engine.render(ctx!, viewW, viewH);
 

@@ -1,6 +1,5 @@
-// ランキングの保存層。上位5件×(ゲーム/バリアント)を1つのJSONファイルに持つ。件数が少ないので、全体をメモリに置き、
-// 変更のたびに一時ファイルへ書いてから rename する(書き込み途中で落ちても壊れない)。
-// 検証はここで行う: クライアントの申告は信用しない(名前の正規化・スコア範囲・ゴーストの形式)。
+// ランキング保存層。件数が小さいため全体をメモリに保持し、一時ファイル経由の rename でクラッシュ耐性を確保する。
+// クライアント申告は信用せず、名前の正規化・スコア範囲・ゴースト検証をこの層で行う。
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
@@ -27,9 +26,7 @@ import {
   type LeaderboardEntry,
 } from '../../shared/arcadeLeaderboardCore.ts';
 
-/** ゴースト(走行の軌跡)を保存できるゲーム */
 const GHOST_GAMES = new Set(['midnight-skyway']);
-/** クリアスター・完全制覇スターに対応するゲーム */
 const STAR_GAMES = LEADERBOARD_STAR_GAMES;
 /** 全制覇(上限スコア到達時)にのみクリア印が付くゲーム */
 const MAX_SCORE_CLEAR_GAMES = new Set(['sumo-smash-3d']);
@@ -53,7 +50,7 @@ interface StoredEntry extends LeaderboardEntry {
   /** 管理者が設定した名前(ロール付与前) */
   customName?: string;
   ghost?: GhostTrace;
-  /** このプレイの操作の記録(リプレイ)と、そのラウンドが始まった所(記録の開始からの秒)。ランキングに載っている間だけ残す */
+  /** 紐づくリプレイとラウンド開始位置(秒)。ランキング掲載中のみ保持する */
   replay?: { id: string; seek: number };
 }
 
@@ -109,7 +106,6 @@ const GHOST_MAX_JUMPS = 5;
 /** 完走した軌跡なら、進行率(5つ目の値)はゴール近くまで届く(ゴールは 0.98: TimeAttackManager の SECTOR_FRACTIONS) */
 const GHOST_MIN_FINAL_PROGRESS = 0.95;
 
-/** 軌跡が「走った」形か: サンプル間の移動が現実的で、進行率がゴール近くまで届いている。 */
 function ghostIsPlausible(s: number[]): boolean {
   const n = s.length / GHOST_STRIDE;
   let jumps = 0;
@@ -126,7 +122,6 @@ function ghostIsPlausible(s: number[]): boolean {
   return maxProgress >= GHOST_MIN_FINAL_PROGRESS;
 }
 
-/** ゴーストの形式を検証し、正規化したコピーを返す。不正なら null。 */
 export function validateGhost(raw: unknown, timeMs: number): GhostTrace | null {
   if (!raw || typeof raw !== 'object') return null;
   const g = raw as Record<string, unknown>;
@@ -151,11 +146,7 @@ export function validateGhost(raw: unknown, timeMs: number): GhostTrace | null {
 /** 通信の遅れ・端末の時計のずれの余裕(ms)。タイムアタックの申告タイムが、経過時間より長いことを許す幅 */
 const ELAPSED_SLACK_MS = 5000;
 
-/**
- * 起動(チケット発行)からの経過時間と、申告スコアが釣り合うか。経過は、サーバーの時計で測った値。
- *   - タイム(asc): 申告タイムより短い間に走り終えることはできない
- *   - 点数(desc): 最短プレイ時間に満たない・1秒あたりの上限(maxScorePerSec)を超える点は出せない
- */
+/** サーバー計測の経過時間と申告スコアの整合性を検証する(asc は経過時間以上、desc は最短時間・秒間上限内) */
 function scorePlausible(def: GameLeaderboardDef, score: number, elapsedMs: number): boolean {
   if (def.scoreOrder === 'asc') return elapsedMs + ELAPSED_SLACK_MS >= score;
   if (def.minRunMs !== undefined && elapsedMs < def.minRunMs) return false;
@@ -163,13 +154,11 @@ function scorePlausible(def: GameLeaderboardDef, score: number, elapsedMs: numbe
   return true;
 }
 
-/** 予約した匿名名を使わずに放置されたとき、自動で破棄するまでの時間 */
 const ANON_RESERVE_TTL_MS = 10 * 60_000;
 /** 同時に予約できる数の上限(予約の連打で番号を食い潰されないように) */
 const ANON_MAX_RESERVED = 300;
 const GUEST_NAME = sanitizeLeaderboardName('');
 
-/** 送られてきたリプレイの参照を、決まった形・範囲のものだけ受け取る */
 function parseReplayRef(v: unknown): { id: string; seek: number } | undefined {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return undefined;
   const { id, seek } = v as { id?: unknown; seek?: unknown };
@@ -218,8 +207,6 @@ export class LeaderboardStore {
     }
   }
 
-  // ---------- 匿名名 ----------
-
   private takeAnonIndex(): number {
     const index = this.anon.free.length > 0 ? this.anon.free.shift()! : this.anon.next++;
     this.save();
@@ -233,7 +220,6 @@ export class LeaderboardStore {
     this.save();
   }
 
-  /** 期限切れの予約を破棄する */
   private sweepAnon(): void {
     const now = Date.now();
     for (const [token, r] of this.reserved) {
@@ -254,7 +240,6 @@ export class LeaderboardStore {
     return { token, name: anonNameFromIndex(index) };
   }
 
-  /** 使われなかった予約を破棄して、その番号を空きに戻す */
   releaseAnon(token: unknown): boolean {
     if (typeof token !== 'string') return false;
     const r = this.reserved.get(token);
@@ -264,12 +249,11 @@ export class LeaderboardStore {
     return true;
   }
 
-  /** その枠の、いまのコースの版(バリアントに revision がなければ 0) */
   private revisionOf(slug: string, variant?: string): number {
     return getLeaderboardDef(slug)?.variants?.find((v) => v.id === variant)?.revision ?? 0;
   }
 
-  /** 実在する枠(スコアありのゲーム、バリアントがあるゲームはそのバリアントだけ)か */
+  /** 実在する枠かを検証する(バリアント定義があるゲームはバリアント指定が必須) */
   private def(slug: string, variant?: string): GameLeaderboardDef | null {
     const def = getLeaderboardDef(slug);
     if (!def || !def.hasScore) return null;
@@ -284,7 +268,6 @@ export class LeaderboardStore {
     return !!def && def.hasScore;
   }
 
-  /** すべての枠のキー(ハブの一括取得用) */
   keys(): string[] {
     const keys: string[] = [];
     for (const [slug, def] of Object.entries(GAME_LEADERBOARD_DEFS)) {
@@ -316,10 +299,7 @@ export class LeaderboardStore {
     return this.boards.get(boardKey(slug, variant))?.entries.find((e) => e.id === id)?.ghost ?? null;
   }
 
-  /**
-   * 登録する名前を決める。入力した名前が使えるならそれ。空・使えない名前なら、予約しておいた匿名名(なければ新しく採番)。
-   * 予約があって別の名前を入力したときは、予約を破棄する。
-   */
+  /** 入力名が無効なら予約済み匿名名(または新規採番)を使い、別名が入力された場合は予約番号を返却する */
   private resolveName(input: SubmitInput): string {
     const typed = sanitizeLeaderboardName(input.name);
     const token = typeof input.anonToken === 'string' ? input.anonToken : '';
@@ -346,7 +326,7 @@ export class LeaderboardStore {
     const rank = rankForScore(def, board.entries, score);
     if (rank < 0) {
       this.releaseAnon(input.anonToken);                                                   // 圏外なら予約は使わない
-      return { ok: true, rank: -1, entries: this.list(slug, variant) ?? [] };              // 圏外は保存しない
+      return { ok: true, rank: -1, entries: this.list(slug, variant) ?? [] };
     }
 
     let ghost: GhostTrace | undefined;
@@ -400,10 +380,7 @@ export class LeaderboardStore {
     });
   }
 
-  /**
-   * 枠の rank 位(1始まり)の記録に、ロール(「開発者」「テスター」)と任意の名前(漢字・カナ・かな・英数)を設定する・外す。
-   * 設定すると名前が「好きな名前（ロール）」になる。外すと元の名前に戻す。
-   */
+  /** rank 位(1始まり)にロールと表示名を設定・解除する(解除時は origName へ復元) */
   setRole(slug: string, variant: string | undefined, rank: number, opts: SetRoleOptions): boolean | null {
     if (!this.def(slug, variant)) return null;
     const board = this.boards.get(boardKey(slug, variant));
@@ -445,10 +422,7 @@ export class LeaderboardStore {
     return true;
   }
 
-  /**
-   * 枠の rank 位(1始まり)の記録に、開発者の印を付ける(on=true)・外す(false)。管理用(下位互換)。
-   * 付けると名前が DEV_NAME になり、元の名前は残す。外すと元の名前に戻す。変えたら true、すでにその状態なら false、存在しない枠・順位は null。
-   */
+  /** rank 位(1始まり)に開発者印を付ける・外す(下位互換用。変更=true / 変化なし=false / 範囲外=null) */
   setDev(slug: string, variant: string | undefined, rank: number, on: boolean): boolean | null {
     if (!this.def(slug, variant)) return null;
     const e = this.boards.get(boardKey(slug, variant))?.entries[rank - 1];
@@ -473,7 +447,7 @@ export class LeaderboardStore {
     }
   }
 
-  /** 枠の記録(ランキングとゴースト)をすべて消す(管理用: 荒らされたとき)。消した件数。存在しない枠は null。 */
+  /** 枠の全記録を削除し件数を返す(存在しない枠は null) */
   clearBoard(slug: string, variant?: string): number | null {
     if (!this.def(slug, variant)) return null;
     const board = this.boards.get(boardKey(slug, variant));
@@ -485,7 +459,7 @@ export class LeaderboardStore {
     return n;
   }
 
-  /** 枠の rank 位(1始まり)の記録を1件消す(管理用)。消したら true、なければ false、存在しない枠は null。 */
+  /** rank 位(1始まり)を1件削除する(削除=true / 範囲外=false / 枠なし=null) */
   removeEntry(slug: string, variant: string | undefined, rank: number): boolean | null {
     if (!this.def(slug, variant)) return null;
     const board = this.boards.get(boardKey(slug, variant));

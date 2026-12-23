@@ -1,8 +1,4 @@
-// ===========================================================
-//  地中グリッド（純粋ロジック / Three.js 非依存）
-//  y は上が正。地表の床が y=0、プレイヤーは y=1 からスタートし、
-//  下へ掘るほど y はマイナスになる（深さ = -y メートル）。
-// ===========================================================
+// 座標系: y は上が正（地表床 y=0、開始 y=1、深さ = -y m）。Three.js 非依存
 
 export const W = 9; // 坑道の横幅（マス）
 export const COLOR_COUNT = 4;
@@ -82,7 +78,6 @@ export type WorldEvent =
     }
   | { type: 'life'; x: number; y: number };
 
-/** 難しさが上がる深さと、そのとき画面に出す知らせ */
 export const DIFFICULTY_STEPS: readonly { depth: number; text: string }[] = [
   { depth: 200, text: '酸素の減りが速くなってきた' },
   { depth: 300, text: 'ブロックが速く落ちてくるようになった' },
@@ -102,28 +97,24 @@ export const DIFFICULTY_STEPS: readonly { depth: number; text: string }[] = [
 export function difficulty(depth: number) {
   const d = Math.max(0, depth);
   const layer = Math.floor(d / 100);
-  /** a から b にかけて 0→1 に増える割合（a より前は 0、b より後は 1） */
   const ramp = (a: number, b: number) => Math.min(1, Math.max(0, (d - a) / (b - a)));
   return {
     layer,
-    /** 宝石の硬さ：0〜399m は1、400m〜は2、450m〜は3 */
     colorHp: d < 400 ? 1 : d < 450 ? 2 : 3,
-    /** 硬い岩の硬さ：0〜399m は2、400m〜は3、450m〜は5 */
     hardHp: d < 400 ? 2 : d < 450 ? 3 : 5,
     hardChance: Math.min(0.03 + d * 0.0005, 0.2),
-    /** 爆弾ブロックが出る確率（1マスあたり。浅いところには出ない） */
     bombChance: d < 8 ? 0 : Math.min(0.014 + d * 0.00005, 0.035),
     airChance: Math.max(0.028 - d * 0.00003, 0.011),
     bedrockChance: d < 20 ? 0 : Math.min(0.025 + d * 0.00012, 0.08),
-    /** 酸素の毎秒減少量（最大 100）。199m までは 3.0、200m から増えて 450m で 9.0 */
+    /** 酸素の毎秒減少量 */
     airDrain: 3.0 + 6.0 * ramp(200, 450),
-    /** 支えを失ってから落ち始めるまでの揺れる時間（秒）。299m までは 1.1、300m から短くなって 450m で 0.7 */
+    /** 落下開始までの揺れ時間（秒） */
     shakeTime: 1.1 - 0.4 * ramp(300, 450),
-    /** 落下ブロックの速さ（マス/秒）。299m までは 3.8、300m から速くなって 450m で 5.3 */
+    /** 落下速度の上限（マス/秒） */
     fallSpeed: 3.8 + 1.5 * ramp(300, 450),
-    /** 横穴（空洞）ができる確率（1行あたり） */
+    /** 横穴の生成確率（1行あたり） */
     caveChance: d < 5 ? 0 : 0.16,
-    /** 黒曜石の壁（9マス中8マスが黒曜石の行）ができる確率（1行あたり） */
+    /** 黒曜石の壁（9マス中8マスが黒曜石）の生成確率（1行あたり） */
     barrierChance: d < 60 ? 0 : 0.015,
   };
 }
@@ -144,7 +135,6 @@ export class World {
   rows = new Map<number, (Block | null)[]>();
   /** 生成済みの一番下の行（これより下は「まだ見えない岩盤」扱いで固い） */
   bottom = 1;
-  /** 保持している一番上の行 */
   top = 0;
   /** これより下は生成しない（ゴールの黄金郷） */
   limitY = -Infinity;
@@ -156,9 +146,7 @@ export class World {
   private sincePop = 99;
   /** 次の行に作る横穴（a〜b 列が空洞） */
   private pendingCave: { y: number; a: number; b: number } | null = null;
-  /** 直前に作った黒曜石の壁の行 */
   private lastBarrierY = 0;
-  /** これから作る黒曜石の壁（cavityY 行が空洞、barrierY 行が壁） */
   private pendingBarrier: { cavityY: number; barrierY: number } | null = null;
   /** 黒曜石の壁どうしの最低間隔（行） */
   static readonly BARRIER_GAP = 80;
@@ -170,7 +158,6 @@ export class World {
     this.ensure(-40);
   }
 
-  // ---------------- アクセス ----------------
   get(x: number, y: number): Block | null {
     if (x < 0 || x >= W) return null;
     const r = this.rows.get(y);
@@ -210,8 +197,6 @@ export class World {
     for (const r of this.rows.values()) for (const b of r) if (b) fn(b);
   }
 
-  // ---------------- 生成 ----------------
-  /** y=minY まで地層を生成する */
   ensure(minY: number) {
     minY = Math.max(minY, this.limitY);
     while (this.bottom > minY) {
@@ -238,7 +223,7 @@ export class World {
     const band = Math.floor(depth / 100);
     if (band !== this.heartBand) {
       this.heartBand = band;
-      this.heartDepth = band * 100 + 20 + Math.floor(this.rng() * 70); // 各100mの 20〜89m 地点
+      this.heartDepth = band * 100 + 20 + Math.floor(this.rng() * 70);
     }
     this.generateRowInner(y);
     if (depth === this.heartDepth) this.placeHeart(y);
@@ -259,7 +244,7 @@ export class World {
       if (!b || ((b.kind === 'color' || b.kind === 'hard') && !b.pinned)) cand.push(x);
     }
     if (!cand.length) {
-      this.heartDepth++; // 置けなければ次の行へ
+      this.heartDepth++;
       return;
     }
     const x = cand[Math.floor(this.rng() * cand.length)];
@@ -276,14 +261,9 @@ export class World {
     this.pendingCave = null;
     const capsuleAt = cave && this.rng() < 0.35 ? cave.a + Math.floor(this.rng() * (cave.b - cave.a + 1)) : -1;
 
-    // 黒曜石の壁（まれに出現）：
-    //   天井の行（地層に固定＝崩れない）
-    //   空洞の行（左右に走って抜け穴を探せる）
-    //   壁の行（9マス中8マスが黒曜石、抜け穴は1マス）
-    //   壁の下の行（黒曜石なし）
+    // 黒曜石の壁は「固定天井 → 探索用空洞 → 1マス抜け穴の黒曜石壁 → 黒曜石なしの床」の4行構成で詰み防止
     const pb = this.pendingBarrier;
     if (pb && y === pb.cavityY) {
-      // 空洞。ときどき酸素カプセルが落ちている
       const cap = this.rng() < 0.5 ? Math.floor(this.rng() * W) : -1;
       for (let x = 0; x < W; x++) row[x] = x === cap ? this.makeBlock('air', 0, 1, x, y) : null;
       this.rows.set(y, row);
@@ -306,7 +286,6 @@ export class World {
     const belowBarrier = y === this.lastBarrierY - 1;
 
     for (let x = 0; x < W; x++) {
-      // 横穴：空洞（ときどき酸素カプセルが落ちている）
       if (cave && x >= cave.a && x <= cave.b) {
         row[x] = x === capsuleAt ? this.makeBlock('air', 0, 1, x, y) : null;
         continue;
@@ -352,7 +331,7 @@ export class World {
     // 次の行に横穴を作るなら、この行に「天井」を作っておく。
     // 天井は横穴より1マスずつ広い同色ブロックなので、両端で下の行に支えられて崩れない。
     if (!cave && y - 1 > this.limitY && this.rng() < diff.caveChance) {
-      const w = 3 + Math.floor(this.rng() * 4); // 3〜6 マス
+      const w = 3 + Math.floor(this.rng() * 4);
       const a = 1 + Math.floor(this.rng() * (W - 2 - w + 1));
       const b = a + w - 1;
       const color = Math.floor(this.rng() * COLOR_COUNT);
@@ -384,7 +363,6 @@ export class World {
     this.dirty = true;
   }
 
-  // ---------------- 連結・支え判定 ----------------
   private recomputeOnce(): boolean {
     const units: Unit[] = [];
     const still: Block[] = [];
@@ -412,10 +390,9 @@ export class World {
       }
     }
 
-    // 下から支えを伝播
     const queue: Unit[] = [];
     for (const u of units) {
-      // 底の行 or 黒曜石は常に支えになる（黒曜石は落ちない）
+      // 底の行・固定ブロック・黒曜石を起点に支えを伝播する
       if (u.kind === 'bedrock' || u.blocks.some((b) => b.pinned || b.y === this.bottom)) {
         u.supported = true;
         queue.push(u);
@@ -473,12 +450,10 @@ export class World {
     this.dirty = false;
   }
 
-  // ---------------- 更新 ----------------
   update(dt: number, depth: number) {
     const diff = difficulty(depth);
     if (this.dirty) this.recompute();
 
-    // 揺れ → 落下開始
     for (const u of this.units) {
       if (u.supported || u.dropped) continue;
       if (u.blocks.some((b) => b.falling || this.get(b.x, b.y) !== b)) continue;
@@ -494,9 +469,7 @@ export class World {
       }
     }
 
-    // 落下
-    // 下のマスが空いていることを確かめてから動かすので、着地のときに
-    // 下のブロックへめり込んで跳ね返る（ワンバウンドする）ことがない。
+    // 下マスの空きを確認してから進めることで、着地時のめり込み・跳ね返りを防ぐ
     const speed = diff.fallSpeed;
     const groupOf = new Map<Block, FallGroup>();
     for (const g of this.falling) for (const b of g.blocks) groupOf.set(b, g);
@@ -506,9 +479,8 @@ export class World {
       let landed = false;
       const set = new Set(g.blocks);
       while (move > 0) {
-        // 次に進むマスの状態：空き / 何かある（着地） / 落下中のブロック（追いかける）
         let blocked = false;
-        let cap = 1; // 下の落下ブロックに追いつかない範囲（このマス内の進み具合の上限）
+        let cap = 1; // 下の落下ブロックに追いつかない進捗上限
         for (const b of g.blocks) {
           const by = b.y - 1;
           if (by < this.bottom) { blocked = true; break; }
@@ -576,7 +548,7 @@ export class World {
     return removed;
   }
 
-  /** 岩盤・黒曜石・アイテムを含め、いま残っているブロックをすべて消す(ゴール到達の演出)。消したブロックを返す */
+  /** 全ブロックを消去して返す（ゴール到達演出用） */
   destroyAll(): Block[] {
     const gone: Block[] = [];
     this.forEachBlock((b) => gone.push(b));
@@ -598,12 +570,7 @@ export class World {
     return b;
   }
 
-  // ---------------- 掘削 ----------------
-  /**
-   * (x,y) のブロックを叩く。
-   * 戻り値: 'none' | 'hit'（まだ壊れない） | 'break'（壊れた。cells に消えたマス） | 'capsule'
-   */
-  /** 検証用: true なら、岩盤・黒曜石も含め、すべてのブロックを1回で壊せる */
+  /** 検証用: true なら黒曜石も含め全ブロックを1回で壊せる */
   breakAll = false;
 
   dig(x: number, y: number): { result: 'none' | 'hit' | 'break' | 'capsule' | 'blocked'; count: number; kind?: Kind } {
@@ -648,12 +615,7 @@ export class World {
     return { result: 'break', count: targets.length, kind: b.kind };
   }
 
-  /**
-   * 爆弾を爆発させる。周囲8マスのブロックに BOMB_DAMAGE のダメージ（耐久が尽きたら壊れ、残ったらヒビ）。
-   * 黒曜石とアイテム（酸素カプセル・ハート）は無傷。隣の爆弾は連鎖して爆発する。
-   * 爆風で壊れた宝石に同じ色でつながっているブロックは、耐久に関係なく連鎖してまとめて壊れる。
-   * 爆風でプレイヤーは傷つかないが、足場や支えが消えるとブロックが落ちてくる。
-   */
+  /** 爆風でプレイヤーは傷つかない（足場消失による落下のみ発生） */
   private detonate(origin: Block): { result: 'break'; count: number; kind: Kind } {
     this.removeAt(origin.x, origin.y);
     const count = this.explodeAt(origin.x, origin.y, 1, BOMB_DAMAGE, false, [
@@ -662,19 +624,11 @@ export class World {
     return { result: 'break', count, kind: 'bomb' };
   }
 
-  /**
-   * プレイヤーが最後のミスをしたときの大爆発。周囲 BLAST_RADIUS マスのブロックを（黒曜石とアイテム以外）すべて吹き飛ばす。
-   * 範囲内の爆弾は誘爆する。消えたブロックの数を返す。
-   */
+  /** 最後の残機喪失時の大爆発（黒曜石とアイテム以外を吹き飛ばす） */
   blastPlayer(px: number, py: number): number {
     return this.explodeAt(Math.round(px), Math.round(py), PLAYER_BLAST_RADIUS, 999, true, []);
   }
 
-  /**
-   * (cx, cy) を中心に、半径 radius マスの円形に damage のダメージを与える爆発。
-   * 範囲内の爆弾は半径1・BOMB_DAMAGE で誘爆する。壊れたのが宝石なら、同じ色のつながりもまとめて壊す。
-   * 消えたブロックの数（initial を含む）を返し、'explode' イベントを積む。
-   */
   private explodeAt(
     cx: number, cy: number, radius: number, damage: number, big: boolean,
     initial: { x: number; y: number; kind: Kind; color: number }[],
@@ -683,7 +637,6 @@ export class World {
     const hit: Block[] = [];
     const centers: { x: number; y: number }[] = [{ x: cx, y: cy }];
     const queue: Block[] = [];
-    /** 爆風で壊れたブロックを消す。宝石なら、同じ色でつながっているブロックも連鎖して消す */
     const kill = (n: Block) => {
       this.removeAt(n.x, n.y);
       destroyed.push({ x: n.x, y: n.y, kind: n.kind, color: n.color });
@@ -732,7 +685,6 @@ export class World {
     return destroyed.length;
   }
 
-  /** プレイヤー位置と重なる酸素カプセルを回収 */
   collectAt(px: number, py: number): { air: number; life: number } {
     const got = { air: 0, life: 0 };
     for (let x = Math.floor(px); x <= Math.ceil(px); x++) {
@@ -755,7 +707,6 @@ export class World {
     return got;
   }
 
-  /** プレイヤーの頭上から落ちてきて重なった落下ブロック */
   crushingBlocks(px: number, py: number): Block[] {
     const out: Block[] = [];
     for (const g of this.falling) {

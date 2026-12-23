@@ -23,7 +23,7 @@ export function carOverlap(ax: number, az: number, ar: number, bx: number, bz: n
     const rB = CAR_HALF_W * Math.abs(nx * bR[0] + nz * bR[1]) + CAR_HALF_L * Math.abs(nx * bF[0] + nz * bF[1]);
     const dist = dx * nx + dz * nz;
     const overlap = rA + rB - Math.abs(dist);
-    if (overlap <= 0) return null;                 // 分離軸が見つかった=重なっていない
+    if (overlap <= 0) return null;
     if (!best || overlap < best.depth) {
       const sign = dist >= 0 ? 1 : -1;
       best = { nx: nx * sign, nz: nz * sign, depth: overlap };

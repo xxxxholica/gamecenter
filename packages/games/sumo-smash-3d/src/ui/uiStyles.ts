@@ -1,5 +1,3 @@
-// 剛体大相撲のUI(タイトル・HUD・結果など)の CSS。UIManager が DOM に差し込む <style> の中身。
-// UIManager.ts から、文字列をそのまま移した(内容は変えていない)。
 import callFontUrl from '../assets/fonts/NotoSerifJP-Black-subset.woff2?url';
 
 export const UI_CSS = `

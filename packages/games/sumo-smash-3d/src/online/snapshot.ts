@@ -1,10 +1,8 @@
-// オンライン対戦の純粋なロジック(three.js に依存しない): サーバーから届くスナップショットの補間バッファ、自分の操作の送信まとめ。
-// 単体テストできるよう、描画や通信には触れない。
+// 単体テスト可能に保つため Three.js・通信に依存しない純粋ロジックのみを置く
 import type { FighterSnap, InputTuple, SnapMsgBody } from '../../../../shared/sumoProtocol.ts';
 
 /** 受け取った状態を、この時間だけ遅らせて描く(通信の揺れを吸収する補間のための余裕)。 */
 export const INTERP_DELAY_MS = 100;
-/** 溜めておくスナップショットの上限(古いものから捨てる) */
 const MAX_BUFFER = 40;
 /** 到着の遅れの最小値を取る窓(サンプル数。20Hzで約5秒) */
 const OFFSET_WINDOW = 100;
@@ -36,10 +34,9 @@ export class SnapBuffer {
     this.firedN = -1;
   }
 
-  /** nowMs: 受け取った時の自分の時刻(Date.now()) */
   public push(s: SnapMsgBody, nowMs: number): void {
     const last = this.snaps[this.snaps.length - 1];
-    if (last && s.n <= last.n) return;                       // 古い・重複は捨てる
+    if (last && s.n <= last.n) return;
     this.snaps.push(s);
     if (this.snaps.length > MAX_BUFFER) this.snaps.shift();
     this.offsets.push(nowMs - s.ts);
@@ -72,7 +69,6 @@ export class SnapBuffer {
     return { a, b, t: span > 0 ? Math.min(1, Math.max(0, (rt - a.ts) / span)) : 0 };
   }
 
-  /** 描画時刻に達したスナップショットの演出イベントを、まだ出していない分だけ取り出す。 */
   public drainEvents(nowMs: number): SnapMsgBody['e'] {
     const rt = this.renderTime(nowMs);
     if (rt === null) return [];
@@ -107,12 +103,7 @@ export function lerpFighter(a: FighterSnap, b: FighterSnap | null, t: number): F
   return out;
 }
 
-/**
- * 自分の操作のまとめ役。毎フレームの入力を受け取り、押した瞬間・離した瞬間は送るまで保持して取りこぼさず、
- * 送る間隔を空ける(サーバーの毎秒60通の上限に収める)。送るべき時だけタプルを返す。
- *
- * (将来の先読みはここが起点: 送った入力に通し番号を付けて、自分の移動だけ先に動かすなど。)
- */
+/** 毎フレームの入力から単発エッジを保持しつつ送信間隔を間引き、サーバーの毎秒 60 通上限に収める */
 export class InputSender {
   private lastSentAt = -Infinity;
   private last: InputTuple | null = null;
@@ -120,7 +111,6 @@ export class InputSender {
   private released = 0;
   private grab = 0;
 
-  /** 送信の最小間隔(ms)。変化があっても、これより短い間隔では送らない */
   private readonly minIntervalMs: number;
   /** 変化がなくても、この間隔で送る(サーバーが操作の途絶えを見分けるための生存通知) */
   private readonly keepAliveMs: number;
@@ -147,7 +137,7 @@ export class InputSender {
     const due = changed ? nowMs - this.lastSentAt >= this.minIntervalMs : nowMs - this.lastSentAt >= this.keepAliveMs;
     if (!due) return null;
     this.lastSentAt = nowMs;
-    this.pressed = this.released = this.grab = 0;            // 送ったので、押した瞬間・離した瞬間は消す
+    this.pressed = this.released = this.grab = 0;
     // 次回の比較用には、瞬間の項目を除いた状態を持つ(同じ入力が続くだけなら、変化なしとみなす)
     this.last = [cur[0], cur[1], cur[2], 0, cur[4], 0, 0];
     return cur;

@@ -29,7 +29,7 @@ export type WeaponType =
 
 export interface WeaponLevelConfig {
   damage: number;
-  cooldown: number; // in seconds
+  cooldown: number; // 秒
   count: number;
   speed: number;
   pierce: number;
@@ -124,8 +124,8 @@ export interface GameSettings {
 }
 
 export interface InputState {
-  moveX: number; // -1 to 1
-  moveY: number; // -1 to 1
+  moveX: number; // -1〜1
+  moveY: number; // -1〜1
   confirm: boolean;
   cancel: boolean;
   special: boolean;
@@ -133,7 +133,7 @@ export interface InputState {
   rightTap: boolean;
   upTap: boolean;
   downTap: boolean;
-  // Raw gamepad state for Controller Test
+  // コントローラーテスト用の生入力状態
   gamepadConnected: boolean;
   gamepadId: string;
   rawButtons: boolean[];

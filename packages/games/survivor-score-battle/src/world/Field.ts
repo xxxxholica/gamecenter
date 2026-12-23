@@ -15,7 +15,6 @@ export class Field {
   public readonly pillars: ArenaPillar[] = [];
 
   constructor() {
-    // 8 tactical cyber-energy pillars across the 3600x3600 arena
     const positions = [
       { x: -700, y: -700 },
       { x: 700, y: -700 },
@@ -35,7 +34,6 @@ export class Field {
     let nx = Math.max(this.minX + radius, Math.min(this.maxX - radius, x));
     let ny = Math.max(this.minY + radius, Math.min(this.maxY - radius, y));
 
-    // Resolve collision with arena pillars
     for (const pillar of this.pillars) {
       const dx = nx - pillar.x;
       const dy = ny - pillar.y;
@@ -62,7 +60,6 @@ export class Field {
     const top = camY - viewH / 2;
     const bottom = camY + viewH / 2;
 
-    // 1. Cyber Floor Grid
     ctx.strokeStyle = 'rgba(0, 180, 255, 0.07)';
     ctx.lineWidth = 1;
     const gridSize = 100;
@@ -82,19 +79,16 @@ export class Field {
     }
     ctx.stroke();
 
-    // 2. Arena Boundary Forcefield Walls
     ctx.lineWidth = 5;
     ctx.strokeStyle = '#00f0ff';
     ctx.strokeRect(this.minX, this.minY, this.width, this.height);
 
-    // Outer danger hazard stripe area
     ctx.fillStyle = 'rgba(255, 30, 60, 0.08)';
     if (left < this.minX) ctx.fillRect(left, top, this.minX - left, viewH);
     if (right > this.maxX) ctx.fillRect(this.maxX, top, right - this.maxX, viewH);
     if (top < this.minY) ctx.fillRect(left, top, viewW, this.minY - top);
     if (bottom > this.maxY) ctx.fillRect(left, this.maxY, viewW, bottom - this.maxY);
 
-    // 3. Cyber Energy Pillars
     for (const pillar of this.pillars) {
       if (
         pillar.x + pillar.radius < left ||
@@ -108,20 +102,17 @@ export class Field {
       ctx.save();
       ctx.translate(pillar.x, pillar.y);
 
-      // Base shadow
       ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
       ctx.beginPath();
       ctx.arc(0, 8, pillar.radius + 6, 0, Math.PI * 2);
       ctx.fill();
 
-      // Outer ring
       ctx.strokeStyle = '#00f0ff';
       ctx.lineWidth = 4;
       ctx.beginPath();
       ctx.arc(0, 0, pillar.radius, 0, Math.PI * 2);
       ctx.stroke();
 
-      // Core glow
       const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, pillar.radius);
       grad.addColorStop(0, 'rgba(0, 255, 255, 0.8)');
       grad.addColorStop(0.7, 'rgba(0, 100, 200, 0.4)');

@@ -1,16 +1,6 @@
-// 管理画面(Web)。リバースプロキシの後ろで公開する前提の、127.0.0.1 限定のHTTPサーバー。
-//
-// 多層防御:
-//  1. リバースプロキシがアクセス元の制限・レート制限を担当する。ID/パスワードはここでは確認しない
-//     (ブラウザ標準のBasic認証ダイアログをやめて、自前のログイン画面にするため)
-//  2. リバースプロキシだけが知る共有シークレット(X-Online-Proxy)が付いていないリクエストは拒否する
-//     → ローカルの他プロセスが 127.0.0.1 のこのポートへ直接アクセスしても何もできない
-//  3. ログイン(ID/パスワード)に成功すると、ランダムなセッショントークンを HttpOnly Cookie で発行する。
-//     ログイン失敗はIPごとに回数制限する。
-//  4. 状態を変える操作(ログインPOSTを除く)は X-Requested-With ヘッダー必須 + Sec-Fetch-Site が same-origin 以外なら拒否する
-//     (CSRF対策。Cookie はブラウザが自動送信するため、他サイトからのPOSTを防ぐ必要がある)
-//     ログインPOST自体は素のHTMLフォーム(JS無し)からなので X-Requested-With は使えず、Sec-Fetch-Site だけで見る。
-//  シークレット未設定、または管理者ID/パスワード未設定なら管理画面そのものを起動しない。
+// リバースプロキシ配下(127.0.0.1)で動かす管理画面サーバー。
+// 多層防御: X-Online-Proxy でローカル他プロセスの直アクセスを遮断し、HttpOnly セッション Cookie と IP 別失敗制限で認証する。
+// 状態変更 POST は X-Requested-With と Sec-Fetch-Site=same-origin で CSRF を防ぐ(素のフォーム送信となる /login は Sec-Fetch-Site のみ検証)。
 import crypto from 'node:crypto';
 import http from 'node:http';
 import { ADMIN_CSS, ADMIN_HTML, ADMIN_JS, LOGIN_HTML } from './adminPage.ts';
@@ -20,7 +10,7 @@ import { log } from './log.ts';
 
 const MIN_SECRET_LENGTH = 16;
 const SESSION_COOKIE = 'online_admin_session';
-const SESSION_TTL_MS = 12 * 60 * 60 * 1000; // 12時間でログアウトが要る
+const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
 const MAX_ADMIN_SESSIONS = 100;
 const LOGIN_MAX_ATTEMPTS = 5;
 const LOGIN_WINDOW_MS = 10 * 60 * 1000;
@@ -43,7 +33,7 @@ function safeDecode(v: string): string {
   }
 }
 
-/** `a=1&b=2` 形式の小さいPOSTボディを読む。上限を超えたら null(読み切らず接続を切る)。 */
+/** 上限を超えたら読み切らず接続を切って null を返す POST ボディ読取 */
 function readBody(req: http.IncomingMessage, max: number): Promise<string | null> {
   return new Promise((resolve) => {
     let body = '';
@@ -90,7 +80,7 @@ export function startAdminWeb(port: number, host: string, secret: string | undef
 
   // メモリ上のセッション(再起動で全員ログアウトになる。イベント用途として許容)。
   const sessions = new Map<string, number>(); // token -> 作成時刻
-  // ログイン失敗の回数制限(IPごと。IPv6 は /64 に丸めてローテーション抜けを防ぐ)。固定ウィンドウ: findtime 内に maxAttempts 回失敗したら以降は 429。
+  // IP別ログイン失敗カウント(IPv6 は /64 に丸めてアドレス変更による回避を防ぐ)
   const loginFails = new Map<string, { start: number; n: number }>();
 
   function sweepSessions(now: number): void {
@@ -150,7 +140,6 @@ export function startAdminWeb(port: number, host: string, secret: string | undef
       return typeof site !== 'string' || site === 'same-origin' || site === 'none';
     };
 
-    // --- ログイン画面・ログイン処理(セッション不要) ---
     if (req.method === 'GET' && url.pathname === '/login') {
       return html(200, LOGIN_HTML(url.searchParams.get('error') === '1'));
     }
@@ -187,7 +176,6 @@ export function startAdminWeb(port: number, host: string, secret: string | undef
       });
     }
 
-    // --- ここから先はセッション必須 ---
     const cookies = parseCookies(req.headers.cookie);
     const token = cookies[SESSION_COOKIE];
     const authed = typeof token === 'string' && sessions.has(token);

@@ -18,7 +18,6 @@ import {
 /** 頭上マーカーの文字。「あなた」を出すので、日本語の太字が使えるフォントにする */
 const MARKER_FONT = '900 72px "Hiragino Kaku Gothic StdN", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", system-ui, sans-serif';
 
-/** 頭上マーカーの配色(1P=青・2P=赤・3P=緑・4P=金) */
 const MARKER_PALETTE = [
   { primary: '#0077ff', secondary: '#00d4ff', glow: 'rgba(0, 180, 255, 0.8)' },
   { primary: '#ff2244', secondary: '#ff7700', glow: 'rgba(255, 60, 60, 0.8)' },
@@ -36,23 +35,20 @@ export class FighterView {
   public readonly model: CharacterModel;
   public readonly mesh: THREE.Group;
   public readonly overheadMarker: THREE.Sprite;
-  /** 空から降ってくる時の土俵上の落下影マーカー */
   public readonly dropShadowMesh: THREE.Group;
   private readonly shadowDiscMat: THREE.MeshBasicMaterial;
   private readonly shadowRingMesh: THREE.Mesh;
   private readonly shadowRingMat: THREE.MeshBasicMaterial;
   public bodyScale = 1.0;
 
-  // 最後に反映した状態(HUD・演出判定が読む)
   public readonly position = new THREE.Vector3();
   public state: FighterActionState = 'idle';
   public damagePercent = 0;
   public hasSuperArmor = false;
-  public chargeRatio = 0; // タメている間だけ 0〜1
-  public buchikamashiCooldownRatio = 0; // 残り/最大
+  public chargeRatio = 0;
+  public buchikamashiCooldownRatio = 0;
   public grabCooldownRatio = 0;
-  public hariteGauge = 0; // 0〜1
-  /** 試合から外れた(退出) */
+  public hariteGauge = 0;
   public gone = false;
 
   private stateTimer = 0;
@@ -74,7 +70,6 @@ export class FighterView {
     this.overheadMarker = this.createOverheadMarker(label, slot);
     this.mesh.add(this.overheadMarker);
 
-    // 空から降ってくる時の落下予告影マーカー（黒い丸影＋収縮する警告リング）
     this.dropShadowMesh = new THREE.Group();
     this.dropShadowMesh.visible = false;
 
@@ -105,7 +100,6 @@ export class FighterView {
     this.dropShadowMesh.add(this.shadowRingMesh);
   }
 
-  /** 力士の体格スケールを変更する(百人組手の小兵・巨漢・ボス用) */
   public setBodyScale(scale: number): void {
     this.bodyScale = scale;
     this.mesh.scale.setScalar(scale);
@@ -114,7 +108,6 @@ export class FighterView {
     this.overheadMarker.scale.set(2.4 * inv, 1.2 * inv, 1.0);
   }
 
-  /** 力士の配色を変更する */
   public setColors(colors: CharacterColors): void {
     this.model.setColors(colors);
   }
@@ -130,7 +123,7 @@ export class FighterView {
       this.dropShadowMesh.visible = true;
       this.dropShadowMesh.position.set(this.position.x, 0.025, this.position.z);
       const height = Math.max(0, this.position.y - 1.2);
-      const closeness = 1 - Math.min(1, height / 15.0); // 0(高空) → 1(着地寸前)
+      const closeness = 1 - Math.min(1, height / 15.0);
       const discScale = (0.45 + 0.72 * closeness) * this.bodyScale;
       this.dropShadowMesh.children[0].scale.setScalar(discScale);
       this.shadowDiscMat.opacity = 0.22 + 0.62 * closeness;
@@ -181,7 +174,6 @@ export class FighterView {
     this.updateMarkerAnimation(dt);
   }
 
-  /** 初期位置に立たせる(状態が届く前・タイトル画面)。 */
   public placeAt(x: number, z: number, angle: number): void {
     this.gone = false;
     this.mesh.visible = true;
@@ -195,13 +187,11 @@ export class FighterView {
     this.mesh.rotation.y = angle;
   }
 
-  /** 構えのまま待つ(状態が届く前・タイトル画面)。 */
   public idle(dt: number): void {
     this.model.updateAnimation(dt, 'idle', 0, 0);
     this.updateMarkerAnimation(dt);
   }
 
-  /** キャラクターモデルのアニメーション更新 */
   private updateModelAnimation(dt: number): void {
     let animProgress = 0;
     let chargeProgress = 0;
@@ -250,17 +240,11 @@ export class FighterView {
     this.model.updateAnimation(dt, animState, animProgress, chargeProgress, this.hariteArm);
   }
 
-  /**
-   * 頭上マーカーの浮遊アニメーション
-   */
   public updateMarkerAnimation(dt: number) {
     this.markerAnimTimer += dt;
     this.overheadMarker.position.y = this.markerBaseY + Math.sin(this.markerAnimTimer * 4.2) * 0.06;
   }
 
-  /**
-   * 頭上マーカー（1P / 2P / CPU）のスプライト生成
-   */
   private createOverheadMarker(label: string, slot: number): THREE.Sprite {
     const canvas = document.createElement('canvas');
     canvas.width = 512;
@@ -288,9 +272,6 @@ export class FighterView {
     return sprite;
   }
 
-  /**
-   * マーカーのキャンバス描画（スタイリッシュな角丸バッジ＋下向き矢印）
-   */
   private drawMarkerCanvas(ctx: CanvasRenderingContext2D, label: string, slot: number) {
     const w = 512;
     const h = 256;
@@ -298,8 +279,7 @@ export class FighterView {
 
     const { primary: primaryColor, secondary: secondaryColor, glow: glowColor } = MARKER_PALETTE[slot % MARKER_PALETTE.length];
 
-    // バッジの外枠と影
-    // 文字の幅に合わせて、バッジの横幅を広げる(「あなた」など日本語にも対応)
+    // 「あなた」など日本語ラベルに合わせてバッジ幅を自動拡張する
     ctx.font = MARKER_FONT;
     const bw = Math.max(240, ctx.measureText(label).width + 80);
     const bh = 100;
@@ -307,12 +287,10 @@ export class FighterView {
     const by = 45;
     const r = 24;
 
-    // ドロップシャドウ
     ctx.shadowColor = 'rgba(0, 0, 0, 0.75)';
     ctx.shadowBlur = 18;
     ctx.shadowOffsetY = 6;
 
-    // 角丸バッジ背景グラデーション
     const grad = ctx.createLinearGradient(bx, by, bx, by + bh);
     grad.addColorStop(0, secondaryColor);
     grad.addColorStop(1, primaryColor);
@@ -322,7 +300,6 @@ export class FighterView {
     ctx.roundRect(bx, by, bw, bh, r);
     ctx.fill();
 
-    // 下向きの三角形インジケーター（▼）
     const tw = 44;
     const th = 32;
     const tx = w / 2;
@@ -336,7 +313,6 @@ export class FighterView {
     ctx.fillStyle = primaryColor;
     ctx.fill();
 
-    // 白色の太い光沢枠線
     ctx.shadowColor = 'transparent';
     ctx.lineWidth = 8;
     ctx.strokeStyle = '#ffffff';
@@ -344,7 +320,6 @@ export class FighterView {
     ctx.roundRect(bx, by, bw, bh, r);
     ctx.stroke();
 
-    // 三角形枠線
     ctx.beginPath();
     ctx.moveTo(tx - tw / 2, ty);
     ctx.lineTo(tx + tw / 2, ty);
@@ -352,28 +327,22 @@ export class FighterView {
     ctx.closePath();
     ctx.stroke();
 
-    // 光彩グロー
     ctx.shadowColor = glowColor;
     ctx.shadowBlur = 14;
 
-    // ラベルテキスト（「1P」「2P」「CPU」）
     ctx.font = MARKER_FONT;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
 
-    // テキスト黒縁取り
     ctx.lineWidth = 10;
     ctx.strokeStyle = '#000000';
     ctx.strokeText(label, w / 2, by + bh / 2);
 
-    // テキスト本体（白）
     ctx.fillStyle = '#ffffff';
     ctx.fillText(label, w / 2, by + bh / 2);
   }
 
-  /**
-   * マーカーのラベル変更。null なら、この力士には何も出さない(自分以外の力士・CPU)
-   */
+  /** null を渡すとマーカーを非表示にする */
   public setMarkerLabel(label: string | null) {
     if (label === null) {
       this.overheadMarker.visible = false;

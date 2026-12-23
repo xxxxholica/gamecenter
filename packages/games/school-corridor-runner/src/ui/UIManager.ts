@@ -12,27 +12,16 @@ export class UIManager {
   private bombSlotsContainer: HTMLElement;
   private bombReloadBar: HTMLElement;
 
-  // フラッシュエフェクトオーバーレイ
   private flashOverlay: HTMLElement;
-
-  // 無敵パワーアップ演出
   private invincibleVignette: HTMLElement;
   private invincibleBanner: HTMLElement;
   private invincibleTimerEl: HTMLElement;
-
-  // カウントダウン前「追われる」導入演出
   private chaseVignette: HTMLElement;
-
-  // タイトル画面
   private titleOverlay: HTMLElement;
   private titleCard: HTMLElement;
   private demoIndicator: HTMLElement;
-
-  // カウントダウン演出
   private countdownOverlay: HTMLElement;
   private countdownText: HTMLElement;
-
-  // リザルト画面
   private resultOverlay: HTMLElement;
   private resultScoreEl: HTMLElement;
   private resultDistanceEl: HTMLElement;
@@ -83,27 +72,18 @@ export class UIManager {
     toggleFullscreen();
   }
 
-  /**
-   * ボム爆発用の白色フラッシュ
-   */
   public triggerWhiteFlash(): void {
     this.flashOverlay.className = '';
     void this.flashOverlay.offsetWidth;
     this.flashOverlay.className = 'active';
   }
 
-  /**
-   * 激突即死用の赤色フラッシュ
-   */
   public triggerRedFlash(): void {
     this.flashOverlay.className = '';
     void this.flashOverlay.offsetWidth;
     this.flashOverlay.className = 'red-flash';
   }
 
-  /**
-   * スコア獲得・連続撃破時のポップ演出
-   */
   public triggerScorePop(): void {
     this.scoreEl.classList.remove('pop');
     void this.scoreEl.offsetWidth;
@@ -124,7 +104,6 @@ export class UIManager {
   ): void {
     setText(this.scoreEl, Math.floor(score).toString().padStart(7, '0'));
 
-    // スコア枠へのコンボ倍率統合表示
     if (combo > 1) {
       const mult = (1.0 + Math.min(5.0, combo * 0.1)).toFixed(1);
       setText(this.scoreMultiplierEl, `×${mult}`);
@@ -133,7 +112,6 @@ export class UIManager {
       this.setClass(this.scoreMultiplierEl, 'hidden', true);
     }
 
-    // 時間
     const totalSeconds = Math.max(0, timeRemaining);
     const secs = Math.floor(totalSeconds);
     const millis = Math.floor((totalSeconds - secs) * 10);
@@ -141,10 +119,8 @@ export class UIManager {
 
     this.setClass(this.timeEl, 'danger', timeRemaining <= 15);
 
-    // 速度
     setText(this.speedEl, `${speedKmh.toFixed(1)}km/h`);
 
-    // 辞書残弾スロット（四角形ブロック3枠）
     const slots = this.bombSlotsContainer.children;
     for (let i = 0; i < 3; i++) {
       if (slots[i]) {
@@ -153,23 +129,16 @@ export class UIManager {
       }
     }
 
-    // リロードプログレスバー
     const reloadWidth = bombCount < 3 ? `${Math.min(100, Math.floor(bombReloadProgress * 100))}%` : '100%';
     setWidth(this.bombReloadBar, reloadWidth);
   }
 
-  /**
-   * 無敵パワーアップ獲得開始演出（青いバナー表示 ＆ 画面外周ビネット発光開始）
-   */
   public triggerInvincibleStart(): void {
     this.invincibleBanner.classList.remove('hidden');
     this.invincibleVignette.classList.remove('hidden');
     this.invincibleVignette.classList.add('active');
   }
 
-  /**
-   * 無敵タイマー表示の毎フレーム更新（残り時間が少ないほど点滅を速く）
-   */
   public updateInvincibleTimer(remaining: number): void {
     setText(this.invincibleTimerEl, Math.max(0, remaining).toFixed(1));
     if (remaining <= 3.0) {
@@ -178,9 +147,6 @@ export class UIManager {
     }
   }
 
-  /**
-   * 無敵状態の終了（バナー・ビネットを非表示に戻す）
-   */
   public triggerInvincibleEnd(): void {
     this.invincibleBanner.classList.add('hidden');
     this.invincibleBanner.classList.remove('ending');
@@ -188,17 +154,11 @@ export class UIManager {
     this.invincibleVignette.classList.add('hidden');
   }
 
-  /**
-   * カウントダウン前の追跡演出の開始表示（画面外周の点滅ビネット）
-   */
   public triggerChaseWarning(): void {
     this.chaseVignette.classList.remove('hidden');
     this.chaseVignette.classList.add('active');
   }
 
-  /**
-   * 追跡演出の終了（ビネットを非表示に戻す）
-   */
   public hideChaseWarning(): void {
     this.chaseVignette.classList.remove('active');
     this.chaseVignette.classList.add('hidden');

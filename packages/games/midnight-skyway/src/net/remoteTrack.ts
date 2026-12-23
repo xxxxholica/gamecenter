@@ -5,16 +5,16 @@ import { STATE_HZ } from '../../../../shared/netProtocol.ts';
 const INTERP_DELAY_MS = 120;
 /** 送信の間隔(ms)。受信時刻の揺らぎをならして、等間隔のスナップショットとして扱う。 */
 const SNAP_INTERVAL_MS = 1000 / STATE_HZ;
-/** 受信の間隔がこの何倍以上空いたら、長い途絶とみなして予定表を作り直す。また予定表の遅れの最小値を見る範囲(個数)。 */
+/** 受信の間隔がこの何倍以上空いたら、長い途絶とみなして予定表を作り直す。 */
 const RESYNC_MS = SNAP_INTERVAL_MS * 3;
 /** 次のスナップショットが間に合わないとき、直近の速度でこの時間までは先を予測して動かし続ける。 */
 const EXTRAPOLATE_MAX_MS = 150;
 /** 表示姿勢を目標姿勢へ寄せる時定数(ms)。補間で残る小さなカクつきを丸める。 */
 const SMOOTH_TAU_MS = 45;
-/** 目標との距離がこれ以上(m)なら、なめらかに寄せずその場へ移す(リスポーン・コース復帰など)。 */
+/** 予定表の最小遅延を求めるサンプル数 */
 const LAG_WINDOW = 40;
+/** 目標との距離がこれ以上(m)なら、なめらかに寄せずその場へ移す(リスポーン・コース復帰など)。 */
 const SNAP_DISTANCE = 15;
-/** 古いスナップショットは捨てる。 */
 const KEEP_MS = 1500;
 
 
@@ -46,21 +46,17 @@ interface Snapshot {
  * - 求めた目標姿勢へは、時定数つきで寄せて、残る小さなカクつきを丸める
  */
 export class RemoteTrack {
-  /** 現在の表示姿勢 */
   public readonly pose: Target = { x: 0, y: 0, z: 0, yaw: 0, speed: 0, steer: 0, roll: 0, pitch: 0, progress: 0, drift: 0, boost: 0 };
   public valid = false;
 
   private snaps: Snapshot[] = [];
   private lastRecv = 0;
-  /** 直近に取り込んだ送信時刻(sentAt)。再送の判別用 */
+  // 再送判別用の直近送信時刻
   private lastSent = -Infinity;
   private lastUpdate: number | null = null;
-  /** 受信から推定した送信間隔(ms) */
   private intervalMs = SNAP_INTERVAL_MS;
-  /** 直近のスナップショットの、予定表の時刻に対する受信の遅れ(ms) */
   private lags: number[] = [];
 
-  /** 最後に受信してからの経過(ms) */
   public sinceLastRecv(now: number): number {
     return now - this.lastRecv;
   }
@@ -120,14 +116,12 @@ export class RemoteTrack {
     while (this.snaps.length > 2 && t - this.snaps[0].t > KEEP_MS) this.snaps.shift();
   }
 
-  /** now 時点の表示姿勢を更新する。受信がまだ無ければ false。 */
   public update(now: number): boolean {
     const sn = this.snaps;
     if (sn.length === 0) return false;
     const dtMs = this.lastUpdate === null ? 0 : Math.min(100, Math.max(0, now - this.lastUpdate));
     this.lastUpdate = now;
 
-    // 予測は最後のスナップショットから EXTRAPOLATE_MAX_MS までに抑える
     const last = sn[sn.length - 1];
     const rt = Math.min(now - INTERP_DELAY_MS, last.t + EXTRAPOLATE_MAX_MS);
     const target = this.sample(rt);
@@ -153,7 +147,6 @@ export class RemoteTrack {
     return true;
   }
 
-  /** 時刻 rt の姿勢。スナップショットの間は補間し、最後より先は直近の速度で予測する。 */
   private sample(rt: number): Target {
     const sn = this.snaps;
     const last = sn[sn.length - 1];

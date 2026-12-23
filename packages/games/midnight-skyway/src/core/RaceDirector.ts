@@ -17,12 +17,8 @@ function routeSignature(route: THREE.Vector3[]): string {
 }
 
 /**
- * Race rules of competitive courses, on top of the plain time attack:
- *  - the rival: a ranking run chosen before the start (ghost, fetched from the server) replays as a see-through car; with none a pace bot drives the line
- *  - live gap to the rival and sector deltas measured against it
- *  - time-limit checkpoints (start with little time, each gate adds some)
- *  - drift points and the boost they pay out
- * Courses that are not `competitive` are left exactly as they were.
+ * 競技コース用のレース進行（ゴースト/ペースボット対戦・タイム差・ドリフトブースト）を管理する。
+ * competitive でないコースには介入しない。
  */
 export class RaceDirector {
   private readonly recorder = new GhostRecorder();
@@ -44,7 +40,7 @@ export class RaceDirector {
 
   constructor(private readonly scene: DriveScene, private readonly ta: TimeAttackManager, private readonly hud: DriveHUD) {}
 
-  /** Call before every (re)start of a race. */
+  /** レース開始・リスタート前に毎回呼ぶ。 */
   public prepare(map: MapBase, mapId: string, car: CarBase): void {
     this.disposeRival();
     this.winningRun?.stop();
@@ -53,7 +49,7 @@ export class RaceDirector {
     this.lastTrace = null;
     this.active = map.competitive;
     this.map = map;
-    map.setGoalVisible(false);                                  // not there at the start
+    map.setGoalVisible(false); // ゴール演出は後半まで非表示にする
     map.resetGoal();                                            // 前のレースのゴールで砕けた旗を元に戻す
     this.carName = car.specs.name;
     this.hud.setRaceMode(this.active);
@@ -92,30 +88,26 @@ export class RaceDirector {
     }
     this.ta.setReferenceSectors(this.rival?.sectorTimes() ?? null);
 
-    // Pure lap time attack with 5-minute background safety timeout (no checkpoint penalty)
+    // チェックポイント制限時間は使わず、5分の安全タイムアウトのみで運用する
     this.ta.setRules(null);
     this.hud.updateRemaining(null);
   }
 
-  /**
-   * A course that was redesigned makes its old best time meaningless: it is dropped when the route's signature
-   * no longer matches the one it was recorded on. (The ranking and ghosts live on the server, which drops them by the
-   * course's `revision` in arcadeLeaderboardCore.)
-   */
+  /** コース形状変更時に旧ベストタイムを無効化する（サーバー側の記録は arcadeLeaderboardCore の revision で管理）。 */
   private dropStaleRecords(mapId: string, route: THREE.Vector3[]): void {
     const sig = routeSignature(route);
     try {
       const key = `course_sig_${mapId}`;
       const old = localStorage.getItem(key);
-      if (old !== sig) {   // also covers records made before signatures existed
+      if (old !== sig) { // 署名導入前の記録も対象にする
         localStorage.removeItem(`time_attack_${mapId}`);
         localStorage.removeItem(`ghost_${mapId}`);   // 以前の版が端末に保存していたゴースト(今は使わない)
       }
       localStorage.setItem(key, sig);
-    } catch { /* storage unavailable: nothing to protect */ }
+    } catch { /* ストレージ利用不可時は無視 */ }
   }
 
-  /** Every frame, after TimeAttackManager.update. */
+  /** 毎フレーム、TimeAttackManager.update の後に呼ぶ。 */
   public update(progress: number): void {
     this.winningRun?.update();
     if (!this.active) return;
@@ -123,7 +115,7 @@ export class RaceDirector {
     if (cc) {
       this.hud.updateDrift(cc.driftScore, cc.driftChain, cc.driftChainTime, cc.boostTimer, cc.boostMax);
     }
-    // the goal hologram shows up once the run is well under way (past halfway), and only while racing
+    // ゴールホログラムは走行中かつコース中盤以降にのみ表示する
     this.map?.setGoalVisible(this.ta.state === 'RACING' && progress > 0.5 && progress < 0.99);
     if (this.ta.state !== 'RACING') {
       if (this.ta.state === 'READY' || this.ta.state === 'COUNTDOWN') {
@@ -139,7 +131,7 @@ export class RaceDirector {
     if (this.rival && this.rivalCar) {
       const still = this.rival.sample(t, this.tmp);
       this.rivalCar.place(this.tmp.pos, this.tmp.rotY);
-      this.rivalCar.group.visible = still;                       // the rival is off the road once it has finished
+      this.rivalCar.group.visible = still; // ゴール済みのライバルは非表示にする
       const p = progress > 0.9 && t < 5000 ? 0 : progress;
       const at = this.rival.timeAt(p);
       this.hud.updateGhostGap(at === null || p < 0.002 ? null : t - at, this.rivalLabel);
@@ -150,9 +142,9 @@ export class RaceDirector {
 
   public onRemaining(ms: number): void { if (this.active) this.hud.updateRemaining(ms); }
 
-  /** Race over: the finished run is kept so it can be sent with the ranking entry (as a ghost); a time-up stops the car. */
+  /** 終了時に完走軌跡をランキング登録用に保持し、タイムアップ時は自車を停止させる。 */
   public onGoal(result: TimeAttackResult): void {
-    // winning run: the car takes over and drives on by itself, so the result can be read next to it
+    // リザルト確認中も車が走り続けるよう自動運転へ引き継ぐ
     const route = this.map?.getRoutePoints();
     const cc = this.scene.carController;
     if (!result.timedOut && route && cc) this.winningRun = new AutoPilot(route, cc);

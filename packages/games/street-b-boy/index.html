@@ -41,7 +41,6 @@
       z-index: 10;
       pointer-events: none;
     }
-    /* CONTAINERLESS ARCADE HUD */
     .hud-text {
       position: absolute;
       font-size: clamp(20px, 3.2vw, 36px);
@@ -59,7 +58,6 @@
          0px  3px 0 #000000,
          4px  4px 0 #000000;
     }
-    /* ストリート風HUD: 斜めに傾けたブロック、小さな英字タグ + 大きな数値 */
     .hud-text.hud-block {
       display: none;
       flex-direction: column;
@@ -101,7 +99,6 @@
       align-items: flex-end;
     }
 
-    /* CENTER FLASH TEXT */
     #center-banner {
       position: absolute;
       top: 42%;
@@ -138,7 +135,7 @@
       animation: pop-bounce 0.3s ease-out;
     }
 
-    /* TITLE SCREEN OVERLAY (旧オーバーレイは非表示にして共通ArcadeTitleScreenを使用) */
+    /* 旧タイトルオーバーレイは共通 ArcadeTitleScreen 移行のため非表示 */
     #title-overlay {
       display: none !important;
       position: absolute;
@@ -226,7 +223,6 @@
       animation: blink-insert 0.9s infinite;
     }
 
-    /* CONTROLS GUIDE (ARCADE STYLE, NO PARENTHESES, NO EMOJIS) */
     .arcade-controls-bar {
       width: 100%;
       max-width: 900px;
@@ -265,7 +261,6 @@
       border-color: #ff1a1a;
     }
 
-    /* ATTRACT DEMO BANNER */
     #demo-banner {
       position: absolute;
       top: 100px;
@@ -284,7 +279,6 @@
       display: none;
     }
 
-    /* RANKING SCREEN OVERLAY */
     #ranking-overlay {
       display: none !important;
       position: absolute;
@@ -355,7 +349,6 @@
          3px  3px 0 #000000;
     }
 
-    /* RESULT OVERLAY */
     #result-overlay {
       position: absolute;
       top: 0;
@@ -400,8 +393,7 @@
          6px  6px 0 #000000;
     }
 
-    /* INVINCIBILITY VIGNETTE */
-    /* 後ろから犬の大群が迫っているときの警告(画面の左の縁が赤く脈打つ)。ファイナルステージだけで使う */
+    /* ファイナルステージで犬の大群が接近したときの左端警告 */
     #horde-warning {
       position: fixed;
       top: 0;
@@ -432,7 +424,6 @@
       z-index: 8;
     }
 
-    /* RETRO CRT SCANLINE OVERLAY */
     #crt-scanlines {
       position: absolute;
       top: 0;
@@ -446,7 +437,6 @@
       opacity: 0.55;
     }
 
-    /* COMBO COUNTER */
     #hud-combo {
       top: 72px;
       left: 32px;
@@ -463,7 +453,6 @@
       margin-top: 2px;
     }
 
-    /* ANIMATIONS */
     @keyframes btn-flash {
       from { transform: scale(1); filter: brightness(1); }
       to { transform: scale(1.05); filter: brightness(1.25); }
@@ -512,22 +501,18 @@
   <div id="crt-scanlines"></div>
 
   <div id="ui-layer">
-    <!-- CONTAINERLESS HUD -->
     <div id="hud-score" class="hud-text hud-block"><span class="lbl">SCORE</span><span class="val" id="val-score">000000</span></div>
     <div id="hud-time" class="hud-text hud-block"><span class="lbl">TIME</span><span class="val" id="val-time">099</span></div>
     <div id="hud-lives" class="hud-text hud-block"><span class="lbl">LIVES</span><span class="val" id="val-lives">05</span></div>
 
-    <!-- COMBO POPUP -->
     <div id="hud-combo" class="hud-text">
       <span id="val-combo-hits" style="color: #00f0ff;">2</span> HITS!
       <div id="val-combo-text">CYPHER COMBO!</div>
     </div>
 
-    <!-- FLASH TEXT -->
     <div id="center-banner">READY</div>
     <div id="demo-banner">DEMO PLAY</div>
 
-    <!-- TITLE OVERLAY -->
     <div id="title-overlay">
       <div class="title-logo-wrap">
         <h1 class="title-logo-main">STREET B-BOY</h1>
@@ -542,15 +527,12 @@
 
     </div>
 
-    <!-- RANKING OVERLAY -->
     <div id="ranking-overlay">
       <h2 class="ranking-title">TOP 3 B-BOY KINGS</h2>
       <div class="ranking-table" id="ranking-list">
-        <!-- populated dynamically -->
       </div>
     </div>
 
-    <!-- RESULT OVERLAY -->
     <div id="result-overlay">
       <div id="result-status-title" class="hud-text" style="position:static; font-size: clamp(30px, 7vh, 54px); margin-bottom: 8px; color: #ffe600;">CLEAR</div>
       <div class="result-score-block">

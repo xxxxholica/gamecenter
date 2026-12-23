@@ -66,7 +66,6 @@ const css = `
 
 const hex = (c: number): string => '#' + c.toString(16).padStart(6, '0');
 
-/** オンライン対戦中の表示: 順位表・通知・待機表示・最終結果。 */
 export class OnlineHUD {
   public onLeave: () => void = () => {};
   public courseName = '';
@@ -114,8 +113,6 @@ export class OnlineHUD {
     this.currentPlace = 0;
   }
 
-
-  /** 自分の順位だけを大きく出す(1st / 2nd / 3rd / 4th)。枠で囲まない。 */
   public setStandings(rows: StandingRow[]): void {
     const i = rows.findIndex((r) => r.me);
     if (i < 0) return;

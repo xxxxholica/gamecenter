@@ -39,7 +39,6 @@ export class FxBus {
     this.push('particle', name, ...args);
   }
 
-  /** たまった演出を取り出す(種類ごとの上限と全体の上限をかける)。 */
   public take(): FxEvent[] {
     const out: FxEvent[] = [];
     const counts = new Map<number, number>();

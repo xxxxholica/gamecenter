@@ -57,7 +57,6 @@ export class GameManager {
   private effects: EffectsManager;
   private input: InputManager;
 
-  // 3D Background Showcase for Title
   private titleScene: TitleScene | null = null;
   private titleDemoInput = new DemoInputManager();
 
@@ -67,9 +66,6 @@ export class GameManager {
   private benchSuccess = true;
   private titleLoopTimer = 0.0;
 
-
-
-  // Stages
   private stageFactories: ((effects: EffectsManager) => Stage)[] = [];
   private currentStageIndex = 0;
   private currentStage: Stage | null = null;
@@ -77,7 +73,6 @@ export class GameManager {
   private stageRecords: StageRecord[] = [];
   private runRetries = 0; // 分析用: 失敗してやり直した回数(1プレイ合計)
 
-  // Timers
   private stateTimer = 0.0;
   private currentJudgment: StageResult | null = null;
   private isNameEntryOpen = false;
@@ -90,7 +85,6 @@ export class GameManager {
   private attempt = 1;
   private attemptResults: StageResult[] = [];
 
-  // HTML HUD Elements
   private titleOverlay!: HTMLElement;
   private hudOverlay!: HTMLElement;
   private centerBanner!: HTMLElement;
@@ -99,7 +93,6 @@ export class GameManager {
   private briefTimer = 0.0;
   private briefCount = -1;
 
-  // Attract Overlays
   private demoBanner!: HTMLElement;
   private demoPrompt!: HTMLElement;
   private rankingOverlay!: HTMLElement;
@@ -108,16 +101,12 @@ export class GameManager {
   private hudActionGuide!: HTMLElement;
   private hudSubInfo!: HTMLElement;
 
-  // Danger vignette overlays
   private dangerVignette!: HTMLElement;
   private dangerFlash!: HTMLElement;
   private flashTimer = 0;
 
-  // Result navigation
   private resultFocus = 0; // 0: 再挑戦, 1: タイトルに戻る, 2: ゲームを終了
   private resultArmTime = 0;
-
-  // Arcade input status icons
 
   constructor(
     scene: THREE.Scene,
@@ -190,8 +179,6 @@ export class GameManager {
     this.dangerVignette = document.getElementById('danger-vignette')!;
     this.dangerFlash = document.getElementById('danger-flash')!;
 
-
-    // Start button on title
     const startBtn = document.getElementById('btn-start')!;
     startBtn.insertAdjacentHTML('afterbegin', `${buttonIconHtml([0])} `);
     startBtn.addEventListener('click', () => {
@@ -200,12 +187,10 @@ export class GameManager {
       }
     });
 
-    // Clicking anywhere on title or ranking screen can also start
     this.rankingOverlay.addEventListener('click', () => {
       this.startGame();
     });
 
-    // Result screen button events
     const retryBtn = document.getElementById('btn-retry');
     if (retryBtn) {
       retryBtn.addEventListener('click', (e) => {
@@ -306,7 +291,6 @@ export class GameManager {
     }
     this.effects.clear();
 
-    // 看板ステージ Stage4Clock (目覚まし時計) をHUDなしの実ゲーム画面としてロード
     this.currentStage = new Stage4Clock(this.effects);
     this.currentStage.init(this.scene, this.camera);
     this.currentStage.start();
@@ -377,28 +361,21 @@ export class GameManager {
     this.currentJudgment = null;
     this.hudActionGuide.classList.remove('danger');
 
-    // Set HUD stage text & persistent operational guide
     this.updateRoundText(index);
 
-    // Update global arcade guide card for each stage's controls (全種目 Enter / A ボタンで止める操作に統一)
+    // 全種目の操作を Enter / A ボタン停止に統一してガイドを更新する
     const stageGuideOptions = [
-      // Stage 1 (ドリンクバー)
       { buttons: [{ indices: [0], label: 'ドリンクを止める' }], showHomeHint: true, backLabel: 'ポーズ' },
-      // Stage 2 (スマホ充電)
       { buttons: [{ indices: [0], label: 'ケーブルを挿す' }], showHomeHint: true, backLabel: 'ポーズ' },
-      // Stage 3 (目覚まし時計)
       { buttons: [{ indices: [0], label: '時計を止める' }], showHomeHint: true, backLabel: 'ポーズ' },
-      // Stage 4 (風船ふくらまし)
       { buttons: [{ indices: [0], label: '風船を止める' }], showHomeHint: true, backLabel: 'ポーズ' },
     ];
     if (stageGuideOptions[index]) {
       mountArcadeGuide(stageGuideOptions[index]);
-      // 中央下にも同じ操作を大きく出す
       const label = stageGuideOptions[index].buttons?.[0]?.label ?? '';
       this.hudActionGuide.innerHTML = `${buttonIconHtml([0])}<small>${label}</small>`;
     }
 
-    // 見出し(溢れる前に止めろ など)と3・2・1を同時に大きく出し、自動的に始まる(やり直しも同じ)
     this.state = 'STAGE_BRIEF';
     this.briefTimer = 0.0;
     this.briefCount = -1;
@@ -406,11 +383,9 @@ export class GameManager {
     document.body.style.setProperty('--dim', '1');
     this.centerBanner.innerHTML = this.introHtml(this.currentStage.briefing.headline, '3');
 
-    // Unfade screen
     this.fadeOverlay.style.opacity = '0';
     this.hudSubInfo.style.display = 'none';
 
-    // Cinematic Intro Zoom from far distance into gameplay view
     this.effects.startIntroZoom(1.8);
   }
 
@@ -418,7 +393,7 @@ export class GameManager {
     this.hudRoundText.textContent = `${index + 1}/${this.stageFactories.length}`;
   }
 
-  /** その種目の挑戦のうち、最も良い結果(成功のうち最高点。成功がなければ最後の結果) */
+  /** 成功結果があればその最高点、なければ全挑戦の最高点を返す */
   private bestAttempt(): StageResult {
     const successes = this.attemptResults.filter((r) => r.success);
     if (successes.length > 0) {
@@ -467,7 +442,6 @@ export class GameManager {
           sound.playTick(count === 1 ? 1500 : 1100);
         }
         if (t >= 3) {
-          // 見出しとカウントダウンは同時に消す
           this.centerBanner.style.display = 'none';
           document.body.style.removeProperty('--dim');
           this.state = 'STAGE_INTRO';
@@ -481,7 +455,6 @@ export class GameManager {
         // 説明を閉じたボタンを離してから始める(押しっぱなしのまま操作が始まらないように)。長くても1.5秒で開始
         const released = !this.input.isButton0();
         if ((this.stateTimer <= 0 && released) || this.stateTimer <= -1.5) {
-          // Intro finishes -> Start Active Play!
           this.state = 'STAGE_PLAY';
           this.centerBanner.style.display = 'none';
           this.currentStage?.start();
@@ -502,16 +475,13 @@ export class GameManager {
         if (this.benchInput && this.benchSuccess) this.benchInput.updateDemo(dt);
         const result = this.currentStage.update(dt, this.benchInput ?? this.input);
 
-        // Update sub-metric (e.g. remaining water, battery percentage)
         const subInfo = this.currentStage.getSubInfo?.();
         setDisplay(this.hudSubInfo, subInfo ? 'block' : 'none');
         if (subInfo) setText(this.hudSubInfo, subInfo);
 
-        // 見逃されやすい重要な一言は、画面中央に出し続ける
         const centerHint = this.currentStage.getCenterHint?.();
         if (centerHint) {
           setDisplay(this.centerBanner, 'flex');
-          // 改行区切り: 1行目を大きな主文、2行目以降を補足として表示
           const [mainLine, ...subLines] = centerHint.split('\n');
           const hintHtml =
             `<div class="banner-hint"><div class="banner-hint-main">${escapeHtml(mainLine)}</div>` +
@@ -527,7 +497,6 @@ export class GameManager {
           this.centerBanner.style.display = 'none';
         }
 
-        // Drive danger vignette & BGM intensity from limit value — no number shown to player
         const limitVal = this.currentStage.getLimitValue();
         this.updateDangerOverlay(limitVal, dt);
         sound.setBgmIntensity(limitVal / 100);
@@ -543,7 +512,6 @@ export class GameManager {
       }
 
       case 'STAGE_JUDGMENT': {
-        // Slow-motion physics update
         const slowDt = dt * 0.25;
         this.currentStage?.update(slowDt, this.input);
 
@@ -552,14 +520,13 @@ export class GameManager {
           this.judgmentPageIndex++;
           const next = this.judgmentPages[this.judgmentPageIndex];
           if (next) {
-            // 次のページへ切り替え
             this.centerBanner.innerHTML = next.html;
             this.stateTimer = next.seconds;
             break;
           }
           this.state = 'STAGE_FADEOUT';
           if (this.benchScene === 'stage') benchDone('judgment-end');
-          this.stateTimer = 0.3; // 0.3s quick black fade
+          this.stateTimer = 0.3; // #fade-overlay の transition 時間 (0.3s) に合わせる
           this.fadeOverlay.style.opacity = '1';
         }
         break;
@@ -570,7 +537,6 @@ export class GameManager {
         if (this.stateTimer <= 0) {
           const last = this.currentJudgment;
           if (last && !last.success && this.attempt < GameManager.MAX_ATTEMPTS) {
-            // 失敗: 同じ種目をもう一度(見出しとカウントダウンから)
             this.attempt++;
             this.runRetries++;
             reportDeepAnalytics('progression_update', {
@@ -582,7 +548,6 @@ export class GameManager {
             break;
           }
 
-          // 種目の成績を確定(挑戦のうち最良のもの)
           const best = this.bestAttempt();
           if (this.currentStage) {
             this.stageRecords.push({
@@ -602,10 +567,8 @@ export class GameManager {
           this.currentStageIndex++;
           reportDeepAnalytics('progression_update', { maxStage: this.currentStageIndex, retries: this.runRetries });
           if (this.currentStageIndex < this.stageFactories.length) {
-            // Next stage
             this.loadStage(this.currentStageIndex);
           } else {
-            // All stages completed -> Enter Overall Result
             this.enterResult();
           }
         }
@@ -660,7 +623,6 @@ export class GameManager {
     if (this.benchScene === 'stage') benchMark('judgment');   // 判定のスロー演出が終わるまで測る(終わりは STAGE_FADEOUT へ移るところ)
     sound.stopBgm();
 
-    // Immediately clear danger overlays & sub info
     this.hudActionGuide.classList.remove('danger');
     this.dangerVignette.style.opacity = '0';
     this.dangerFlash.style.opacity = '0';
@@ -671,7 +633,6 @@ export class GameManager {
     this.stateTimer = 1.0;
     if (!this.currentJudgment) return;
 
-    // 1画面に詰め込まず、伝えることを1つずつ順に切り替えて見せる(点数は各ページに出したまま)
     const score = `<div class="judgment-score">${this.currentJudgment.scorePercent.toFixed(1)}%</div>`;
     const label = GameManager.judgmentLabel(this.currentJudgment.success, this.currentJudgment.scorePercent);
     const labelHtml = `<div class="judgment-label" style="color: ${label.color}">${label.text}</div>`;
@@ -713,7 +674,7 @@ export class GameManager {
     }
     this.effects.clear();
 
-    this.resultFocus = 0; // 再挑戦がデフォルト
+    this.resultFocus = 0;
     this.resultArmTime = performance.now() + 600;
     this.updateResultFocus();
 
@@ -735,18 +696,17 @@ export class GameManager {
     this.hudSubInfo.style.display = 'none';
     this.resultOverlay.style.display = 'flex';
 
-    // Calculate Deviation & Grade
     let totalScore = 0;
     this.stageRecords.forEach((r) => {
       totalScore += r.scorePercent;
     });
     const avgScore = totalScore / this.stageRecords.length;
 
-    // Bravery Deviation Formula: mean around 50, scales with average edge score
+    // 平均スコア 60% を偏差値 50 の基準として 15.0〜88.0 に換算する
     let deviation = 50 + ((avgScore - 60) / 40) * 25;
     deviation = Math.round(Math.min(88.0, Math.max(15.0, deviation)) * 10) / 10;
 
-    // 総合評価の区分(平均スコア%の下限が高い順)。満点近くまで細かく分け、神は平均99.5%以上
+    // 総合評価の閾値テーブル（降順で最初の一致を採用）
     const RANKS: { min: number; text: string; color: string }[] = [
       { min: 99.5, text: '神のギリギリ', color: '#ffe600' },
       { min: 98, text: 'ギリギリの超越者', color: '#ffc400' },
@@ -763,7 +723,6 @@ export class GameManager {
     const rankText = grade.text;
     const rankColor = grade.color;
 
-    // 種目ごとの成績は、1つの表にまとめる(種目名・判定・スコア%)
     const stagesEl = document.getElementById('result-stages-body')!;
     stagesEl.replaceChildren(...this.stageRecords.map((rec) => {
       const row = document.createElement('tr');
@@ -795,7 +754,6 @@ export class GameManager {
       },
     });
 
-    // Register high score into the server ranking Top 3.
     runHighScoreEntryFlow({
       slug: 'extreme-edge-arcade',
       score: deviation,
@@ -806,13 +764,7 @@ export class GameManager {
     });
   }
 
-  // --- Danger overlay: screen-edge vignette + flash, no numbers ---
   private updateDangerOverlay(limitVal: number, dt: number) {
-    // Tiers:
-    // 0–60: nothing
-    // 60–80: faint vignette grows in (orange-red glow at edges)
-    // 80–90: vignette bright, slow pulse
-    // 90–100: vignette full + rapid white flash
     this.flashTimer -= dt;
     this.hudActionGuide.classList.toggle('danger', limitVal >= 70);
 
@@ -821,25 +773,21 @@ export class GameManager {
       this.dangerFlash.style.opacity = '0';
 
     } else if (limitVal < 80) {
-      // Faint growing vignette
-      const t = (limitVal - 60) / 20; // 0→1
+      const t = (limitVal - 60) / 20;
       this.dangerVignette.style.opacity = (t * 0.45).toFixed(3);
       this.dangerFlash.style.opacity = '0';
 
     } else if (limitVal < 90) {
-      // Bright vignette + slow pulse
-      const t = (limitVal - 80) / 10; // 0→1
+      const t = (limitVal - 80) / 10;
       const pulse = 0.55 + Math.sin(Date.now() * 0.006) * 0.15;
       this.dangerVignette.style.opacity = (0.45 + t * 0.35 * pulse).toFixed(3);
       this.dangerFlash.style.opacity = '0';
 
     } else {
-      // CRITICAL: vignette full + rapid white-to-red frame flash
-      const t = (limitVal - 90) / 10; // 0→1
+      const t = (limitVal - 90) / 10;
       const pulse = 0.7 + Math.sin(Date.now() * 0.018) * 0.3;
       this.dangerVignette.style.opacity = (0.7 + t * 0.3 * pulse).toFixed(3);
 
-      // Rapid flash at random intervals
       if (this.flashTimer <= 0) {
         const flashInterval = Math.max(0.04, 0.18 - t * 0.14);
         this.flashTimer = flashInterval;
@@ -847,7 +795,6 @@ export class GameManager {
         this.dangerFlash.style.opacity = currentFlash > 0 ? '0' : '1';
       }
 
-      // Camera micro-shudder at critical
       this.effects.addTrauma(0.018 * t);
     }
   }

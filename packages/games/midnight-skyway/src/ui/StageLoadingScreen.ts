@@ -3,7 +3,6 @@ import { realNow, replayBarrier, untrackedCancelFrame, untrackedFrame, untracked
 const STOPS: ReadonlyArray<readonly [number, readonly [number, number, number]]> = [
   [0, [0, 240, 255]], [0.45, [255, 204, 0]], [0.8, [255, 0, 85]], [1, [255, 0, 85]],
 ];
-/** メーターの値(0〜1)に応じた色(シアン → 黄 → 赤) */
 function lerpStops(v: number): [number, number, number] {
   for (let i = 1; i < STOPS.length; i++) {
     const [v1, c1] = STOPS[i];
@@ -80,11 +79,9 @@ export class StageLoadingScreen {
     this.raf = untrackedFrame(this.tick);
   }
 
-  /** メーターの値(0〜1)を、数字・バー・色・揺れに反映する */
   private paint(v: number): void {
     this.progressFillEl.style.clipPath = `inset(0 ${((1 - v) * 100).toFixed(1)}% 0 0)`;
     this.barEl.style.setProperty('--sk', `${(-14 - v * 14).toFixed(1)}deg`);       // 速いほどバーが寝る
-    // 色: シアン → 黄 → 赤(枠・光・数字がまとめて変わる)
     const [r, g, b] = lerpStops(v);
     const st = this.container.style;
     st.setProperty('--ld-rgb', `${r}, ${g}, ${b}`);

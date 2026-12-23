@@ -1,5 +1,4 @@
-// ゲームを開く時・閉じる時に出す「読み込み中」画面。
-// 背景はホーム(ハブ)と同じ方眼メモ帳+落書きを使い、中央に白いボックスを置く。
+// ゲーム遷移時の「読み込み中」オーバーレイ(背景はハブと同じ方眼メモ帳+落書き)
 
 export const HUB_LOADING_HIDDEN_EVENT = 'gamecenter:loading-hidden';
 
@@ -103,12 +102,10 @@ function ensureOverlay(): HTMLDivElement {
   return overlayEl;
 }
 
-/** 「読み込み中」画面を即座に表示する */
 export function showHubLoading(): void {
   ensureOverlay().classList.add('is-visible');
 }
 
-/** 「読み込み中」画面をフェードアウトして閉じる */
 export function hideHubLoading(): void {
   if (!overlayEl) return;
   overlayEl.classList.remove('is-visible');

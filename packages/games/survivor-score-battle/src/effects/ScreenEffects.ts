@@ -26,7 +26,7 @@ export class ScreenEffects {
   public update(dt: number) {
     if (this.freezeTimer > 0) {
       this.freezeTimer -= dt;
-      return; // Skip shake decay while frozen
+      return; // ヒットストップ中は振動減衰とフラッシュ進行を止める
     }
 
     if (this.shakeIntensity > 0.5) {

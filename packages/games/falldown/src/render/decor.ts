@@ -31,7 +31,6 @@ function outline(g: CanvasRenderingContext2D, fill: string, line = 'rgba(0,0,0,0
   g.stroke();
 }
 
-// ---------------- 表土層 ----------------
 const drawRoot: Draw = (g) => {
   const branch = (x: number, y: number, a: number, len: number, w: number, depth: number) => {
     if (depth > 4 || len < 6) return;
@@ -101,7 +100,6 @@ const drawAcorn: Draw = (g) => {
   g.fillRect(61, 18, 6, 14);
 };
 
-// ---------------- 赤土層 ----------------
 const drawAmmonite: Draw = (g) => {
   const pts: [number, number][] = [];
   for (let t = 0; t < Math.PI * 6; t += 0.12) {
@@ -169,7 +167,6 @@ const drawBone: Draw = (g) => {
   bone(58, 48, 54, 0.25, 9);
 };
 
-// ---------------- 岩盤層 ----------------
 const drawFish: Draw = (g) => {
   g.strokeStyle = 'rgba(0,0,0,0.6)';
   g.lineWidth = 8;
@@ -237,7 +234,6 @@ const drawRuin: Draw = (g) => {
   g.strokeStyle = 'rgba(30,26,20,0.85)';
   g.lineWidth = 4;
   g.lineCap = 'square';
-  // 渦と階段状の文様
   g.beginPath();
   g.moveTo(36, 50);
   g.lineTo(50, 50);
@@ -254,7 +250,6 @@ const drawRuin: Draw = (g) => {
   g.stroke();
 };
 
-// ---------------- 水晶洞 ----------------
 const drawCrystal: Draw = (g) => {
   const prism = (x: number, base: number, w: number, h: number, tilt: number, c1: string, c2: string) => {
     g.save();
@@ -335,7 +330,6 @@ const drawBat: Draw = (g) => {
   g.fillRect(67, 54, 3, 3);
 };
 
-// ---------------- マグマ層 ----------------
 const drawLavaCrack: Draw = (g) => {
   const line = (pts: [number, number][], w: number, color: string) => {
     g.strokeStyle = color;
@@ -404,7 +398,6 @@ const drawSkull: Draw = (g) => {
   g.stroke();
 };
 
-// ---------------- 黄金郷の入口 ----------------
 const drawCoins: Draw = (g) => {
   const coin = (x: number, y: number, r: number) => {
     g.beginPath();
@@ -493,27 +486,21 @@ const drawChest: Draw = (g) => {
 };
 
 const KINDS: Kind[] = [
-  // 表土層
   { id: 'root', from: 0, to: 100, draw: drawRoot, w: 1.7, h: 1.7, chance: 0.1 },
   { id: 'worm', from: 0, to: 100, draw: drawWorm, w: 1.6, h: 1.6, chance: 0.07 },
   { id: 'acorn', from: 0, to: 100, draw: drawAcorn, w: 1.1, h: 1.1, chance: 0.05 },
-  // 赤土層
   { id: 'ammonite', from: 100, to: 200, draw: drawAmmonite, w: 1.7, h: 1.7, chance: 0.08 },
   { id: 'trilobite', from: 100, to: 200, draw: drawTrilobite, w: 1.5, h: 1.5, chance: 0.07 },
   { id: 'bone', from: 100, to: 200, draw: drawBone, w: 2.2, h: 2.2, chance: 0.08 },
-  // 岩盤層
   { id: 'fish', from: 200, to: 300, draw: drawFish, w: 2.1, h: 2.1, chance: 0.07 },
   { id: 'ore', from: 200, to: 300, draw: drawOre, w: 1.6, h: 1.6, chance: 0.09 },
   { id: 'ruin', from: 200, to: 300, draw: drawRuin, w: 1.8, h: 1.8, chance: 0.06 },
-  // 水晶洞
   { id: 'crystal', from: 300, to: 400, draw: drawCrystal, w: 1.9, h: 1.9, glow: 1.4, chance: 0.1 },
   { id: 'mushroom', from: 300, to: 400, draw: drawMushroom, w: 1.6, h: 1.6, glow: 1.2, chance: 0.07 },
   { id: 'bat', from: 300, to: 400, draw: drawBat, w: 1.7, h: 1.7, chance: 0.05 },
-  // マグマ層
   { id: 'lavaCrack', from: 400, to: 480, draw: drawLavaCrack, w: 1.9, h: 1.9, glow: 1.6, chance: 0.1 },
   { id: 'lavaBubble', from: 400, to: 480, draw: drawLavaBubble, w: 1.5, h: 1.5, glow: 1.4, chance: 0.07 },
   { id: 'skull', from: 400, to: 480, draw: drawSkull, w: 1.4, h: 1.4, chance: 0.05 },
-  // 黄金郷の入口
   { id: 'coins', from: 480, to: 1000, draw: drawCoins, w: 1.6, h: 1.6, glow: 0.9, chance: 0.1 },
   { id: 'idol', from: 480, to: 1000, draw: drawIdol, w: 1.7, h: 1.7, glow: 0.7, chance: 0.06 },
   { id: 'chest', from: 480, to: 1000, draw: drawChest, w: 1.6, h: 1.6, chance: 0.05 },
@@ -526,12 +513,10 @@ interface Layer {
   mesh: THREE.InstancedMesh;
 }
 
-/** 壁(左右)と奥の壁に、エリアごとの飾りを置く */
 export class Decor {
   private layers: Layer[] = [];
   /** 描き終えたテクスチャ(事前に GPU へ転送しておくため、外から見えるようにする) */
   readonly textures: THREE.Texture[] = [];
-  /** 前回並べた行の範囲(同じなら、並べ直さない) */
   private lastRange = '';
   private m = new THREE.Matrix4();
   private q = new THREE.Quaternion();
@@ -582,7 +567,6 @@ export class Decor {
     }
   }
 
-  /** 画面に見える行 [minY, maxY] の分を並べ直す */
   update(minY: number, maxY: number) {
     const y0 = Math.floor(minY) - 2;
     const y1 = Math.ceil(maxY) + 2;

@@ -1,7 +1,3 @@
-/**
- * Web Audio API を用いたリアルタイム効果音シンセサイザー
- * 外部音声ファイルへの依存がなく、即座に低遅延で迫力ある相撲サウンドを再生
- */
 import { SumoBgm, BgmTrack } from './SumoBgm';
 import { createWhiteNoiseBuffer } from '../../../../shared/audioUtils';
 
@@ -9,7 +5,6 @@ export class SoundManager {
   private ctx: AudioContext | null = null;
   private isMuted: boolean = false;
 
-  // BGM
   private bgm: SumoBgm | null = null;
   private bgmGain: GainNode | null = null;
   private static readonly BGM_VOLUME = 0.3;
@@ -19,13 +14,13 @@ export class SoundManager {
   private serverNowFn: (() => number) | undefined = undefined;
 
   constructor() {
-    // ブラウザは最初の操作がないと音を出せない。最初の操作で音声を有効にする
+    // ブラウザの自動再生制限を解除するため初回操作で音声を有効にする
     const unlock = () => this.unlock();
     window.addEventListener('pointerdown', unlock);
     window.addEventListener('keydown', unlock);
   }
 
-  /** 音声を有効にする(最初の操作で呼ぶ。ゲームパッドの入力からも呼べる) */
+  /** 自動再生制限の解除用（ゲームパッド入力からも呼ばれる） */
   public unlock() {
     this.initCtx();
     if (this.wantedTrack) this.startBgmNow();
@@ -53,10 +48,9 @@ export class SoundManager {
     this.bgm?.setOnlineSync(enabled, anchorMs, serverNowFn);
   }
 
-  /** BGMを流す(同じ曲なら何もしない) */
   public playBgm(track: BgmTrack) {
     this.wantedTrack = track;
-    if (!this.ctx) this.initCtx(); // 操作前は音が止まったまま待機し、最初の操作で鳴り出す
+    if (!this.ctx) this.initCtx(); // 操作前は suspended のまま待機し、初回操作で再生が始まる
     if (this.ctx) this.startBgmNow();
   }
 
@@ -70,7 +64,6 @@ export class SoundManager {
     this.bgm?.setCalm(calm);
   }
 
-  /** 大きな爆発のあいだ、BGMを一時的に下げる */
   public duckBgm(seconds: number) {
     if (!this.ctx || !this.bgmGain || this.isMuted) return;
     const t = this.ctx.currentTime;
@@ -97,7 +90,6 @@ export class SoundManager {
     if (!this.ctx) return;
 
     const t = this.ctx.currentTime;
-    // 張り手（鋭い破裂音・肉体打撃音）
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
     osc.type = 'triangle';
@@ -112,7 +104,6 @@ export class SoundManager {
     osc.start(t);
     osc.stop(t + 0.12);
 
-    // ノイズ（スナップ感）
     this.playNoise(0.06, 0.4, 1800);
   }
 
@@ -122,7 +113,6 @@ export class SoundManager {
     if (!this.ctx) return;
 
     const t = this.ctx.currentTime;
-    // ガード成功音（硬質なブロック・受け止め「カキィン！」）
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
     osc.type = 'square';
@@ -137,7 +127,6 @@ export class SoundManager {
     osc.start(t);
     osc.stop(t + 0.14);
 
-    // 高周波スナップ
     this.playNoise(0.08, 0.35, 3200);
   }
 
@@ -147,7 +136,6 @@ export class SoundManager {
     if (!this.ctx) return;
 
     const t = this.ctx.currentTime;
-    // ガードクラッシュ音（シールド粉砕・大衝撃「ガシャァン！」）
     const osc1 = this.ctx.createOscillator();
     const gain1 = this.ctx.createGain();
     osc1.type = 'sawtooth';
@@ -162,7 +150,6 @@ export class SoundManager {
     osc1.start(t);
     osc1.stop(t + 0.4);
 
-    // 割れるような金属ガラスノイズ
     this.playNoise(0.3, 0.7, 4500);
   }
 
@@ -172,7 +159,6 @@ export class SoundManager {
     if (!this.ctx) return;
 
     const t = this.ctx.currentTime;
-    // スタン・ピヨピヨ音
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
     osc.type = 'sine';
@@ -189,14 +175,11 @@ export class SoundManager {
     osc.stop(t + 0.25);
   }
 
-
-
   public playBuchikamashiCharge(progress: number) {
     if (this.isMuted) return;
     this.initCtx();
     if (!this.ctx) return;
 
-    // チャージ音（うなり・周波数上昇）
     const t = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
@@ -208,7 +191,6 @@ export class SoundManager {
     gain.gain.setValueAtTime(0.12 * Math.min(1, progress + 0.2), t);
     gain.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
 
-    // フィルター
     const filter = this.ctx.createBiquadFilter();
     filter.type = 'lowpass';
     filter.frequency.setValueAtTime(400 + progress * 1000, t);
@@ -226,7 +208,6 @@ export class SoundManager {
     if (!this.ctx) return;
 
     const t = this.ctx.currentTime;
-    // ぶちかまし（重厚な爆発音・超ド迫力インパクト）
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
     osc.type = 'sine';
@@ -242,7 +223,6 @@ export class SoundManager {
     osc.start(t);
     osc.stop(t + 0.4);
 
-    // 爆発的低周波ノイズ
     this.playNoise(0.25, volume * 0.8, 600);
   }
 
@@ -251,7 +231,6 @@ export class SoundManager {
     this.initCtx();
     if (!this.ctx) return;
 
-    // すり足（砂を擦るようなシュッという音）
     this.playNoise(0.1, 0.25, 2400);
   }
 
@@ -261,7 +240,6 @@ export class SoundManager {
     if (!this.ctx) return;
 
     const t = this.ctx.currentTime;
-    // 和太鼓（ドン！）
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
     osc.type = 'sine';
@@ -283,7 +261,6 @@ export class SoundManager {
     if (!this.ctx) return;
 
     const t = this.ctx.currentTime;
-    // 拍子木（カーン！）
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
     osc.type = 'sine';
@@ -304,7 +281,6 @@ export class SoundManager {
     this.initCtx();
     if (!this.ctx) return;
 
-    // 場外落下音
     const t = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
@@ -325,7 +301,6 @@ export class SoundManager {
     }, 400);
   }
 
-  /** 爆発音。重い低音の"ドン"に、砕ける音と、あとを引く轟きを重ねる */
   public playExplosion(power: number = 1) {
     if (this.isMuted) return;
     this.initCtx();
@@ -344,8 +319,8 @@ export class SoundManager {
     osc.start(t);
     osc.stop(t + 0.9 * power);
 
-    this.playNoise(0.35 * power, 0.7, 3200); // 砕ける音
-    this.playNoise(1.2 * power, 0.4, 420); // 轟き
+    this.playNoise(0.35 * power, 0.7, 3200);
+    this.playNoise(1.2 * power, 0.4, 420);
   }
 
   private playNoise(duration: number, volume: number, cutoff: number) {

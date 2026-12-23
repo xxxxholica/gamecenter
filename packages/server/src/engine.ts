@@ -1,7 +1,5 @@
-// ゲーム非依存の対戦の場(ルーム)の進行。ゲームごとの違い(希望・開始内容・実行中のやりとり・結果)は GameModule が担う。
-//
-// 進行: 参加(lobby) → 2人目が入ると30秒で自動開始 → ロード同期(loading) → 実行(racing) → 結果 → 全員外れて空に戻る。
-// 満員(maxPlayers)・実行中は参加できない。ホストはいない。キックは管理側から。
+// ゲーム非依存の対戦ルーム進行(ホスト不在)。ゲーム固有ルールは GameModule に委譲する。
+// 遷移: lobby → 2人以上で自動開始カウントダウン → loading → racing → 結果配信後に空へリセット。
 import { log } from './log.ts';
 
 /** 通信メッセージ(JSON)。`t` が種類。ゲームごとの型は shared 側で定義し、ここでは緩く扱う。 */
@@ -10,13 +8,11 @@ export type Msg = { t: string; [k: string]: unknown };
 export interface Peer {
   id: number;
   send(msg: Msg): void;
-  /** 接続を閉じる(キック・閉鎖) */
   close(code: number): void;
 }
 
 export interface Member<D = unknown> {
   peer: Peer;
-  /** 参加順の空き番号で自動採番(PLAYER 1〜) */
   name: string;
   loaded: boolean;
   /** ゲーム固有のデータ(GameModule<D> が onJoin で初期化して使う) */
@@ -32,11 +28,10 @@ export interface ConfigField {
 
 export type RoomPhase = 'lobby' | 'loading' | 'racing';
 
-/** D: 参加者ごとのゲーム固有データ(Member.data)の型 */
 export interface GameModule<D = any> {
   readonly id: string;
   readonly maxPlayers: number;
-  /** Snapshot-heavy games may opt into a larger bounded packet; others keep the default. */
+  /** スナップショットが大きいゲームのみパケット上限を引き上げる(未指定は既定上限) */
   readonly maxPayloadBytes?: number;
   /** 実行(racing)の最大時間。誰も終わらせなくても、この時間で強制終了して空に戻す */
   readonly maxPlayMs: number;
@@ -53,11 +48,9 @@ export interface GameModule<D = any> {
   resolved(): Record<string, string>;
   onJoin(m: Member<D>): void;
   onLeave(m: Member<D>): void;
-  /** 参加者を全員外して空に戻った */
   onReset(): void;
   /** 待機表示に出す参加者ごとの情報(名前以外) */
   playerInfo(m: Member<D>): object;
-  /** 待機表示に出す全体の情報 */
   roomExtra(): object;
   /** 待機中の希望。エラーコード(クライアントへ error として返す)か null */
   onPref(m: Member<D>, msg: Msg): string | null;
@@ -69,7 +62,6 @@ export interface GameModule<D = any> {
   onPlayMessage(m: Member<D>, msg: Msg): void;
   /** 実行が完了した(全員ゴールなど)か。メッセージ処理・退出のたびに確認される */
   isDone(): boolean;
-  /** 最終の結果メッセージ */
   buildResults(): Msg;
 }
 
@@ -104,7 +96,6 @@ export class Room<D = any> {
     let name: string | undefined;
     const pool = this.game.playerNames;
     if (pool && pool.length > 0) {
-      // 参加順ではなく、まだ使われていない名前からランダムに選ぶ
       const free = pool.filter((candidate) => !taken.has(candidate));
       if (free.length > 0) name = free[Math.floor(Math.random() * free.length)];
       if (!name) {
@@ -126,7 +117,7 @@ export class Room<D = any> {
       this.countdownEnd = Date.now() + AUTO_START_MS;
       this.countdownTimer = setTimeout(() => this.begin(), AUTO_START_MS);
     }
-    // 満員になったら待たずに始めるゲーム(1on1 など): 残りが指定の時間より長ければ縮める
+    // 満員時の短縮開始(1on1 等): 残り時間が長い場合のみ縮める
     const fullMs = this.game.startWhenFullMs;
     if (fullMs !== undefined && this.members.size >= this.game.maxPlayers && this.countdownEnd !== null && this.countdownEnd - Date.now() > fullMs) {
       this.stopCountdown();
@@ -157,12 +148,11 @@ export class Room<D = any> {
     return true;
   }
 
-  /** 管理側からの追い出し。 */
   kick(id: number): boolean {
     const m = this.members.get(id);
     if (!m) return false;
     log(`${this.game.id} kick id=${id}`);
-    m.peer.close(4003);                                      // 閉じると leave される
+    m.peer.close(4003);                                      // 即時反映のため接続終了イベントを待たずに退出させる
     this.leave(id);
     return true;
   }
@@ -174,7 +164,6 @@ export class Room<D = any> {
     this.maybeGo();
   }
 
-  /** 待機中の希望(pref)。 */
   handlePref(id: number, msg: Msg): void {
     const m = this.members.get(id);
     if (!m || this.phase !== 'lobby') return;
@@ -182,7 +171,6 @@ export class Room<D = any> {
     if (err) m.peer.send({ t: 'error', code: err });
   }
 
-  /** 実行中のメッセージ。 */
   handlePlay(id: number, msg: Msg): void {
     const m = this.members.get(id);
     if (!m || this.phase !== 'racing') return;
@@ -245,7 +233,6 @@ export class Room<D = any> {
     for (const m of this.members.values()) m.peer.send(msg);
   }
 
-  /** 参加者を全員外して、参加受付中の空の状態に戻す。 */
   reset(): void {
     this.stopCountdown();
     if (this.loadTimer) clearTimeout(this.loadTimer);

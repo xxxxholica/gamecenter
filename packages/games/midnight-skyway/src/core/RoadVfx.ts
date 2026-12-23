@@ -247,10 +247,7 @@ export class RoadVfx {
     }
   }
 
-  /**
-   * 毎フレームの更新。car は車の位置・向き・進行方向、tires は後輪の接地点。
-   * drift: 0〜1 / boost: 0〜1
-   */
+  /** 毎フレーム更新する（drift・boost は 0〜1）。 */
   public update(dt: number, car: { position: THREE.Vector3; rotationY: number; speed: number },
     tires: { rearLeft: THREE.Vector3; rearRight: THREE.Vector3 }, skidding: boolean, skidStrength: number,
     drift: number, boost: number, scale: number, theme: BoostTheme): void {
@@ -268,7 +265,6 @@ export class RoadVfx {
     const trailStrength = Math.min(1, speed / 14) * (0.6 + 0.4 * scale);
     this.trail.update(dt, lights, car.rotationY, trailStrength, boost, theme.primary);
 
-    // タイヤ痕
     this.skids.add(0, tires.rearLeft, skidding, skidStrength);
     this.skids.add(1, tires.rearRight, skidding, skidStrength);
 

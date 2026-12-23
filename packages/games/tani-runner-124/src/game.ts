@@ -1,8 +1,3 @@
-// ============================================================
-// Core Game Controller: Tani Multiplier Runner
-// Minimal UI text, humanoid crowd, 124 wall, and bonus flight track
-// ============================================================
-
 import { countUpText } from '../../../shared/arcadeScoreCountUp.ts';
 import * as THREE from 'three';
 import { inputManager } from './input.ts';
@@ -65,13 +60,11 @@ export class Game {
   public world: WorldManager;
   public effects: EffectsManager;
 
-  // Running settings (High-speed sprint!)
   public forwardSpeed: number = 22.5;
   public playerZ: number = 0;
   public currentCredits: number = 4;
   public graduationRequirement: number = 124;
 
-  // Bonus Flight settings
   public flightBoost: number = 1.0;
   /** 最後のジャンプのタイミング判定(0〜1)。ボタンを押した位置が緑の帯の中心に近いほど1 */
   private launchQuality = 0;
@@ -82,7 +75,7 @@ export class Game {
   /** 壁に着いた時点の人数(124を消費する前)。取得単位 = これ × 到達倍率 */
   public creditsAtWall: number = 0;
 
-  // ボーナス飛行の操作: 加速は3回まで、リング成功ごとに取得単位 +10%
+  /** 飛行開始時の人数（リング通過割合の分母に使う） */
   private flightTotal: number = 0;
 
   /** 現在のステージ番号(0: 小学生 → 1: 中学生 → 2: 高専生)とレベル */
@@ -107,14 +100,12 @@ export class Game {
   private bonusHintElem: HTMLElement | null = null;
   public lastDingMultiplier: number = 1.0;
 
-  // Third-person camera tracking
   private camPos: THREE.Vector3 = new THREE.Vector3(0, 6.0, 10.0);
   private camLookAt: THREE.Vector3 = new THREE.Vector3(0, 1.5, -6.0);
   /** 壁にぶつかった後のカメラの目標(毎フレーム new しない) */
   private readonly crashCamPos = new THREE.Vector3();
   private readonly crashCamLook = new THREE.Vector3();
 
-  // HUD Elements
   private hudElem: HTMLElement | null = null;
   private hudTopBarElem: HTMLElement | null = null;
   private taniCounterElem: HTMLElement | null = null;
@@ -122,7 +113,6 @@ export class Game {
   private bonusHudElem: HTMLElement | null = null;
   private bonusMultTextElem: HTMLElement | null = null;
 
-  // Overlay Screens
   private arcadeTitleScreen: ArcadeTitleScreen | null = null;
   private failScreen: HTMLElement | null = null;
   private failScoreElem: HTMLElement | null = null;
@@ -230,7 +220,6 @@ export class Game {
   }
 
   private setupEventListeners(): void {
-    // 再挑戦 / 次の学校へ進むボタン
     const retryFailBtn = document.getElementById('retry-fail-btn');
     if (retryFailBtn) {
       retryFailBtn.addEventListener('click', (e) => {
@@ -250,7 +239,6 @@ export class Game {
       });
     }
 
-    // タイトルに戻るボタン
     for (const id of ['title-fail-btn', 'title-success-btn']) {
       const btn = document.getElementById(id);
       if (btn) {
@@ -274,7 +262,6 @@ export class Game {
       }
     }
 
-    // ゲームを終了（ハブへ戻る）ボタン
     for (const id of ['exit-fail-btn', 'exit-success-btn']) {
       const btn = document.getElementById(id);
       if (btn) {
@@ -301,7 +288,6 @@ export class Game {
     this.arcadeTitleScreen.show();
   }
 
-  /** タイトル画面に戻る */
   public showTitleScreen(): void {
     this.tutorialHandle?.cancel();
     this.tutorialHandle = null;
@@ -558,7 +544,6 @@ export class Game {
     }
   }
 
-  /** 指定ステージ(0: 小学校 / 1: 中学校 / 2: 高専)を開始する */
   public startStage(stageIndex: number): void {
     this.stageIndex = stageIndex;
     this.level = LEVEL_ORDER[stageIndex] ?? 'elementary';
@@ -575,7 +560,6 @@ export class Game {
 
     sound.playStartJingle();
 
-    // 極限ギリギリ選手権のように「小学校を卒業せよ」等の大見出しと 3・2・1・GO! を出してラウンドを始める
     this.roundIntroBanner?.classList.remove('hidden', 'stage-clear-mode');
     this.roundIntroBanner?.style.setProperty('--dim', '1');
     if (this.roundIntroHeadline) {
@@ -606,14 +590,12 @@ export class Game {
     this.lastDingMultiplier = 1.0;
     this.creditsAtWall = 0;
 
-    // Reset camera to start line
     this.camPos.set(0, 6.0, 10.0);
     this.camLookAt.set(0, 1.5, -6.0);
 
-    // Completely reset crowd state (clears flying/dead states from previous run)
+    // 前回の飛行・脱落状態を消すため群衆を完全リセット
     this.crowd.reset(this.currentCredits);
 
-    // 今回の卒業要件を抽選し、ゲート・障害物・アイテム・リングを作り直す
     this.graduationRequirement = pickRequirement(this.level);
     this.world.reset(this.graduationRequirement, this.level);
     this.ringsHit = 0;
@@ -652,7 +634,6 @@ export class Game {
       }
     }
 
-    // Immediate fail if credits drop to 0
     if (this.currentCredits <= 0 && this.state === 'RUNNING') {
       if (this.benchScene === 'run') {
         // ベンチ: 引き算・割り算のゲートで全滅しても終わらせず、壁・ジャンプ台・空中のリングまで走りきる
@@ -699,7 +680,6 @@ export class Game {
     }
   }
 
-  /** ポーズ(Backspace / SELECT): 走行中に止めて、やり直せる */
   private readonly pause = new ArcadePause({
     accent: '#00e676',
     isPlaying: () =>
@@ -720,7 +700,6 @@ export class Game {
     onRestart: () => this.startGame(),
   });
 
-  // Main game loop
   private lastTime: number = 0;
   private animate = (time: number): void => {
     requestAnimationFrame(this.animate);
@@ -731,7 +710,6 @@ export class Game {
     let input = inputManager.poll();
     if (this.benchScene === 'run') input = this.benchBot(input, dt);
 
-    // State machine(ポーズ中は進めない)
     switch (this.pause.isOpen ? 'PAUSED' : this.state) {
       case 'TUTORIAL':
         this.updateTutorial(dt, input);
@@ -786,7 +764,6 @@ export class Game {
     return { ...input, moveX, narrowFormation: false, actionPressed: actionJustPressed, actionJustPressed };
   }
 
-  // State: Running forward through gates
   private updateRunning(dt: number, input: ReturnType<typeof inputManager.poll>): void {
     this.playerZ -= this.forwardSpeed * dt;
     this.crowd.groupZ = this.playerZ;
@@ -795,7 +772,6 @@ export class Game {
     this.crowd.updateRunning(dt, mx);
     if (isPreview && this.hudElem) this.hudElem.style.display = 'none';
 
-    // Gate collision checking: individual student boundary detection!
     for (const gatePair of this.world.gates) {
       if (this.playerZ <= gatePair.z && !gatePair.leftGate.passed && !gatePair.rightGate.passed) {
         gatePair.leftGate.passed = true;
@@ -809,12 +785,10 @@ export class Game {
       }
     }
 
-    // 障害物(課題)とアイテム(友達)
     this.world.updateItems(dt);
     this.processCourseItems();
 
-    // Third-person camera tracking:
-    // Follows behind and above the crowd, smoothly expanding zoom based on crowd size
+    // 隊列の人数に応じてカメラを引いて全体を収める
     const crowdScale = Math.min(4.5, Math.sqrt(this.currentCredits) * 0.3);
     const camDist = 8.5 + crowdScale * 1.1;
     const camHeight = 5.2 + crowdScale * 0.6;
@@ -826,14 +800,12 @@ export class Game {
     this.camPos.set(targetCamX, targetCamY, targetCamZ);
     this.camLookAt.set(this.crowd.groupX * 0.25, 1.4, this.playerZ - 12.0);
 
-    // Approach 124 Wall
     if (this.playerZ <= this.world.bossWallZ + 3.0) {
       this.checkWallEncounter();
     }
   }
 
-  // Individual student gate collision:
-  // Characters that overflow into the negative gate get ELIMINATED with red bursts!
+  // 生徒ごとの横位置で左右ゲートに振り分け、分割通過を判定する
   private processIndividualGateCollisions(gatePair: GatePair): void {
     let leftCount = 0;
     let rightCount = 0;
@@ -859,13 +831,11 @@ export class Game {
     const leftInfo = gatePair.leftGate.info;
     const rightInfo = gatePair.rightGate.info;
 
-    // Calculate survivors/spawn for each side
     const leftRes = this.calcSideGateResult(leftCount, leftInfo);
     const rightRes = this.calcSideGateResult(rightCount, rightInfo);
 
     let touchedNegative = false;
 
-    // Red burst effects for eliminated characters on the left
     if (leftRes.eliminated > 0) {
       touchedNegative = true;
       const countToSpawn = Math.min(leftRes.eliminated, leftPositions.length, 35);
@@ -875,7 +845,6 @@ export class Game {
       }
     }
 
-    // Red burst effects for eliminated characters on the right
     if (rightRes.eliminated > 0) {
       touchedNegative = true;
       const countToSpawn = Math.min(rightRes.eliminated, rightPositions.length, 35);
@@ -905,20 +874,16 @@ export class Game {
       inputManager.rumble(130, 0.25, 0.6);
       this.effects.shake(0.25, 0.18);
     } else if (gained && touchedNegative) {
-      // Both loss and gain happened in split crowd
+      // 分割通過で増減が同時に起きた場合
       sound.playCreditUp(false);
     }
 
-    // Update total credits:
-    // If newTotal > 0, runners continue sprint.
-    // If newTotal <= 0, credits hit 0 and all runners are gone.
     if (newTotal <= 0 && this.state === 'RUNNING' && this.benchScene !== 'run') {
       reportDeathPoint(`level:${this.level}`, this.crowd.groupX, -gatePair.z, 'ゲートで全滅');
     }
     this.setCredits(newTotal, delta);
   }
 
-  // ゲート1つを適用した結果(計算は gateGenerator.ts の gateResult と共通)
   private calcSideGateResult(count: number, info: GateInfo): {
     survivors: number;
     eliminated: number;
@@ -926,7 +891,6 @@ export class Game {
     return gateResult(count, info);
   }
 
-  // 障害物に触れた生徒は脱落し、アイテムの近くを通ると人数が増える
   private processCourseItems(): void {
     for (const ob of this.world.obstacles) {
       if (ob.hit || this.playerZ > ob.spec.z) continue;
@@ -953,7 +917,6 @@ export class Game {
         inputManager.rumble(250, 0.8, 0.5);
         this.effects.shake(0.4, 0.28);
         const newTotal = this.currentCredits - hitPositions.length;
-        // 死亡地点マップ: 障害物で脱落した場所(横・進んだ距離)と人数
         reportDeathPoint(`level:${this.level}`, ob.currentX, -ob.spec.z, '障害物', { lost: hitPositions.length });
         this.setCredits(newTotal, -hitPositions.length);
         if (this.state !== 'RUNNING') return;
@@ -984,7 +947,7 @@ export class Game {
     }
   }
 
-  // ボーナス飛行のリング: 飛行中の生徒の3割が2本の柱の間を通ると成功(取得単位 +10%)。高さは問わない
+  // 高さは問わず、レベル規定の割合以上が2本の柱の間を通過するとリング成功（取得単位 +10%）
   private checkRingCrossing(x: number, _y: number, prevZ: number, z: number): void {
     for (const ring of this.world.rings) {
       if (ring.hit || !(prevZ > ring.spec.z && z <= ring.spec.z)) continue;
@@ -1008,10 +971,8 @@ export class Game {
     if (this.bonusHintElem.textContent !== hint) this.bonusHintElem.textContent = hint;
   }
 
-  // Check 124 Wall Barrier Encounter
   private checkWallEncounter(): void {
     if (this.currentCredits < this.graduationRequirement) {
-      // Failed! Not enough credits (全員圧殺・跳ね返り)
       if (this.benchScene !== 'run') {
         reportDeathPoint(`level:${this.level}`, this.crowd.groupX, -this.world.bossWallZ, '卒業要件不足', { credits: this.currentCredits, requirement: this.graduationRequirement });
       }
@@ -1023,7 +984,6 @@ export class Game {
       this.crowd.killAll();
       this.triggerGameOver();
     } else {
-      // Success! 124 units consumed to shatter the wall
       sound.stopBgm();
       sound.playWallBreak();
       inputManager.rumble(600, 1.0, 0.9);
@@ -1032,15 +992,12 @@ export class Game {
       // 取得単位の元になる人数(124を消費する前)
       this.creditsAtWall = this.currentCredits;
 
-      // Consume 124 credits
       const surplus = this.currentCredits - this.graduationRequirement;
       this.setCredits(surplus, -this.graduationRequirement);
 
-      // Shatter wall
       this.world.hideBossWall();
       this.effects.spawnWallShatter(0, 3.4, this.world.bossWallZ, 10.8, 6.8);
 
-      // Transition to Wall Crash & ジャンプのタイミング判定
       this.state = 'WALL_CRASH';
       this.bonusTimer = 0;
       this.launchQuality = 0;
@@ -1051,7 +1008,7 @@ export class Game {
     }
   }
 
-  // State: ジャンプ台の手前。ゲージの緑の帯でボタンを押すほど遠くへ飛ぶ(押した位置で1回だけ確定)
+  // ジャンプ台手前のタイミング判定（緑の帯に近いほど遠くへ飛び、1回押すと確定）
   private updateWallCrash(dt: number, input: ReturnType<typeof inputManager.poll>): void {
     this.bonusTimer += dt;
 
@@ -1072,12 +1029,10 @@ export class Game {
       }
     }
 
-    // Move slightly forward onto ramp
     this.playerZ -= 6.0 * dt;
     this.crowd.groupZ = this.playerZ;
     this.crowd.updateRunning(dt, 0);
 
-    // Dynamic cinematic camera shifting to side-angle
     this.camPos.lerp(this.crashCamPos.set(7.0, 4.5, this.world.bossWallZ + 12.0), dt * 5.0);
     this.camLookAt.lerp(this.crashCamLook.set(0, 2.0, this.world.bossWallZ - 20.0), dt * 5.0);
 
@@ -1124,7 +1079,6 @@ export class Game {
     }
   }
 
-  // State: Launch students off ramp into the air
   private updateBonusLaunch(): void {
     this.state = 'BONUS_FLIGHT';
 
@@ -1135,11 +1089,9 @@ export class Game {
     inputManager.rumble(600, 0.9, 0.9);
     this.effects.shake(0.7, 0.5);
 
-    // Launch all remaining students
     this.crowd.launchFlight(this.flightBoost);
     this.showBonusGuide('flight');
 
-    // Show bonus multiplier HUD
     this.flightBoostsLeft = LEVELS[this.level].maxBoosts;
     this.flightTotal = this.currentCredits;
     this.updateBonusHint();
@@ -1149,9 +1101,7 @@ export class Game {
     }
   }
 
-  // State: Flying & sliding along bonus track
   private updateBonusFlight(dt: number, input: ReturnType<typeof inputManager.poll>): void {
-    // 方向: 空中の生徒を左右に振ってリングを狙う。加速: ボタンでもう一押し(3回まで)
     this.crowd.steerFlight(dt, input.moveX);
     if (input.actionJustPressed && this.flightBoostsLeft > 0) {
       this.flightBoostsLeft--;
@@ -1164,14 +1114,12 @@ export class Game {
 
     const { furthestZ, allStopped } = this.crowd.updateFlight(dt, (x, y, prevZ, z) => this.checkRingCrossing(x, y, prevZ, z));
 
-    // Check current multiplier at leading student
     const { mult, label } = this.world.getMultiplierAtZ(furthestZ);
     if (mult > this.maxAchievedMultiplier) {
       this.maxAchievedMultiplier = mult;
       if (this.bonusMultTextElem) {
         this.bonusMultTextElem.textContent = label;
       }
-      // Sound ping when crossing to higher multiplier
       if (mult > this.lastDingMultiplier) {
         this.lastDingMultiplier = mult;
         sound.playMultiplierDing(700 + mult * 60);
@@ -1179,7 +1127,6 @@ export class Game {
       }
     }
 
-    // Cinematic tracking camera following the leading airborne students
     const targetCam = new THREE.Vector3(
       8.5,
       6.5,
@@ -1194,7 +1141,6 @@ export class Game {
     this.camPos.lerp(targetCam, dt * 6.0);
     this.camLookAt.lerp(targetLook, dt * 6.0);
 
-    // When all students have stopped sliding
     if (allStopped) {
       this.onStageFlightComplete();
     }
@@ -1277,7 +1223,7 @@ export class Game {
     this.openResultMenu(['retry-success-btn', 'title-success-btn', 'exit-success-btn']);
   }
 
-  // Game Over: 「留年」 (その時点で留年し、それまでに卒業した学校の合計単位を記録)
+  // 留年時はその時点で終了し、これまでに卒業した学校の合計単位を記録する
   private triggerGameOver(): void {
     this.state = 'GAME_OVER';
     this.hideRoundIntroBanner();
@@ -1330,7 +1276,6 @@ export class Game {
     }
   }
 
-  // Game Clear: 「卒業」 (Yellow bold text) + 3学校の合計取得単位
   private triggerGameClear(score: number = this.totalScore, startScore: number = 0): void {
     this.state = 'GAME_CLEAR';
     this.hideRoundIntroBanner();

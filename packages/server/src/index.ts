@@ -1,7 +1,5 @@
-// オンライン対戦サーバー(複数ゲーム対応)。中継・集計のみを行い、物理は持たない。ゲームごとに対戦の場(ルーム)は1つ。
-// 既定は「閉鎖」。主催者が開放している間だけ、誰でも参加できる(ゲームごとに別々に開放/閉鎖できる)。
-// 管理操作は2経路: ①サーバー機上のUnixソケット(所有者のみ, npm run ctl) ②リバースプロキシの後ろに置く管理画面(admin.ts)。
-// 接続: /online-ws?game=<ゲームid>、公開ステータス: /online-status(全ゲームの開催状況。個人情報なし)。
+// オンライン対戦・ランキング・アナリティクス兼用の HTTP/WebSocket サーバー(既定は全ゲーム閉鎖)。
+// 管理操作はローカル Unix ソケット(npm run ctl)とリバースプロキシ配下の管理画面(admin.ts)の2経路で受ける。
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -32,7 +30,7 @@ const ADMIN_PASS = process.env.ONLINE_ADMIN_PASS;
 const hosts = new Map<string, GameHost>();
 for (const [id, make] of Object.entries(GAME_FACTORIES)) hosts.set(id, new GameHost(make()));
 
-/** 再起動したら、必ず閉鎖から始まる(開放状態は保存しない)。起動時から開放しておく(開発用): ONLINE_START_OPEN=1 */
+// 開放状態は永続化せず再起動時は常に閉鎖開始(開発時のみ ONLINE_START_OPEN=1 で開放)
 if (process.env.ONLINE_START_OPEN === '1') for (const h of hosts.values()) if (!h.open) h.setOpen(true);
 
 const leaderboard = new LeaderboardStore(LEADERBOARD_FILE);
@@ -46,8 +44,7 @@ const sweepReplays = (): void => {
   if (n > 0) log(`[replay] removed ${n} replays not on the leaderboards`);
 };
 setInterval(sweepReplays, 5 * 60 * 1000).unref();
-// リプレイは、ゲームを管理画面とは別のオリジンで動かす(記録の中身は誰でも送れるので、管理画面のログインを持たせない)。
-// 例: REPLAY_ORIGIN=https://replay.example.com。ローカル開発時のみ未設定なら同じオリジンで開く
+// リプレイ再生は管理画面の認証 Cookie を隔離するため別オリジン(REPLAY_ORIGIN)で動かす(ローカル開発のみ未設定可)
 const REPLAY_ORIGIN = (process.env.REPLAY_ORIGIN ?? '').replace(/\/+$/, '');
 if (REPLAY_ORIGIN && !/^https?:\/\/[\w.-]+(:\d+)?$/.test(REPLAY_ORIGIN)) throw new Error(`REPLAY_ORIGIN の形が正しくない: ${REPLAY_ORIGIN}`);
 if (PROXY_SECRET && PROXY_SECRET.length >= 16 && !REPLAY_ORIGIN) {
@@ -90,7 +87,6 @@ const server = http.createServer((req, res) => {
 });
 server.on('upgrade', (req, socket, head) => connections.handleUpgrade(req, socket, head));
 
-// アイドル切断・無応答の回収と、レート表の掃除。
 setInterval(() => connections.sweep(), 5000);
 
 const controlHandlers = createControlHandlers(hosts, leaderboard, () => connections.count(), analytics, replays, replayTickets, REPLAY_ORIGIN);

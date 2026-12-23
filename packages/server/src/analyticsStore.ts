@@ -1,5 +1,3 @@
-// プレイデータ収集・アナリティクス保存層。
-// セッション、ハードウェア、ゲームプレイ(FPS/APM/進行/死因)、エラーログを保持し、集計・JSON出力する。
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
@@ -77,9 +75,7 @@ export interface SessionData {
 /** 1プレイ(iframeを開いてから閉じるまで)の中の1ラウンド(ゲームオーバー/クリア)の記録 */
 export interface RoundRecord {
   at: string;
-  /** プレイの中で何ラウンド目か */
   round?: number;
-  /** ラウンドを始めてから終わるまでの秒 */
   durationSec?: number;
   result?: 'clear' | 'gameover';
   deathReason?: string;
@@ -118,18 +114,16 @@ export interface PlayRecord {
   launch?: Record<string, unknown>;
   /** 起動からゲームが最初の場面を出すまで(ms) */
   loadMs?: number;
-  /** 場面の移り変わり(プレイ開始からの秒 t)。離脱がどこで起きたかを追える */
+  /** 離脱箇所を追うための時系列イベント(t はプレイ開始からの秒) */
   timeline?: TimelineEntry[];
   /** 最後に分かっている場面(終了が届かなかったプレイでは、ハートビートの時点) */
   lastPhase?: string;
   /** 閉じた理由: exit=ゲームから戻った / browser_close=ゲーム中にページを離れた / closed=それ以外 */
   exitReason?: string;
-  /** 閉じた(離脱した)時点の場面・その場面に入って何秒か・何ラウンド目か・そのラウンドを始めて何秒か */
   exitPhase?: string;
   exitPhaseSec?: number;
   exitRound?: number;
   exitRoundSec?: number;
-  /** 操作の記録(リプレイ)の id */
   replayId?: string;
 }
 
@@ -176,12 +170,10 @@ export interface GameMetrics {
   exitPhases: Record<string, number>;
   /** 閉じた理由(exit / browser_close / closed、終了が届かなかったものは unknown) */
   exitReasons: Record<string, number>;
-  /** 起動から最初の場面までの平均(ms) */
   avgLoadMs?: number;
-  /** 食いつき度・エンゲージメント指標 */
-  uniquePlayers: number;        // プレイしたユニーク訪問者数
-  repeatRate: number;           // 1人あたり平均プレイ回数 (リピート度)
-  engagementScore: number;      // 1人あたり平均滞在秒数 (食いつき指数)
+  uniquePlayers: number;
+  repeatRate: number;           // 1人あたり平均プレイ回数
+  engagementScore: number;      // 1人あたり平均滞在秒数
 }
 
 export interface HardwareShare {
@@ -212,7 +204,7 @@ export interface DeathPoint {
   map: string;
   x: number;
   y: number;
-  /** プレイ開始からの秒(リプレイでその少し前から見るため)と、何ラウンド目か */
+  /** プレイ開始からの秒(リプレイ頭出し用) */
   t?: number;
   round?: number;
   cause?: string;
@@ -227,7 +219,6 @@ export interface AnalyticsDataPayload {
   plays: PlayRecord[];
   events: AnalyticsEvent[];
   errors: ErrorRecord[];
-  /** ゲームごとの死亡地点 */
   spatial?: Record<string, SpatialData>;
   updatedAt: string;
 }
@@ -238,7 +229,6 @@ const MAX_EVENTS = 20000;
 const MAX_ERRORS = 1000;
 const MAX_ROUNDS_PER_PLAY = 100;
 const MAX_TIMELINE_PER_PLAY = 200;
-/** ゲームごとに残す死亡地点の数(古いものから捨てる) */
 const MAX_DEATHS_PER_GAME = 5000;
 /** 死亡地点の座標として受け付ける上限(巨大な値で管理画面の描画ループや表示範囲が壊れるのを防ぐ) */
 const MAX_SPATIAL_COORD = 100_000;
@@ -262,7 +252,7 @@ const MAX_KEYS = 60;
 const MAX_ARRAY = 100;
 const MAX_DEPTH = 5;
 const MAX_NODES = 300;
-/** 1イベントの data を JSON にしたときの上限(バイト)。実際に送られる内容(FPS・入力・進行)は数KBに収まる。超えたら data は捨てる */
+/** 1イベントの data 上限(バイト)。通常は数KBに収まるため超過時は data を捨てる */
 const MAX_EVENT_DATA_BYTES = 6_000;
 /** イベントログ全体の上限(バイト)。件数(MAX_EVENTS)だけだと、1件を大きくして溜められてしまう。超えたら古い順に捨てる */
 const MAX_EVENT_BYTES = 12 * 1024 * 1024;
@@ -298,7 +288,6 @@ function roundNumbersDeep<T>(v: T, depth = 0): T {
   return v;
 }
 
-/** 届いた端末情報から、決まったキー・型の値だけを取り出す。 */
 export function sanitizeDevice(raw: unknown): ClientDevice | undefined {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
   const r = raw as Record<string, unknown>;
@@ -346,10 +335,8 @@ export function sanitizeJson(v: unknown, budget = { n: MAX_NODES }, depth = 0): 
 
 /** プレイの場面の移り変わり(timeline)に積むだけのイベント種別 */
 const TIMELINE_TYPES = ['phase_change', 'round_start', 'pause_action', 'visibility', 'name_entry_done', 'title_start', 'menu_select', 'menu_back'];
-/** 起動イベントの data のうち、起動の様子として残すキー */
 const LAUNCH_INFO_KEYS = ['hubBrowseSec', 'nthGame', 'standalone'];
 
-/** 既存のプレイ記録を更新するイベント種別 */
 const PLAY_UPDATE_TYPES = new Set(['game_close', 'game_over', 'game_clear', 'game_heartbeat', 'score_submit', 'progression_update', ...TIMELINE_TYPES]);
 /** プレイの記録としては扱わないイベント種別。これ以外で playId の付いたもの(ゲームごとの出来事)は timeline に積む */
 const NON_PLAY_TYPES = new Set(['game_launch', 'session_start', 'hub_leave', 'client_error']);
@@ -422,7 +409,6 @@ export class AnalyticsStore {
     }
   }
 
-  /** 件数とバイト数の両方の上限に収まるまで、古いイベントから捨てる */
   private trimEvents(): void {
     let drop = Math.max(0, this.events.length - MAX_EVENTS);
     let bytes = this.eventBytes;
@@ -462,12 +448,11 @@ export class AnalyticsStore {
       await fsp.rename(tmp, this.filePath);
     } catch (e) {
       this.dirty = true;
-      try { await fsp.unlink(tmp); } catch { /* ignore */ }
+      try { await fsp.unlink(tmp); } catch { /* 一時ファイル削除の失敗は無視 */ }
       console.warn(`[analytics] save failed: ${(e as Error).message}`);
     }
   }
 
-  /** イベントを1件記録し、セッションやプレイデータを自動集約する */
   recordEvent(input: {
     sessionId: string;
     type: string;
@@ -508,7 +493,6 @@ export class AnalyticsStore {
     const eventId = crypto.randomUUID();
     const sessionId = String(input.sessionId || '').trim().slice(0, 80) || crypto.randomUUID();
 
-    // 1. セッションの取得・更新
     let session = this.sessions.get(sessionId);
     if (!session) {
       // 新しいセッションの作りすぎ(正規のセッションを押し出す荒らし)は受けない
@@ -534,7 +518,6 @@ export class AnalyticsStore {
       }
     }
 
-    // 2. イベントログ追加(高頻度の中間通知は timeline / snapshot 側に集約し、events 配列への重複蓄積をスキップ)
     if (!SKIP_EVENT_LOG_TYPES.has(input.type)) {
       const ev: AnalyticsEvent = {
         id: eventId,
@@ -551,7 +534,6 @@ export class AnalyticsStore {
       this.trimEvents();
     }
 
-    // 3. クライアントエラーの記録
     if (input.type === 'client_error' && input.data) {
       const errRecord: ErrorRecord = {
         id: crypto.randomUUID(),
@@ -570,10 +552,9 @@ export class AnalyticsStore {
       }
     }
 
-    // 3.5 死亡地点(ゲームごとに別に溜める。プレイの記録の大きさの上限に巻き込まれないように)
+    // プレイ記録のサイズ上限に巻き込まれないよう、死亡地点はゲーム別に保持する
     if (input.type === 'death_point' && input.gameId && input.data) this.recordSpatial(input.gameId, input.data, nowIso);
 
-    // 4. ゲームプレイ関連のディープ処理
     const data = input.data;
     const playIdRaw = data?.playId;
     const playId = typeof playIdRaw === 'string' && playIdRaw ? playIdRaw.slice(0, 80) : undefined;
@@ -681,7 +662,7 @@ export class AnalyticsStore {
     if (type === 'trace') return;   // 以前のクライアントが送る道すじ(大きい)は残さない
     if (TIMELINE_TYPES.includes(type) || !PLAY_UPDATE_TYPES.has(type)) {
       const { playId: _p, t: _t, round: _r, phase, detail, loadMs: _l, ...rest } = data;
-      // (type は外から来る値なので、長さを抑える)
+      // 外部由来の type の長さを制限する
       const d = detail && typeof detail === 'object' ? (detail as Record<string, unknown>) : Object.keys(rest).length > 0 ? rest : undefined;
       this.pushTimeline(play, {
         t,
@@ -766,7 +747,6 @@ export class AnalyticsStore {
     delete play.input;
   }
 
-  /** 集計サマリーを計算して返す */
   getSummary(): AnalyticsSummary {
     const totalSessions = this.sessions.size;
     const totalPlays = this.plays.size;
@@ -871,7 +851,6 @@ export class AnalyticsStore {
         if (g.bestScore === undefined || cleanScore > g.bestScore) g.bestScore = cleanScore;
       }
 
-      // パフォーマンス集計(プレイごとの平均を、合計/件数で正しく平均する)
       if (p.performance?.avgFps) {
         totalFpsSum += p.performance.avgFps;
         totalFpsCount++;
@@ -883,7 +862,7 @@ export class AnalyticsStore {
         }
       }
 
-      // 進行・死因集計(ラウンド記録があれば各回の死因を数え、なければプレイ全体の最終値)
+      // ラウンド記録があれば各回の死因を集計し、なければプレイ全体の最終値を使う
       if (p.progression) {
         countKey(g.characters, p.progression.character);
         countKey(g.vehicles, p.progression.vehicle);
@@ -916,7 +895,6 @@ export class AnalyticsStore {
       if (games[gid].scoresCount > 0) games[gid].avgScore = Math.round(sum / games[gid].scoresCount);
     }
 
-    // ユニーク訪問者数と食いつき度(リピート率・滞在時間)の算出
     const gameSessionsMap = new Map<string, Set<string>>();
     for (const p of this.plays.values()) {
       if (!gameSessionsMap.has(p.gameId)) gameSessionsMap.set(p.gameId, new Set());
@@ -930,7 +908,6 @@ export class AnalyticsStore {
       g.engagementScore = Math.round(g.totalPlayTimeSec / unique);
     }
 
-    // エラー集計
     for (const err of this.errors) {
       if (err.gameId && games[err.gameId]) {
         games[err.gameId].errorCount++;
@@ -957,7 +934,6 @@ export class AnalyticsStore {
     };
   }
 
-  /** 項目ごとにJSON形式でエクスポートする。gameId 指定時はそのゲームに絞り込む */
   export(type: string, gameId?: string): object {
     const exportedAt = new Date().toISOString();
     let playsList = Array.from(this.plays.values());
@@ -1080,7 +1056,6 @@ export class AnalyticsStore {
       };
     }
 
-    // all (完全統合)
     return {
       exportedAt,
       type: 'all',

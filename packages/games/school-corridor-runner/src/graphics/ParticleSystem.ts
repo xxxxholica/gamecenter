@@ -85,17 +85,14 @@ export class ParticleSystem {
   private scene: THREE.Scene;
   private camera?: THREE.Camera;
 
-  // 1. 紙片（百科事典ボム爆発用: 薄いBox）
   private paperDebrisList: PaperDebris[] = [];
   private paperGeometry: THREE.BoxGeometry;
   private paperMaterials: THREE.MeshLambertMaterial[];
 
-  // 2. 障害物崩壊パーツ（破壊されたオブジェクトの分解＆物理落下）
   private crumblePieces: CrumblePiece[] = [];
   private rubbleGeometries: THREE.BoxGeometry[] = [];
   private rubbleMaterials: THREE.MeshStandardMaterial[] = [];
 
-  // 3. 火花・煙・破片（Pointsベースの軽量バッファ）
   private sparkParticles: SparkParticle[] = [];
   private sparkPoints: THREE.Points;
   private sparkGeometry: THREE.BufferGeometry;
@@ -104,24 +101,20 @@ export class ParticleSystem {
   private sparkSizes: Float32Array;
   private readonly MAX_SPARKS = 800;
 
-  // 4. スピードライン（高速移動演出）
   private speedLines: THREE.LineSegments;
   private speedLineGeometry: THREE.BufferGeometry;
   private speedLinePositions: Float32Array;
   private readonly SPEED_LINE_COUNT = 80;
 
-  // 5. コイン獲得ブラーリング
   private blurRings: BlurRing[] = [];
   private ringGeometry: THREE.RingGeometry;
   private ringMaterial: THREE.MeshBasicMaterial;
 
-  // 6. 着弾地点の3D爆発エフェクト（ファイアボール、衝撃波、噴煙、焦げ跡、閃光ライト）
   private explosionFireballs: ExplosionFireball[] = [];
   private explosionShockwaves: ExplosionShockwave[] = [];
   private explosionSmokePuffs: ExplosionSmokePuff[] = [];
   private explosionScorchMarks: ExplosionScorchMark[] = [];
-  // 爆発の閃光ライト。爆発のたびに PointLight を足し引きすると、シーンの光源数が変わるたびに
-  // 全マテリアルのシェーダーが再コンパイルされて一瞬固まるため、常駐の1灯を使い回す(待機中は強度0)
+  // 爆発のたびに PointLight を増減するとシェーダー再コンパイルで一瞬固まるため、常駐 1 灯を強度 0 で使い回す
   private flashLight: THREE.PointLight;
   private flash: ExplosionFlash | null = null;
 
@@ -141,7 +134,6 @@ export class ParticleSystem {
     this.scene.add(this.flashLight);
     this.camera = camera;
 
-    // 紙片用ジオメトリ＆マテリアル（白、クリーム、金箔の紙）
     this.paperGeometry = new THREE.BoxGeometry(0.35, 0.02, 0.45);
     this.paperMaterials = [
       new THREE.MeshLambertMaterial({ color: 0xffffff }),
@@ -150,21 +142,19 @@ export class ParticleSystem {
       new THREE.MeshLambertMaterial({ color: 0x90caf9 }),
     ];
 
-    // 瓦礫・崩壊片用ジオメトリ＆マテリアル
     this.rubbleGeometries = [
       new THREE.BoxGeometry(0.35, 0.25, 0.35),
       new THREE.BoxGeometry(0.55, 0.12, 0.3),
       new THREE.BoxGeometry(0.2, 0.45, 0.2),
     ];
     this.rubbleMaterials = [
-      new THREE.MeshStandardMaterial({ color: 0x8d6e63, roughness: 0.8 }), // 木片・机
-      new THREE.MeshStandardMaterial({ color: 0x546e7a, metalness: 0.6, roughness: 0.4 }), // スチール
-      new THREE.MeshStandardMaterial({ color: 0xc59b6d, roughness: 0.9 }), // 段ボール
-      new THREE.MeshStandardMaterial({ color: 0xfbc02d, roughness: 0.5 }), // イエロー塗装
-      new THREE.MeshStandardMaterial({ color: 0xd0d8dc, metalness: 0.8, roughness: 0.3 }), // ステンレス
+      new THREE.MeshStandardMaterial({ color: 0x8d6e63, roughness: 0.8 }),
+      new THREE.MeshStandardMaterial({ color: 0x546e7a, metalness: 0.6, roughness: 0.4 }),
+      new THREE.MeshStandardMaterial({ color: 0xc59b6d, roughness: 0.9 }),
+      new THREE.MeshStandardMaterial({ color: 0xfbc02d, roughness: 0.5 }),
+      new THREE.MeshStandardMaterial({ color: 0xd0d8dc, metalness: 0.8, roughness: 0.3 }),
     ];
 
-    // 火花パーティクル初期化
     this.sparkGeometry = new THREE.BufferGeometry();
     this.sparkPositions = new Float32Array(this.MAX_SPARKS * 3);
     this.sparkColors = new Float32Array(this.MAX_SPARKS * 3);
@@ -174,7 +164,6 @@ export class ParticleSystem {
     this.sparkGeometry.setAttribute('color', new THREE.BufferAttribute(this.sparkColors, 3));
     this.sparkGeometry.setAttribute('size', new THREE.BufferAttribute(this.sparkSizes, 1));
 
-    // 火花用の円形キャンバステクスチャ作成
     const pCanvas = document.createElement('canvas');
     pCanvas.width = 64;
     pCanvas.height = 64;
@@ -199,7 +188,6 @@ export class ParticleSystem {
     this.sparkPoints = new THREE.Points(this.sparkGeometry, sparkMat);
     this.scene.add(this.sparkPoints);
 
-    // スピードライン初期化
     this.speedLinePositions = new Float32Array(this.SPEED_LINE_COUNT * 2 * 3);
     this.speedLineGeometry = new THREE.BufferGeometry();
     this.speedLineGeometry.setAttribute('position', new THREE.BufferAttribute(this.speedLinePositions, 3));
@@ -213,7 +201,6 @@ export class ParticleSystem {
     this.scene.add(this.speedLines);
     this.resetSpeedLines(0);
 
-    // コインブラーリング用
     this.ringGeometry = new THREE.RingGeometry(0.35, 0.75, 32);
     this.ringMaterial = new THREE.MeshBasicMaterial({
       color: 0xffea00,
@@ -224,7 +211,6 @@ export class ParticleSystem {
       depthWrite: false,
     });
 
-    // 6. 着弾地点3D爆発用アセット初期化
     this.fireballGeometry = new THREE.SphereGeometry(1.0, 16, 12);
     const fireballTex = createExplosionFireballTexture();
     this.fireballCoreMaterial = new THREE.MeshBasicMaterial({
@@ -277,9 +263,6 @@ export class ParticleSystem {
     });
   }
 
-  /**
-   * 百科事典ボム飛翔中の火花＆煙トレイル
-   */
   public spawnBombTrail(pos: THREE.Vector3): void {
     if (this.sparkParticles.length >= this.MAX_SPARKS) return;
 
@@ -305,16 +288,9 @@ export class ParticleSystem {
     }
   }
 
-  /**
-   * 百科事典ボムの着弾地点3D巨大爆発
-   * 画面フラッシュではなく、着弾したワールド座標で3Dプラズマ爆炎球体、衝撃波、噴煙、閃光ライト、焦げ跡が発生！
-   */
   public spawnBombExplosion(pos: THREE.Vector3, cameraPos: THREE.Vector3): void {
-    // 1. 着弾地点の動的ポイントライト（周囲の廊下壁・床・障害物を強烈に照らし出す局所閃光）
     this.triggerFlash(0xff9e1b, 24, pos.x, Math.max(0.6, pos.y), pos.z, 16, 0.36);
 
-    // 2. 着弾地点の3Dファイアボール（プラズマ爆炎球体）
-    // (A) 白熱コア球体
     const coreMesh = new THREE.Mesh(this.fireballGeometry, this.fireballCoreMaterial.clone());
     coreMesh.position.copy(pos);
     this.scene.add(coreMesh);
@@ -327,7 +303,6 @@ export class ParticleSystem {
       startOpacity: 1.0,
     });
 
-    // (B) 灼熱ブラスト球体（外縁火炎）
     const outerMesh = new THREE.Mesh(this.fireballGeometry, this.fireballOuterMaterial.clone());
     outerMesh.position.copy(pos);
     outerMesh.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, Math.random() * Math.PI);
@@ -341,8 +316,6 @@ export class ParticleSystem {
       startOpacity: 0.95,
     });
 
-    // 3. 衝撃波ブラストウェーブ
-    // (A) 床面を疾走する水平衝撃波リング
     const floorWaveMesh = new THREE.Mesh(this.shockwaveGeometry, this.shockwaveMaterial.clone());
     floorWaveMesh.position.set(pos.x, Math.max(0.04, Math.min(pos.y, 0.4)), pos.z);
     floorWaveMesh.rotation.x = -Math.PI / 2;
@@ -356,7 +329,6 @@ export class ParticleSystem {
       startOpacity: 1.0,
     });
 
-    // (B) 空間に広がる立体衝撃波リング
     const airWaveMesh = new THREE.Mesh(this.shockwaveGeometry, this.shockwaveMaterial.clone());
     airWaveMesh.position.copy(pos);
     airWaveMesh.rotation.set(Math.PI / 4, (Math.random() - 0.5) * 0.8, 0);
@@ -370,7 +342,6 @@ export class ParticleSystem {
       startOpacity: 0.85,
     });
 
-    // 4. 着弾地点から噴き上がる黒煙・噴煙クラウド（もくもくと立ち上る圧倒的ボリューム）
     const numSmokes = 14;
     for (let s = 0; s < numSmokes; s++) {
       const sMesh = new THREE.Mesh(this.smokeGeometry, this.smokeMaterial.clone());
@@ -400,7 +371,6 @@ export class ParticleSystem {
       });
     }
 
-    // 5. 床の焦げ跡デカール（着弾痕・炭化クレーター）
     if (pos.y < 2.5) {
       const scorchMesh = new THREE.Mesh(this.scorchGeometry, this.scorchMaterial.clone());
       scorchMesh.position.set(pos.x, 0.02, pos.z);
@@ -414,7 +384,6 @@ export class ParticleSystem {
       });
     }
 
-    // 6. 辞書の飛び散る無数の紙片（爆心から四方八方に吹っ飛ぶページ）
     const numPapers = 70;
     for (let i = 0; i < numPapers; i++) {
       const mat = this.paperMaterials[Math.floor(Math.random() * this.paperMaterials.length)];
@@ -426,7 +395,6 @@ export class ParticleSystem {
         Math.random() * Math.PI * 2
       );
 
-      // カメラ方向にも飛び散るようなベクトル
       const toCamera = new THREE.Vector3().subVectors(cameraPos, pos).normalize();
       const randomDir = new THREE.Vector3(
         (Math.random() - 0.5) * 2,
@@ -434,7 +402,6 @@ export class ParticleSystem {
         (Math.random() - 0.5) * 2
       ).normalize();
 
-      // カメラ方向への勢いを強めにブレンド
       const velocity = randomDir.multiplyScalar(15 + Math.random() * 20).add(
         toCamera.multiplyScalar(8 + Math.random() * 15)
       );
@@ -455,7 +422,6 @@ export class ParticleSystem {
       });
     }
 
-    // 7. 爆炎・火花スパーク（約220個・猛烈な拡散）
     for (let i = 0; i < 220; i++) {
       if (this.sparkParticles.length >= this.MAX_SPARKS) break;
 
@@ -483,21 +449,16 @@ export class ParticleSystem {
     }
   }
 
-  /**
-   * 障害物の物理崩壊エフェクト
-   * 破壊された障害物の全構成パーツが重力に従ってバラバラに分解し、床にガラガラと崩れ落ちる
-   */
   public spawnObstacleCrumble(group: THREE.Group, isBomb: boolean = false): void {
     group.updateMatrixWorld(true);
 
     const centerPos = new THREE.Vector3();
     group.getWorldPosition(centerPos);
 
-    // 1. 障害物内部の全メッシュを個別パーツとして抽出・物理崩壊化
     group.traverse((child) => {
       const mesh = child as THREE.Mesh;
       if (mesh.isMesh && mesh.geometry) {
-        // 赤矢印予告デカールなどは崩壊対象外
+        // 予告デカール等の透過平面は崩壊パーツから除外する
         if (mesh.geometry.type === 'PlaneGeometry' && (mesh.material as THREE.Material)?.transparent) {
           return;
         }
@@ -509,13 +470,11 @@ export class ParticleSystem {
         mesh.getWorldQuaternion(worldQuat);
         mesh.getWorldScale(worldScale);
 
-        // パーツのメッシュを作成
         const piece = new THREE.Mesh(mesh.geometry.clone(), mesh.material);
         piece.position.copy(worldPos);
         piece.quaternion.copy(worldQuat);
         piece.scale.copy(worldScale);
 
-        // 中心からの外向きベクトル
         const outward = new THREE.Vector3().subVectors(worldPos, centerPos).normalize();
         if (outward.lengthSq() < 0.01) {
           outward.set((Math.random() - 0.5) * 2, 1.0, (Math.random() - 0.5) * 2).normalize();
@@ -549,7 +508,6 @@ export class ParticleSystem {
       }
     });
 
-    // 2. 飛散する追加の瓦礫ブロック（6〜10個）
     const extraRubbleCount = isBomb ? 10 : 6;
     for (let i = 0; i < extraRubbleCount; i++) {
       const geo = this.rubbleGeometries[Math.floor(Math.random() * this.rubbleGeometries.length)];
@@ -590,16 +548,10 @@ export class ParticleSystem {
     }
   }
 
-  /**
-   * 主人公の激突粉砕エフェクト
-   * プレイヤーの身体各パーツがバラバラに分解し、
-   * カバンの中の教科書、ノート、三角定規、消しゴム、ペン、プリント用紙が廊下一面に派手に飛び散る
-   */
   public spawnPlayerShatter(playerPos: THREE.Vector3, playerGroup?: THREE.Group): void {
     const centerPos = playerPos.clone();
-    centerPos.y += 1.0; // 胴体中央付近
+    centerPos.y += 1.0;
 
-    // 1. プレイヤーモデルの各構成パーツを分解・激しく吹き飛ばす
     if (playerGroup) {
       playerGroup.updateMatrixWorld(true);
       playerGroup.traverse((child) => {
@@ -617,18 +569,16 @@ export class ParticleSystem {
           piece.quaternion.copy(worldQuat);
           piece.scale.copy(worldScale);
 
-          // 中心からカメラ手前・上空・左右へ激しく吹き飛ぶベクトル
           const outward = new THREE.Vector3().subVectors(worldPos, centerPos);
           if (outward.lengthSq() < 0.01) {
             outward.set((Math.random() - 0.5) * 2, 1.0, (Math.random() - 0.5) * 2);
           }
           outward.normalize();
 
-          // カメラ側 (+Z) および上空 (+Y) に勢いを強化
           const velocity = new THREE.Vector3(
             outward.x * (6 + Math.random() * 8) + (Math.random() - 0.5) * 4,
             8 + Math.random() * 8,
-            Math.abs(outward.z) * 5 + 4 + Math.random() * 6 // カメラ手前に向かって飛び散る
+            Math.abs(outward.z) * 5 + 4 + Math.random() * 6
           );
 
           const rotSpeed = new THREE.Vector3(
@@ -651,8 +601,6 @@ export class ParticleSystem {
       });
     }
 
-    // 2. カバンから飛び散る学用品・文房具アイテム
-    // (A) 教科書・ノート（赤・青・緑・黄・オレンジ）
     const bookColors = [0xd32f2f, 0x1976d2, 0x388e3c, 0xf57c00, 0x7b1fa2, 0xffd600];
     const bookGeo = new THREE.BoxGeometry(0.42, 0.06, 0.55);
     for (let i = 0; i < 7; i++) {
@@ -687,7 +635,6 @@ export class ParticleSystem {
       });
     }
 
-    // (B) 三角定規（半透明スカイブルー）
     const rulerGeo = new THREE.BoxGeometry(0.35, 0.02, 0.35);
     const rulerMat = new THREE.MeshLambertMaterial({ color: 0x4fc3f7, transparent: true, opacity: 0.85 });
     for (let i = 0; i < 2; i++) {
@@ -713,7 +660,6 @@ export class ParticleSystem {
       });
     }
 
-    // (C) 消しゴム（白スリーブ付き）
     const eraserGeo = new THREE.BoxGeometry(0.18, 0.12, 0.14);
     const eraserMat = new THREE.MeshLambertMaterial({ color: 0xf5f5f5 });
     for (let i = 0; i < 2; i++) {
@@ -739,7 +685,6 @@ export class ParticleSystem {
       });
     }
 
-    // (D) ペン・鉛筆（細長い棒）
     const penColors = [0x212121, 0xd50000, 0x2979ff, 0xffd600];
     const penGeo = new THREE.BoxGeometry(0.04, 0.36, 0.04);
     for (let i = 0; i < 6; i++) {
@@ -766,7 +711,6 @@ export class ParticleSystem {
       });
     }
 
-    // (E) ルーズリーフ・プリント用紙（ヒラヒラと宙を舞う紙片）
     const paperCount = 28;
     for (let i = 0; i < paperCount; i++) {
       const mat = this.paperMaterials[Math.floor(Math.random() * this.paperMaterials.length)];
@@ -798,7 +742,6 @@ export class ParticleSystem {
       });
     }
 
-    // 3. インパクト大爆発火花（約100個）
     for (let i = 0; i < 100; i++) {
       if (this.sparkParticles.length >= this.MAX_SPARKS) break;
 
@@ -826,9 +769,6 @@ export class ParticleSystem {
     }
   }
 
-  /**
-   * 机・椅子の粉砕エフェクト（木片・破片）
-   */
   public spawnDeskBreak(pos: THREE.Vector3): void {
     for (let i = 0; i < 40; i++) {
       if (this.sparkParticles.length >= this.MAX_SPARKS) break;
@@ -840,8 +780,8 @@ export class ParticleSystem {
       ).normalize();
 
       const color = Math.random() > 0.3
-        ? new THREE.Color(0xd7a15c) // 木片色
-        : new THREE.Color(0x90a4ae); // 金属パイプ色
+        ? new THREE.Color(0xd7a15c)
+        : new THREE.Color(0x90a4ae);
 
       this.sparkParticles.push({
         position: pos.clone(),
@@ -854,9 +794,6 @@ export class ParticleSystem {
     }
   }
 
-  /**
-   * ロッカーの粉砕エフェクト（金属火花・鉄屑）
-   */
   public spawnLockerBreak(pos: THREE.Vector3): void {
     for (let i = 0; i < 60; i++) {
       if (this.sparkParticles.length >= this.MAX_SPARKS) break;
@@ -868,8 +805,8 @@ export class ParticleSystem {
       ).normalize();
 
       const color = Math.random() > 0.5
-        ? new THREE.Color(0xffea00) // 火花黄色
-        : new THREE.Color(0xb0bec5); // スチール色
+        ? new THREE.Color(0xffea00)
+        : new THREE.Color(0xb0bec5);
 
       this.sparkParticles.push({
         position: pos.clone(),
@@ -882,9 +819,6 @@ export class ParticleSystem {
     }
   }
 
-  /**
-   * スライディング時の摩擦煙・火花
-   */
   public spawnSlideParticles(playerPos: THREE.Vector3): void {
     if (this.sparkParticles.length >= this.MAX_SPARKS - 10) return;
 
@@ -902,8 +836,8 @@ export class ParticleSystem {
       );
 
       const color = Math.random() > 0.4
-        ? new THREE.Color(0xffaa33) // オレンジ火花
-        : new THREE.Color(0xdddddd); // 摩擦煙白
+        ? new THREE.Color(0xffaa33)
+        : new THREE.Color(0xdddddd);
 
       this.sparkParticles.push({
         position: pPos,
@@ -916,9 +850,6 @@ export class ParticleSystem {
     }
   }
 
-  /**
-   * 単語帳シュリケンの飛翔トレイル
-   */
   public spawnShurikenTrail(pos: THREE.Vector3): void {
     if (this.sparkParticles.length >= this.MAX_SPARKS - 5) return;
 
@@ -940,20 +871,15 @@ export class ParticleSystem {
     }
   }
 
-  /**
-   * コイン獲得時のソフトブラー＆モーションブラーエフェクト
-   * 黄金の光輪が高速で拡散ブラーし、柔らかなボケ光球粒子が立ち上る
-   */
   public spawnCoinBlurEffect(pos: THREE.Vector3): void {
-    // 1. 拡散ブラーリングの生成（2枚）
     for (let r = 0; r < 2; r++) {
       const ringMat = this.ringMaterial.clone();
       const ringMesh = new THREE.Mesh(this.ringGeometry, ringMat);
       ringMesh.position.copy(pos);
       if (r === 0) {
-        ringMesh.rotation.x = Math.PI / 2; // 水平リング
+        ringMesh.rotation.x = Math.PI / 2;
       } else {
-        ringMesh.rotation.set(Math.PI / 3, (Math.random() - 0.5) * 0.5, 0); // 斜めリング
+        ringMesh.rotation.set(Math.PI / 3, (Math.random() - 0.5) * 0.5, 0);
       }
       this.scene.add(ringMesh);
 
@@ -966,7 +892,6 @@ export class ParticleSystem {
       });
     }
 
-    // 2. 柔らかいボケ光球粒子（Bokeh Blur Sparkles）
     const numSparks = 16;
     for (let i = 0; i < numSparks; i++) {
       if (this.sparkParticles.length >= this.MAX_SPARKS) break;
@@ -977,12 +902,10 @@ export class ParticleSystem {
         (Math.random() - 0.5) * 0.4
       ));
 
-      // 上空へフワッと吸い込まれるモーションブラー軌道
       const velY = 3.0 + Math.random() * 4.5;
       const velX = (Math.random() - 0.5) * 1.6;
       const velZ = (Math.random() - 0.5) * 1.6;
 
-      // 黄金〜純白のグローカラー
       const colors = [0xffffff, 0xfff59d, 0xffd54f, 0xffb300, 0xff9100];
       const colorHex = colors[Math.floor(Math.random() * colors.length)];
 
@@ -990,19 +913,14 @@ export class ParticleSystem {
         position: pPos,
         velocity: new THREE.Vector3(velX, velY, velZ),
         color: new THREE.Color(colorHex),
-        size: 1.1 + Math.random() * 0.9, // 柔らかいボケ感
+        size: 1.1 + Math.random() * 0.9,
         life: 0,
         maxLife: 0.35 + Math.random() * 0.25,
       });
     }
   }
 
-  /**
-   * 無敵パワーアップ獲得時の豪華な青き閃光バースト
-   * 多重リング、稲妻状スパーク、上昇する光の粒子が一斉に爆発する
-   */
   public spawnPowerUpBurst(pos: THREE.Vector3): void {
-    // 1. 拡散する青いブラーリング（3枚・角度違い）
     for (let r = 0; r < 3; r++) {
       const ringMat = this.ringMaterial.clone();
       ringMat.color.setHex(0x40c4ff);
@@ -1026,10 +944,8 @@ export class ParticleSystem {
       });
     }
 
-    // 2. 閃光ポイントライト
     this.triggerFlash(0x2979ff, 20, pos.x, pos.y, pos.z, 12, 0.45);
 
-    // 3. 猛烈な青白スパーク大爆発（約140個）
     for (let i = 0; i < 140; i++) {
       if (this.sparkParticles.length >= this.MAX_SPARKS) break;
 
@@ -1057,7 +973,6 @@ export class ParticleSystem {
       });
     }
 
-    // 4. 上空へ吸い込まれる祝福のボケ光球（柔らかく長く尾を引く）
     for (let i = 0; i < 24; i++) {
       if (this.sparkParticles.length >= this.MAX_SPARKS) break;
 
@@ -1082,9 +997,6 @@ export class ParticleSystem {
     }
   }
 
-  /**
-   * 無敵状態で疾走中に発生する常時の青いオーラトレイル
-   */
   public spawnInvincibleTrail(playerPos: THREE.Vector3): void {
     if (this.sparkParticles.length >= this.MAX_SPARKS - 8) return;
 
@@ -1115,9 +1027,6 @@ export class ParticleSystem {
     }
   }
 
-  /**
-   * スピードラインの更新
-   */
   private resetSpeedLines(playerZ: number): void {
     for (let i = 0; i < this.SPEED_LINE_COUNT; i++) {
       const idx = i * 6;
@@ -1137,11 +1046,7 @@ export class ParticleSystem {
     this.speedLineGeometry.attributes.position.needsUpdate = true;
   }
 
-  /**
-   * 毎フレームのパーティクル更新
-   */
   public update(dt: number, playerZ: number, speedRatio: number): void {
-    // 1. 紙片の物理シミュレーション
     const gravity = -20;
     const airResistance = 0.94;
 
@@ -1156,26 +1061,22 @@ export class ParticleSystem {
         continue;
       }
 
-      // 重力 & 空気抵抗（ヒラヒラと舞い落ちる）
       debris.velocity.y += gravity * dt;
       debris.velocity.x *= airResistance;
       debris.velocity.z *= airResistance;
 
       debris.mesh.position.addScaledVector(debris.velocity, dt);
 
-      // 床接触判定
       if (debris.mesh.position.y < 0.05) {
         debris.mesh.position.y = 0.05;
         debris.velocity.y = -debris.velocity.y * 0.2;
         debris.rotSpeed.multiplyScalar(0.7);
       }
 
-      // 回転
       debris.mesh.rotation.x += debris.rotSpeed.x * dt;
       debris.mesh.rotation.y += debris.rotSpeed.y * dt;
       debris.mesh.rotation.z += debris.rotSpeed.z * dt;
 
-      // 寿命終盤でフェードスケール
       const progress = debris.life / debris.maxLife;
       if (progress > 0.7) {
         const scale = 1 - (progress - 0.7) / 0.3;
@@ -1183,7 +1084,6 @@ export class ParticleSystem {
       }
     }
 
-    // 2. 火花・煙 Points 更新
     let activeSparkCount = 0;
     for (let i = this.sparkParticles.length - 1; i >= 0; i--) {
       const sp = this.sparkParticles[i];
@@ -1216,7 +1116,7 @@ export class ParticleSystem {
       activeSparkCount++;
     }
 
-    // 残りのスロットをゼロクリア
+    // 未使用スロットを画面外へ退避して描画を無効化する
     for (let i = activeSparkCount; i < this.MAX_SPARKS; i++) {
       const pIdx = i * 3;
       this.sparkPositions[pIdx] = 0;
@@ -1229,7 +1129,6 @@ export class ParticleSystem {
     this.sparkGeometry.attributes.color.needsUpdate = true;
     this.sparkGeometry.attributes.size.needsUpdate = true;
 
-    // 3. スピードライン更新（ハイスピード時に強調）
     const lineMat = this.speedLines.material as THREE.LineBasicMaterial;
     if (speedRatio > 1.2) {
       const lineAlpha = Math.min(0.85, (speedRatio - 1.2) * 1.5);
@@ -1240,12 +1139,10 @@ export class ParticleSystem {
         let z1 = this.speedLinePositions[idx + 2];
         let z2 = this.speedLinePositions[idx + 5];
 
-        // プレイヤーに迫る
         const moveZ = 60 * dt * speedRatio;
         z1 += moveZ;
         z2 += moveZ;
 
-        // プレイヤー背後に抜けたら前方にリスポーン
         if (z2 > playerZ + 5) {
           const newZ = playerZ - 40 - Math.random() * 50;
           const len = 6 + Math.random() * 12;
@@ -1265,23 +1162,18 @@ export class ParticleSystem {
       lineMat.opacity = 0;
     }
 
-    // 4. 崩壊パーツの物理更新（重力、バウンド、床での転がり、フェードアウト）
     for (let i = this.crumblePieces.length - 1; i >= 0; i--) {
       const p = this.crumblePieces[i];
       p.life += dt;
 
-      // 重力加速度
       p.velocity.y -= 26 * dt;
 
-      // 移動
       p.mesh.position.addScaledVector(p.velocity, dt);
 
-      // 回転
       p.mesh.rotation.x += p.rotSpeed.x * dt;
       p.mesh.rotation.y += p.rotSpeed.y * dt;
       p.mesh.rotation.z += p.rotSpeed.z * dt;
 
-      // 床とのバウンド＆摩擦
       if (p.mesh.position.y <= p.groundY) {
         p.mesh.position.y = p.groundY;
         if (p.velocity.y < -1.8 && p.bounces < 2) {
@@ -1296,7 +1188,6 @@ export class ParticleSystem {
         }
       }
 
-      // 寿命終盤のスムーズ縮小
       if (p.life >= p.maxLife - 0.35) {
         const fade = Math.max(0, (p.maxLife - p.life) / 0.35);
         p.mesh.scale.set(fade, fade, fade);
@@ -1309,17 +1200,14 @@ export class ParticleSystem {
       }
     }
 
-    // 5. コイン獲得ブラーリングの拡散＆フェードアウト
     for (let i = this.blurRings.length - 1; i >= 0; i--) {
       const ring = this.blurRings[i];
       ring.life += dt;
       const progress = Math.min(1, ring.life / ring.maxLife);
 
-      // スケールをなめらかに拡大
       const currentScale = ring.startScale + (ring.endScale - ring.startScale) * Math.pow(progress, 0.7);
       ring.mesh.scale.set(currentScale, currentScale, currentScale);
 
-      // アルファフェードアウト
       const mat = ring.mesh.material as THREE.MeshBasicMaterial;
       mat.opacity = Math.max(0, 0.9 * (1 - progress));
 
@@ -1330,7 +1218,6 @@ export class ParticleSystem {
       }
     }
 
-    // 6. 動的爆発ポイントライトの減衰
     if (this.flash) {
       this.flash.life += dt;
       const fade = Math.max(0, 1 - this.flash.life / this.flash.maxLife);
@@ -1341,7 +1228,6 @@ export class ParticleSystem {
       }
     }
 
-    // 7. 3D爆発ファイアボール（プラズマ爆炎球体）の膨張＆フェードアウト
     for (let i = this.explosionFireballs.length - 1; i >= 0; i--) {
       const fb = this.explosionFireballs[i];
       fb.life += dt;
@@ -1360,7 +1246,6 @@ export class ParticleSystem {
       }
     }
 
-    // 8. 爆発衝撃波リングの拡散＆フェードアウト
     for (let i = this.explosionShockwaves.length - 1; i >= 0; i--) {
       const sw = this.explosionShockwaves[i];
       sw.life += dt;
@@ -1379,13 +1264,12 @@ export class ParticleSystem {
       }
     }
 
-    // 9. 爆発噴煙クラウドの浮上・拡散・フェード
     for (let i = this.explosionSmokePuffs.length - 1; i >= 0; i--) {
       const sp = this.explosionSmokePuffs[i];
       sp.life += dt;
       sp.velocity.x *= 0.94;
       sp.velocity.z *= 0.94;
-      sp.velocity.y += 0.8 * dt; // 上昇気流
+      sp.velocity.y += 0.8 * dt;
       sp.mesh.position.addScaledVector(sp.velocity, dt);
 
       if (this.camera) {
@@ -1407,7 +1291,6 @@ export class ParticleSystem {
       }
     }
 
-    // 10. 床焦げ跡（炭化痕）の更新＆長時間フェード
     for (let i = this.explosionScorchMarks.length - 1; i >= 0; i--) {
       const sc = this.explosionScorchMarks[i];
       sc.life += dt;

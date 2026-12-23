@@ -6,17 +6,11 @@ import { PrizeBreakdownEntry } from './results_pile';
 export class ArcadeHUD {
   private container: HTMLDivElement;
 
-  // Corner HUD elements
   private scoreEl!: HTMLDivElement;
   private timerEl!: HTMLDivElement;
   private ammoEl!: HTMLDivElement;
-
-  // New arcade elements: Combo & Explosive Gauge
   private comboEl!: HTMLDivElement;
-
   private crosshairEl!: HTMLDivElement;
-
-  // Results elements
   private resultsOverlay!: HTMLDivElement;
 
   // 毎フレーム更新する要素(getElementById を毎回引かないよう生成時に保持)
@@ -27,7 +21,6 @@ export class ArcadeHUD {
   private comboValEl!: HTMLElement;
   private comboRateEl!: HTMLElement;
 
-  // Bottom Center Consolidated Container (Combo + Multiplier)
   private bottomCenterEl!: HTMLDivElement;
 
   constructor() {
@@ -39,20 +32,16 @@ export class ArcadeHUD {
   }
 
   private createElements() {
-    // 1. Containerless Corner HUD
-    // Top-Left: 重さ & 最高重量（統合表示）
     this.scoreEl = document.createElement('div');
     this.scoreEl.className = 'hud-text hud-tl';
     this.scoreEl.innerHTML = `
       <div class="hud-score-main">重さ <span class="num" id="hud-score-val">00000</span>g</div>
     `;
 
-    // Top-Right: 時間
     this.timerEl = document.createElement('div');
     this.timerEl.className = 'hud-text hud-tr';
     this.timerEl.innerHTML = `時間 <span class="num" id="hud-time-val">30.0</span>`;
 
-    // Bottom-Right: 爆発弾
     this.ammoEl = document.createElement('div');
     this.ammoEl.className = 'hud-text hud-br';
     this.ammoEl.innerHTML = `
@@ -67,7 +56,6 @@ export class ArcadeHUD {
     this.container.appendChild(this.timerEl);
     this.container.appendChild(this.ammoEl);
 
-    // 2. Bottom-Center Consolidated HUD (Combo + Multiplier)
     this.bottomCenterEl = document.createElement('div');
     this.bottomCenterEl.className = 'bottom-center-hud';
 
@@ -83,7 +71,6 @@ export class ArcadeHUD {
     this.bottomCenterEl.appendChild(this.comboEl);
     this.container.appendChild(this.bottomCenterEl);
 
-    // 3. Arcade Precision Crosshair
     this.crosshairEl = document.createElement('div');
     this.crosshairEl.className = 'crosshair';
     this.crosshairEl.innerHTML = `
@@ -94,7 +81,6 @@ export class ArcadeHUD {
     `;
     this.container.appendChild(this.crosshairEl);
 
-    // 4. Results Screen Overlay
     this.resultsOverlay = document.createElement('div');
     this.resultsOverlay.className = 'results-overlay';
     this.resultsOverlay.style.display = 'none';
@@ -109,7 +95,6 @@ export class ArcadeHUD {
     this.comboRateEl = byId('hud-combo-rate');
   }
 
-  // Update Crosshair on Screen
   public updateCrosshair(normX: number, normY: number, visible: boolean, isLocked = false) {
     if (!visible) {
       setDisplay(this.crosshairEl, 'none');
@@ -122,10 +107,8 @@ export class ArcadeHUD {
     this.crosshairEl.classList.toggle('locked', isLocked);
   }
 
-  // Update In-Game HUD elements
   private lastAmmoText: string = '';
 
-  /** 通常弾の残数。0のときは再装填中の表示にする */
   public updateAmmo(ammo: number, max: number, reloading: boolean) {
     const text = reloading ? '装填中' : '●'.repeat(ammo) + '○'.repeat(Math.max(0, max - ammo));
     if (text === this.lastAmmoText) return;
@@ -145,11 +128,9 @@ export class ArcadeHUD {
     setText(this.timeValEl, Math.max(0, timeLeft).toFixed(1));
     this.timerEl.classList.toggle('danger-blink', timeLeft <= 5.0);
 
-    // Bomb gauge
     const pct = Math.min(100, Math.max(0, bombCooldownRatio * 100));
     setWidth(this.bombFillEl, `${pct}%`);
 
-    // Combo display
     if (combo >= 2) {
       setDisplay(this.comboEl, 'flex');
       setText(this.comboValEl, String(combo));
@@ -162,7 +143,6 @@ export class ArcadeHUD {
 
   }
 
-  // Show / Hide HUD elements based on game state
   public setMode(mode: 'title' | 'playing' | 'results') {
     this.resultsOverlay.style.display = mode === 'results' ? 'flex' : 'none';
 
@@ -189,8 +169,6 @@ export class ArcadeHUD {
     }
   }
 
-
-  // Render Game Results Screen
   public renderResults(
     finalScore: number,
     totalDefeatedCount: number,

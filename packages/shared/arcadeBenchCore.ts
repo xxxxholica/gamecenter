@@ -1,5 +1,4 @@
-// ベンチマーク計測の、ブラウザに依存しない部分(統計とスパイク原因の推定)。
-// 計測そのもの(rAF・WebGL のフック、オーバーレイ)は arcadeBench.ts。
+// ベンチマーク計測のブラウザ非依存ロジック(統計・スパイク原因推定)。ブラウザ側フックは arcadeBench.ts
 
 export const BENCH_STORAGE_KEY = 'gamecenter_bench';
 
@@ -30,7 +29,6 @@ export function isBenchEnabled(): boolean {
 export interface BenchTarget {
   /** 結果のキー(ゲーム内で一意。ファイル名にもなるので英数字と - _ だけ) */
   id: string;
-  /** 人が読む名前 */
   label: string;
   /** 開くときに URL へ足すパラメータ。ゲームはこれを benchParam() で読んで、その場面から始める */
   params: Record<string, string>;

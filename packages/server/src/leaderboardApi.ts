@@ -9,8 +9,8 @@ import { MAX_REPLAY_CHUNK_BYTES, type ReplayStore } from './replayStore.ts';
 import type { ReplayTickets } from './replayTickets.ts';
 import { log } from './log.ts';
 
-/** 本文の上限。ゴースト(数千サンプル)を含む登録が通る大きさ */
 const MAX_BATCH_EVENTS = 50;
+/** 本文の上限。ゴースト(数千サンプル)を含む登録が通る大きさ */
 export const MAX_BODY_BYTES = 512 * 1024;
 /** アナリティクス1回分の本文の上限(ゴーストのような大きな本文はない。メモリを巨大な本文で膨らませない) */
 export const MAX_ANALYTICS_BODY_BYTES = 128 * 1024;
@@ -22,14 +22,10 @@ const analyticsRate = new RateWindow(num('ANALYTICS_POSTS_PER_MIN', 1200), 60_00
 const ticketRate = new RateWindow(num('LEADERBOARD_TICKETS_PER_MIN', 240), 60_000);
 // 操作の記録(リプレイ)の小分け。1台が10秒ごとに1回(+長いものは分割)なので、会場の共有NATでも足りる枠
 const replayRate = new RateWindow(num('REPLAY_POSTS_PER_MIN', 600), 60_000);
-// リプレイの読み込み(管理画面で再生するたびに1回)
 const replayViewRate = new RateWindow(num('REPLAY_VIEWS_PER_MIN', 60), 60_000);
 setInterval(() => { postRate.sweep(); analyticsRate.sweep(); ticketRate.sweep(); replayRate.sweep(); replayViewRate.sweep(); }, 30_000).unref();
 
-/**
- * スコア申告にプレイチケットを必須にするか。既定は必須('enforce')。
- * 'off' はテスト・開発用(チケットなしでも受け付け、経過時間の検証もしない)。
- */
+/** スコア申告のプレイチケット検証(既定 enforce。テスト・開発時のみ off で検証を省略) */
 const TICKET_MODE = process.env.LEADERBOARD_TICKET_MODE === 'off' ? 'off' : 'enforce';
 /** テスト用: 経過時間に足すms(最短プレイ時間などを待たずに確かめるため)。本番では設定しない */
 const ELAPSED_BONUS_MS = Number(process.env.LEADERBOARD_ELAPSED_BONUS_MS) || 0;
@@ -37,19 +33,17 @@ const tickets = new RunTickets(process.env.LEADERBOARD_TICKET_SECRET);
 setInterval(() => tickets.sweep(), 10 * 60_000).unref();
 
 /**
- * Origin が 'null'(sandbox 付き iframe・一部のプライベートブラウズ)の POST を通してよいか。
- * 他のサイトの sandbox 付き iframe も 'null' になるので、ブラウザが付ける Sec-Fetch-Site が same-origin のときだけ通す。
- * (このヘッダーを持たない古いブラウザは従来どおり通す。偽装できるのは、そもそも Origin を付けないブラウザ以外のクライアントだけ)
+ * Origin: 'null'(sandbox iframe や一部プライベートブラウズ)は他サイト由来と区別するため Sec-Fetch-Site=same-origin のみ通す。
+ * 非対応ブラウザは従来どおり通す(ヘッダー偽装可能な非ブラウザは元々 Origin 自体を省略できる)。
  */
 function nullOriginOk(req: http.IncomingMessage): boolean {
   const site = req.headers['sec-fetch-site'];
   return typeof site !== 'string' || site === 'same-origin';
 }
 
-/** POST の共通の入口チェック(Origin・Content-Type)。通れば null、断ったら応答済みで true */
+/** POST の Origin・Content-Type 検証。拒否時は応答済みで true を返す */
 function rejectBadPost(req: http.IncomingMessage, res: http.ServerResponse, originAllowed: (origin: string) => boolean): boolean {
   const origin = req.headers.origin;
-  // Safari の sandboxed iframe / プライベートブラウズでの Origin: 'null' は、same-origin のときだけ許可する
   if (origin === 'null' ? !nullOriginOk(req) : origin && !originAllowed(origin)) {
     send(res, 403, { error: 'forbidden_origin' });
     return true;
@@ -113,16 +107,7 @@ function decodeSegment(p: string): string | null {
   }
 }
 
-/**
- * /api/ 以下を処理する。対象のパスなら true(応答済み)、そうでなければ false を返す。
- *   GET  /api/leaderboards
- *   GET  /api/leaderboard/:slug[/:variant]
- *   POST /api/leaderboard/:slug[/:variant]
- *   POST /api/anon-name/reserve | /release
- *   GET  /api/ghost/:slug/:variant/:id
- * どんな入力でも例外を外に出さない(HTTPサーバーの例外でプロセスが落ち、オンライン対戦まで止まらないように)。
- * POST は ブラウザ(Content-Type: application/json、許可された Origin)からだけ受け付け、他のサイトのページからの勝手な送信を断る。
- */
+/** /api/ 以下のリクエストを処理する(対象外なら false)。同じプロセスのオンライン対戦を落とさないよう例外は必ず内部で捕捉する */
 export function handleLeaderboardRequest(
   req: http.IncomingMessage,
   res: http.ServerResponse,
@@ -188,7 +173,7 @@ function route(
     return ghost ? send(res, 200, { ghost }) : send(res, 404, { error: 'not_found' });
   }
 
-  // プレイチケットの発行: POST /api/ticket/:slug(ゲームを開いたとき・結果を送ったあとに取る。スコア申告で使い切る)
+  // プレイチケット発行(起動時・結果送信後に取得し、スコア申告で使い切る)
   if (method === 'POST' && parts[0] === 'ticket' && parts.length === 2) {
     if (rejectBadPost(req, res, originAllowed)) return;
     if (!store.hasBoard(parts[1])) return send(res, 404, { error: 'unknown_board' });

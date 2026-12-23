@@ -1,6 +1,4 @@
-// グラグラタワー (TOWER STACK)
-// 落ちてくるブロックを物理演算で積み上げ、できるだけ高いタワーを目指すゲーム。
-// 描画: Three.js (透視カメラ・影つきの3D表示) / 物理: cannon-es (Z方向を固定して2Dとして使う)
+// 物理演算は cannon-es の Z 軸を拘束して 2D 挙動として扱う
 import '../../../shared/arcadeReplayBoot';   // 最初に読み込む: 操作の記録・再生の差し替え(ゲームのコードより先に)
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
@@ -38,7 +36,6 @@ import { hasPreviewParam } from '../../../shared/devParams';
 import { startArcadeTutorial, type ArcadeTutorialHandle } from '../../../shared/arcadeTutorial';
 
 installHomeReturn();
-// リザルトで無操作が続いたらタイトルへ戻る
 watchResultAutoReturn(['result-btn-title']);
 
 const SLUG = 'tower-stack'; // 共通ランキングでの名前 (packages/shared/arcadeLeaderboardCore.ts に定義)
@@ -53,7 +50,6 @@ if (isPreview) {
   document.head.appendChild(style);
 }
 
-// 画面左下の共通ボタンガイド (場面ごとに差し替える)
 const guideTitle = () => mountArcadeGuide({ buttons: [{ indices: [0, 1, 2, 3, 9], label: 'スタート' }], showHomeHint: true, backLabel: 'ホームへ戻る' });
 const guidePlay = () => mountArcadeGuide({
   moveLabel: '移動',
@@ -82,24 +78,22 @@ const guideResult = () => mountArcadeGuide({
   showHomeHint: true, backLabel: 'タイトルへ',
 });
 
-// ───────────────────────── 定数 ─────────────────────────
 const VIEW_H = 20; // 画面に映る高さ(m)
 const PLATFORM_HALF_W = 6;
 const MAX_DROPS = 3;
-const KILL_Y = -3.5; // これより下に落ちたブロックは「落下」
+const KILL_Y = -3.5; // これより下に落ちたブロックは落下扱い
 const MOVE_STEP = 0.5;
 const MOVE_LIMIT = 8;
-const ITEM_EVERY = 6; // 何個置くごとにアイテムがもらえるか(以前は3個ごと)
+const ITEM_EVERY = 6;
 const ITEM_MAX = 3;
 const VINE_RANGE = 2.3; // ツタが届く距離 (セル中心どうし。約2マス)
-const VINE_DELAY = 0.3; // 着地してからツタが伸びるまでの秒数
+const VINE_DELAY = 0.3;
 const VINE_COLOR = 0x3fae4a;
-const RESULT_DELAY = 1.6; // ゲームオーバーからリザルトが出るまでの秒数
-const FIRST_FIX_DELAY = 0.8; // 1個目のブロックが着地してから固定されるまでの秒数
+const RESULT_DELAY = 1.6;
+const FIRST_FIX_DELAY = 0.8; // 1個目の着地後に土台として固定するまでの待機秒数
 const HISCORE_KEY = 'tower-stack-hiscore';
-const LEVEL_EVERY = 6; // 何個置くごとにレベル(落下スピード)が上がるか
+const LEVEL_EVERY = 6;
 const MAX_LEVEL = 10;
-/** レベルごとの落下スピード(m/秒)。1 から MAX_LEVEL まで段階的に速くなる */
 function levelSpeed(lv: number): number {
   return 3.0 + (lv - 1) * 0.5;
 }
@@ -122,7 +116,6 @@ const EVENT_INFO: Record<EventKind, { name: string; desc: string; duration: numb
 // 地震 ('quake') は難しすぎるので出さない。戻すときはこの配列に 'quake' を足す
 const EVENT_KINDS: EventKind[] = ['wind', 'meteor', 'speed'];
 
-// ───────────────────────── 描画セットアップ ─────────────────────────
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
@@ -144,10 +137,10 @@ const CAM_FOV = 30;
 const CAM_TAN = Math.tan(THREE.MathUtils.degToRad(CAM_FOV / 2));
 /** いま画面に映している高さ(m)。オンライン対戦ではステージを並べるぶん広くなる */
 let viewH = VIEW_H;
-/** カメラの左右の中心(自分のステージが原点) */
 let camX = 0;
-const CAM_OFFSET_X = 0; // 0 なら正面から。増やすと斜めから見る (3D化直後は 2.5)
-const CAM_OFFSET_Y = 0; // 0 なら正面から。増やすと見下ろす (3D化直後は 3.5)
+// 正面視点(0)からのカメラずらし量（斜め・見下ろし視点調整用）
+const CAM_OFFSET_X = 0;
+const CAM_OFFSET_Y = 0;
 const camera = new THREE.PerspectiveCamera(CAM_FOV, 1, 1, 500);
 let viewHalfW = 10; // Z=0 の面で画面に映る横幅の半分
 
@@ -178,13 +171,12 @@ const rim = new THREE.DirectionalLight(0x9fc4ff, 0.7);
 rim.position.set(10, 4, -12);
 scene.add(rim);
 
-// ブロックの影を受ける奥の壁(透明。影だけ映る)。カメラについてくる
+// 影だけを受ける透明な背景面（カメラに追従）
 const shadowWall = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.ShadowMaterial({ color: 0x000000, opacity: 0.38 }));
 shadowWall.position.z = -1.2;
 shadowWall.receiveShadow = true;
 scene.add(shadowWall);
 
-// ぼんやりした丸のテクスチャ (炎・火花・雲・光に使う)
 function makeSoftTexture(blobs: number): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = c.height = 128;
@@ -207,7 +199,6 @@ function makeSoftTexture(blobs: number): THREE.CanvasTexture {
 const softTex = makeSoftTexture(1);
 const puffTex = makeSoftTexture(7);
 
-// 土台 (木の台 + 上面の板) と支柱
 const platformMesh = new THREE.Group();
 {
   const base = new THREE.Mesh(
@@ -233,7 +224,6 @@ pillar.position.set(0, -41, 0);
 pillar.receiveShadow = true;
 scene.add(pillar);
 
-// 遠くの雲と、高く登ると見えてくる星
 for (let i = 0; i < 26; i++) {
   const cloud = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTex, color: 0xffffff, transparent: true, opacity: 0.5 + Math.random() * 0.3, depthWrite: false }));
   const w = 14 + Math.random() * 16;
@@ -269,7 +259,6 @@ function makeLabel(text: string): THREE.Mesh {
   }
   return new THREE.Mesh(scaleLabelGeo, mat);
 }
-/** 目盛りの文字(5m〜300m)を、土台の左に並べる。ステージごとに1組 */
 function addScaleLabels(parent: THREE.Object3D): void {
   for (let h = 5; h <= 300; h += 5) {
     const label = makeLabel(`${h}m`);
@@ -285,11 +274,9 @@ for (let h = 5; h <= 300; h += 5) {
 }
 addScaleLabels(scene);
 
-// 最高到達: 黒い点線と、目盛りと同じ左側に出す黒いブロック(線の中心に重ねて手前に出す)
 const ownMarker = new BestMarker({ color: '#000000', width: 300, tagX: -6.6 });
 scene.add(ownMarker.group);
 
-// 過去のランキングの高さの基準線(ひとりで遊ぶときだけ。上位3位)
 const rankMarkers: THREE.Object3D[] = [];
 let rankMarkerSeq = 0;
 function makeRankLabel(text: string, color: string, rank: number): THREE.Mesh {
@@ -297,14 +284,13 @@ function makeRankLabel(text: string, color: string, rank: number): THREE.Mesh {
   c.width = 176;
   c.height = 56;
   const g = c.getContext('2d')!;
-  g.fillStyle = color; // 順位の色のブロック
+  g.fillStyle = color;
   g.fillRect(0, 0, 176, 56);
   g.font = '900 34px "Hiragino Kaku Gothic StdN", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", system-ui, sans-serif';
   g.fillStyle = '#fff';
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   g.fillText(text, 112, 30);
-  // ブロックの中の左に、順位の数字を入れたメダル
   g.beginPath();
   g.arc(30, 28, 21, 0, Math.PI * 2);
   g.fillStyle = RANK_MEDALS[rank - 1] ?? '#ffffff';
@@ -324,9 +310,8 @@ function makeRankLabel(text: string, color: string, rank: number): THREE.Mesh {
   m.renderOrder = 10;
   return m;
 }
-const RANK_MEDALS = ['#ffd24a', '#d3dae3', '#e08a4a']; // メダルの色(金・銀・銅)
+const RANK_MEDALS = ['#ffd24a', '#d3dae3', '#e08a4a'];
 const RANK_COLORS = ['#a87400', '#66727f', '#a4531f']; // 金・銀・銅(白文字が読める濃さ)
-// 順位の線に使う点線(白の点線を、線ごとに順位の色で塗る)
 const rankDashTex = (() => {
   const c = document.createElement('canvas');
   c.width = 32;
@@ -375,7 +360,6 @@ function loadRankMarkers(): void {
   });
 }
 
-// 土台の位置の目印: 両端の縦線は常に表示し、土台が画面の下に隠れたら画面下にバーを出す
 const edgeMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55 });
 const edgeLines = [-1, 1].map((side) => {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(0.06, 160), edgeMat);
@@ -400,7 +384,6 @@ baseMarker.position.z = 2;
 baseMarker.visible = false;
 scene.add(baseMarker);
 
-// 落下位置ガイド (操作中のブロックの真下を薄く光らせる)
 const guide = new THREE.Mesh(
   new THREE.PlaneGeometry(1, 80),
   new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.16 }),
@@ -409,7 +392,6 @@ guide.position.z = -0.6;
 guide.visible = false;
 scene.add(guide);
 
-// ───────────────────────── 物理セットアップ ─────────────────────────
 const world = new CANNON.World({ gravity: new CANNON.Vec3(0, -20, 0) });
 (world.solver as CANNON.GSSolver).iterations = 30;
 world.allowSleep = true;
@@ -427,7 +409,6 @@ interface Block {
   body: CANNON.Body;
   group: THREE.Group;
   mat: THREE.MeshStandardMaterial;
-  /** 当たり判定の部品(テトリス型はマスごとの箱) */
   parts: Part[];
   /** PIECES の添字(いん石は -1)。オンライン対戦で相手にタワーの形を送るのに使う */
   piece: number;
@@ -438,7 +419,6 @@ interface Block {
 let blocks: Block[] = [];
 let constraints: CANNON.Constraint[] = [];
 
-// ツタ (見た目)。2つのボディのローカル座標どうしを結ぶ
 interface Vine { a: CANNON.Body; la: Cell; b: CANNON.Body; lb: Cell; mesh: THREE.Mesh }
 let vines: Vine[] = [];
 const vineGeo = new THREE.BoxGeometry(1, 0.13, 0.13);
@@ -535,7 +515,6 @@ function wrapAngle(a: number): number {
   while (a < -Math.PI) a += Math.PI * 2;
   return a;
 }
-/** ブロックの一番高い所のY座標 */
 function topOf(block: Block): number {
   const a = angleOf(block.body);
   const s = Math.sin(a);
@@ -548,7 +527,6 @@ function topOf(block: Block): number {
   return top;
 }
 
-/** ブロックの左右の端のX座標 (落下位置ガイド用) */
 function xRangeOf(block: Block): [number, number] {
   const a = angleOf(block.body);
   const s = Math.sin(a);
@@ -564,7 +542,6 @@ function xRangeOf(block: Block): [number, number] {
   return [lo, hi];
 }
 
-// ───────────────────────── 爆発エフェクト ─────────────────────────
 type ParticleKind = 'fire' | 'smoke' | 'spark' | 'debris' | 'ring';
 interface Particle {
   kind: ParticleKind;
@@ -613,14 +590,11 @@ function addSprite(kind: ParticleKind, x: number, y: number, z: number, map: THR
   return { obj, mat };
 }
 
-/** (x, y) に爆発を出す。color は飛び散る破片の色、power は大きさ */
 function explode(x: number, y: number, color: number, power = 1): void {
-  // 光
   const light = flashLights[flashIndex++ % flashLights.length];
   light.position.set(x, y, 3);
   light.intensity = 260 * power;
 
-  // 衝撃波のリング
   {
     const mat = new THREE.MeshBasicMaterial({ color: 0xffe2b0, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false });
     const obj = new THREE.Mesh(ringGeo, mat);
@@ -628,13 +602,11 @@ function explode(x: number, y: number, color: number, power = 1): void {
     scene.add(obj);
     particles.push({ kind: 'ring', obj, mat, vel: new THREE.Vector3(), spin: null, gravity: 0, drag: 0, delay: 0, life: 0.4, max: 0.4, s0: 0.3 * power, s1: 7 * power });
   }
-  // 火の玉 (白→黄→橙→暗い赤 と色が変わりながらふくらむ)
   for (let i = 0, n = Math.round(12 * power); i < n; i++) {
     const { obj, mat } = addSprite('fire', x + rnd(-0.5, 0.5) * power, y + rnd(-0.5, 0.5) * power, rnd(-0.3, 0.9), softTex, 0xffffff, true);
     const life = rnd(0.45, 0.9);
     particles.push({ kind: 'fire', obj, mat, vel: randomDir().multiplyScalar(rnd(1, 4.5) * power), spin: null, gravity: -1.5, drag: 3, delay: rnd(0, 0.06), life, max: life, s0: rnd(0.8, 1.4) * power, s1: rnd(2.6, 4) * power });
   }
-  // 煙 (少し遅れて出て、ふくらみながら昇っていく)
   for (let i = 0, n = Math.round(8 * power); i < n; i++) {
     const grey = rnd(0.1, 0.32);
     const { obj, mat } = addSprite('smoke', x + rnd(-0.7, 0.7) * power, y + rnd(-0.5, 0.7) * power, rnd(-0.4, 0.8), puffTex, new THREE.Color(grey, grey * 0.95, grey * 0.9).getHex(), false);
@@ -643,14 +615,12 @@ function explode(x: number, y: number, color: number, power = 1): void {
     vel.y += 1.4;
     particles.push({ kind: 'smoke', obj, mat, vel, spin: null, gravity: -1.3, drag: 1.2, delay: rnd(0.06, 0.28), life, max: life, s0: rnd(1, 1.6) * power, s1: rnd(4, 5.5) * power });
   }
-  // 火花
   for (let i = 0, n = Math.round(18 * power); i < n; i++) {
     const { obj, mat } = addSprite('spark', x, y, 0.4, softTex, Math.random() < 0.5 ? 0xffe9a0 : 0xff9a3c, true);
     const life = rnd(0.5, 1.1);
     const s = rnd(0.16, 0.34);
     particles.push({ kind: 'spark', obj, mat, vel: randomDir().multiplyScalar(rnd(8, 20) * Math.sqrt(power)), spin: null, gravity: 14, drag: 0.9, delay: 0, life, max: life, s0: s, s1: s * 0.3 });
   }
-  // 破片 (ブロックの色のかけらが回りながら飛ぶ)
   for (let i = 0, n = Math.round(7 * power); i < n; i++) {
     const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.5 });
     const obj = new THREE.Mesh(debrisGeo, mat);
@@ -682,7 +652,7 @@ function updateParticles(dt: number): void {
       pt.mat.dispose();
       return false;
     }
-    const t = 1 - pt.life / pt.max; // 0 → 1
+    const t = 1 - pt.life / pt.max;
     pt.vel.multiplyScalar(Math.exp(-pt.drag * dt));
     pt.vel.y -= pt.gravity * dt;
     pt.obj.position.addScaledVector(pt.vel, dt);
@@ -729,7 +699,6 @@ function clearParticles(): void {
   for (const l of flashLights) l.intensity = 0;
 }
 
-/** ゲームオーバー: 画面上のブロックを全部、爆発とともに弾き飛ばす */
 function blowUpAll(): void {
   for (const c of constraints) world.removeConstraint(c);
   constraints = [];
@@ -741,7 +710,6 @@ function blowUpAll(): void {
   for (const blk of blocks) {
     const b = blk.body;
     if (b.type !== CANNON.Body.DYNAMIC) {
-      // セメントなどで固まっていたブロックも動けるように戻す
       b.type = CANNON.Body.DYNAMIC;
       b.mass = 1;
       b.updateMassProperties();
@@ -764,9 +732,7 @@ function blowUpAll(): void {
   boom(0.6);
 }
 
-// ───────────────────────── 効果音 (Web Audio API) ─────────────────────────
 let audio: AudioContext | null = null;
-/** BGM。ブラウザは最初の操作のあとでないと音を出せないので、unlock は操作のたびに呼ぶ */
 const bgm = new Bgm(() => {
   try {
     audio ??= new AudioContext();
@@ -796,7 +762,6 @@ function beep(freq: number, dur: number, type: OscillatorType = 'square', vol = 
   }
 }
 
-/** 爆発音 (ノイズ + 低音) */
 function boom(dur = 0.35): void {
   if (demoActive) return;
   try {
@@ -821,7 +786,6 @@ function boom(dur = 0.35): void {
   beep(90, dur, 'sine', 0.2, -50);
 }
 
-// ───────────────────────── 入力 ─────────────────────────
 interface Input {
   left: boolean; right: boolean; up: boolean; down: boolean; rotate: boolean; item: boolean; confirm: boolean; cancel: boolean;
   /** メニューの選択移動用: アケコン(十字キー・スティック)だけの傾き。キーボードは keydown から MenuNav に直接積むので、ここに混ぜると二重に動く */
@@ -873,7 +837,6 @@ function readInput(): Input {
     inp.padNavX = padLeft ? -1 : padRight ? 1 : 0;
     inp.padNavY = padUp ? -1 : padDown ? 1 : 0;
     const pressed = (i: number) => !!b[i] && !prevPadButtons[i];
-    // ボタン0/2/4/6 = 回転、1/3/5/7 = アイテム
     inp.rotate ||= pressed(0) || pressed(2) || pressed(4) || pressed(6) || pressed(12);
     inp.item ||= pressed(1) || pressed(3) || pressed(5) || pressed(7);
     inp.confirm ||= pressed(0) || pressed(9);
@@ -884,19 +847,18 @@ function readInput(): Input {
   return inp;
 }
 
-// ───────────────────────── ゲーム状態 ─────────────────────────
 type State = 'title' | 'menu' | 'playing' | 'gameover';
 let state: State = 'title';
 let stateTime = 0;
 
-let current: Block | null = null; // 操作中のブロック
+let current: Block | null = null;
 let currentReleased = false; // collide イベントで立つ
 let targetX = 0;
 let targetAngle = 0;
 let fastDrop = false;
 let spawnTimer = 0;
-let nextIndex = 0; // 次のピース (PIECES の添字)
-let nextIndex2 = 0; // 次の次のピース
+let nextIndex = 0;
+let nextIndex2 = 0;
 let moveRepeat = 0;
 let moveDir = 0;
 
@@ -916,7 +878,6 @@ let pendingVine: { block: Block; timer: number } | null = null;
 let firstBlock: { block: Block; timer: number } | null = null; // 1個目は着地後に自動で固定する
 
 let eventTimer = 30;
-/** ランキング挑戦のスタート前のカウントダウン(秒)と、そのあとに GO! を出す残り時間 */
 const SOLO_COUNTDOWN = 3;
 let soloCountdown = 0;
 let soloGo = 0;
@@ -927,8 +888,8 @@ let tutorialActionDone = false;
 let tutorialActionDelay = 0;
 let tutorialHandle: ArcadeTutorialHandle | null = null;
 let activeEvent: EventKind | null = null;
-const EVENT_WARN_TIME = 10; // 予兆(縁が赤く点滅して、ラベルが残り秒数を数える時間)
-const WARN_BEEP_AT = [0, 7, 8, 9]; // 予兆の警告音を鳴らす、予兆開始からの経過秒(最初と、残り3・2・1秒)
+const EVENT_WARN_TIME = 10;
+const WARN_BEEP_AT = [0, 7, 8, 9]; // 予兆の警告音を鳴らす経過秒(開始時と残り3・2・1秒)
 let pendingEvent: { kind: EventKind; t: number; beeps: number } | null = null;
 let activeTime = 0;
 let windDir = 1;
@@ -951,7 +912,6 @@ function fallSpeed(): number {
 function score(): number {
   return Math.floor(bestHeight * 100);
 }
-// 物理ステップごとの処理: 操作中ブロックの制御と風
 world.addEventListener('preStep', () => {
   if (current && !currentReleased) {
     const b = current.body;
@@ -1012,7 +972,6 @@ function onLanded(block: Block): void {
   if (placed === 1) firstBlock = { block, timer: FIRST_FIX_DELAY };
   beep(180, 0.08, 'triangle', 0.12, -60);
   if (glueArmed) {
-    // 少し落ち着いてからツタを伸ばす
     pendingVine = { block, timer: VINE_DELAY };
     glueArmed = false;
   }
@@ -1026,7 +985,6 @@ function onLanded(block: Block): void {
   renderItems(); // 次のアイテムまでの残りも更新する
 }
 
-/** ツタ: 周り約2マス以内のブロック(と土台)にツタをからめて固定する */
 function growVines(src: Block): void {
   const bind = (other: CANNON.Body, pairs: { la: Cell; lb: Cell; d: number }[]) => {
     if (pairs.length === 0) return;
@@ -1062,7 +1020,6 @@ function growVines(src: Block): void {
   beep(520, 0.15, 'sine', 0.1, 300);
 }
 
-/** ブロックを動かない土台の一部にする */
 function freezeBlock(blk: Block, tint: number): void {
   blk.cemented = true;
   blk.body.type = CANNON.Body.STATIC;
@@ -1079,7 +1036,7 @@ function freezeBlock(blk: Block, tint: number): void {
 function useItem(): void {
   const kind = items[0];
   if (!kind) return;
-  if (kind === 'glue' && glueArmed) return; // すでに準備中
+  if (kind === 'glue' && glueArmed) return;
   items.shift();
   itemsUsedByKind[kind] = (itemsUsedByKind[kind] ?? 0) + 1;
   benchMark(`item ${kind}`);
@@ -1102,12 +1059,10 @@ function useItem(): void {
   renderItems();
 }
 
-// ───────────────────────── 邪魔イベント ─────────────────────────
 function wakeAll(): void {
   for (const blk of blocks) blk.body.wakeUp();
 }
 
-/** 画面の縁の赤い光・ラベル・流れる線(イベントが来ていることを、文章ではなく見た目で知らせる) */
 const elEdge = document.getElementById('edge-alert')!;
 const elEventLabel = document.getElementById('event-label')!;
 const elEventFx = document.getElementById('event-fx')!;
@@ -1139,7 +1094,6 @@ function setEventLook(mode: '' | 'warn' | 'active', kind?: EventKind): void {
   }
 }
 
-/** イベントを予告する。EVENT_WARN_TIME 秒後に本番が始まる */
 function startEvent(kind: EventKind): void {
   if (pendingEvent) return;
   pendingEvent = { kind, t: EVENT_WARN_TIME, beeps: 0 };
@@ -1179,7 +1133,6 @@ function spawnMeteor(): void {
   const body = new CANNON.Body({ mass: 0.6 });
   body.addShape(new CANNON.Sphere(0.45));
   lock2D(body);
-  // 画面の上の外から、土台の上あたりをめがけて降ってくる
   const x = (Math.random() - 0.5) * 2 * (PLATFORM_HALF_W - 1);
   body.position.set(x + (Math.random() - 0.5) * 4, camY + viewH / 2 + 2, 0);
   body.velocity.set((x - body.position.x) * 0.6, -9 - Math.random() * 3, 0);
@@ -1210,7 +1163,6 @@ function keepProgramsAlive(): void {
   hide(new THREE.Mesh(debrisGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5 })));
   hide(new THREE.Mesh(new THREE.IcosahedronGeometry(0.47, 1), new THREE.MeshStandardMaterial({ color: 0x3a2d2d, emissive: 0xff5a1f, emissiveIntensity: 0.9, roughness: 1, flatShading: true })));
   hide(new THREE.Sprite(new THREE.SpriteMaterial({ map: softTex, color: 0xff7a2a, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false })));
-  // 火の玉・火花(加算)と、煙(通常の合成)のスプライト
   hide(addSprite('fire', 0, -1000, 0, softTex, 0xffffff, true).obj);
   hide(addSprite('smoke', 0, -1000, 0, puffTex, 0x222222, false).obj);
   renderer.compile(scene, camera);
@@ -1220,7 +1172,6 @@ function keepProgramsAlive(): void {
 function updateEvents(dt: number): void {
   if (pendingEvent) {
     pendingEvent.t -= dt;
-    // 警告音を0.5秒ごとに3回
     const elapsed = EVENT_WARN_TIME - pendingEvent.t;
     while (pendingEvent.beeps < WARN_BEEP_AT.length && WARN_BEEP_AT[pendingEvent.beeps] <= elapsed) {
       beep(880, pendingEvent.beeps === 0 ? 0.5 : 0.25, 'sawtooth', 0.07, -320);
@@ -1228,7 +1179,7 @@ function updateEvents(dt: number): void {
     }
     const timeEl = document.getElementById('ev-time');
     if (timeEl) timeEl.textContent = `${Math.max(0, pendingEvent.t).toFixed(1)}秒`;
-    elEdge.classList.toggle('urgent', pendingEvent.t <= 3); // 残り3秒からは点滅を速くする
+    elEdge.classList.toggle('urgent', pendingEvent.t <= 3);
     if (pendingEvent.t <= 0) {
       const { kind } = pendingEvent;
       pendingEvent = null;
@@ -1260,13 +1211,11 @@ function updateEvents(dt: number): void {
   }
   eventTimer -= dt;
   if (eventTimer <= 0) {
-    // 予告なしで始まる
     startEvent(EVENT_KINDS[Math.floor(Math.random() * EVENT_KINDS.length)]);
     eventTimer = Math.max(16, 26 - bestHeight * 0.15);
   }
 }
 
-// ───────────────────────── HUD ─────────────────────────
 const $ = (id: string) => document.getElementById(id)!;
 const elDrops = $('drops');
 const elNext = $('next');
@@ -1279,13 +1228,11 @@ const elResult = $('result-modal');
 const elResultScore = $('result-score');
 const elResultRecord = $('result-record');
 
-/** 通知の種類(色とアイコンで見分ける) */
 type BannerKind = 'info' | 'get' | 'use' | 'event';
-/** 通知は1か所に、1つずつ順番に出す。出ている間に次が来たら、そのぶん待つ */
 interface BannerItem { title: string; sub: string; kind: BannerKind; time: number; icon: string }
 const bannerQueue: BannerItem[] = [];
 const BANNER_QUEUE_MAX = 4; // 待たせる数の上限。超えたら古い順に捨てる(遅れて古い知らせが出ないように)
-const BANNER_TIME_SCALE = 2; // 各通知の表示時間にかける倍率
+const BANNER_TIME_SCALE = 2;
 const BANNER_GAP = 0.12; // 次の通知までの間(秒)。切り替わりが分かるようにする
 let bannerNow: { el: HTMLElement; t: number } | null = null;
 let bannerGap = 0;
@@ -1316,7 +1263,6 @@ function renderBanner(b: BannerItem): void {
   bannerNow = { el, t: b.time };
 }
 
-/** 通知を出す。何か出ている最中なら、順番待ちに入れる */
 function showBanner(title: string, sub: string, kind: BannerKind, time: number, icon: string): void {
   bannerQueue.push({ title, sub, kind, time: time * BANNER_TIME_SCALE, icon });
   while (bannerQueue.length > BANNER_QUEUE_MAX) bannerQueue.shift();
@@ -1329,7 +1275,6 @@ function clearBanner(): void {
   bannerGap = 0;
 }
 
-/** 通知の進行(毎フレーム) */
 function updateBanner(dt: number): void {
   if (bannerNow) {
     bannerNow.t -= dt;
@@ -1346,7 +1291,6 @@ function updateBanner(dt: number): void {
   if (next) renderBanner(next);
 }
 
-/** 特殊ブロックの 次 用イラスト(96×46 の SVG) */
 function nextIllustration(id: string, c: string): string {
   const dark = 'rgba(0,0,0,0.28)';
   const body: Record<string, string> = {
@@ -1360,12 +1304,10 @@ function nextIllustration(id: string, c: string): string {
   return `<svg viewBox="0 0 96 46" xmlns="http://www.w3.org/2000/svg">${body[id] ?? ''}</svg>`;
 }
 
-/** 次のピースを枠に描く。innerW/innerH は枠の中身の大きさ(px) */
 function fillNextBox(box: HTMLElement, index: number, innerW: number, innerH: number): void {
   box.innerHTML = '';
   const def = PIECES[index];
   if (!def.tetromino) {
-    // テトリス型でないピースはイラストで出す
     box.style.gridTemplateColumns = '100%';
     box.style.gridTemplateRows = '100%';
     box.innerHTML = nextIllustration(def.id, `#${def.color.toString(16).padStart(6, '0')}`);
@@ -1391,7 +1333,6 @@ function fillNextBox(box: HTMLElement, index: number, innerW: number, innerH: nu
   }
 }
 
-/** 次と、その次(矢印の先)を container に出す */
 function renderNextInto(container: HTMLElement, first: number, second: number): void {
   container.innerHTML = '';
   const big = document.createElement('div');
@@ -1409,14 +1350,12 @@ function renderNext(): void {
   renderNextInto(elNext, nextIndex, nextIndex2);
 }
 
-/** アイテムのアイコン(32×32 の SVG) */
 const ITEM_ICON: Record<ItemKind, string> = {
   glue: '<path d="M6 26 C10 14 14 22 18 12 S24 10 27 5" stroke="#1f6b2a" stroke-width="3.5" fill="none" stroke-linecap="round"/><ellipse cx="11" cy="17" rx="4" ry="2.4" transform="rotate(-35 11 17)" fill="#2e9b3e"/><ellipse cx="22" cy="12" rx="4" ry="2.4" transform="rotate(35 22 12)" fill="#2e9b3e"/>',
   cement: '<path d="M7 11 H25 L23 27 H9 Z" fill="#6c7580"/><rect x="5" y="7" width="22" height="6" rx="2" fill="#8a949f"/><path d="M11 17 H21 M11 22 H21" stroke="#c9d0d8" stroke-width="2"/>',
   heal: '<path d="M16 28 C4 19 4 8 11 7 C14 7 16 10 16 10 C16 10 18 7 21 7 C28 8 28 19 16 28 Z" fill="#d6304f"/><path d="M9 11 C10 9 12 9 13 10" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" opacity="0.7"/>',
 };
 
-/** アイテム1枠。kind が無ければ未獲得(バリアの形の点線)。remain があれば、その中に残り個数を重ねる */
 function makeItemSlot(kind: ItemKind | undefined, ready: boolean, remain?: string): HTMLElement {
   const d = document.createElement('div');
   if (kind) {
@@ -1425,7 +1364,6 @@ function makeItemSlot(kind: ItemKind | undefined, ready: boolean, remain?: strin
     d.innerHTML = `<svg viewBox="0 0 32 32">${ITEM_ICON[kind]}</svg>`;
   } else {
     d.className = 'item slot';
-    // 未獲得のスロットは、バリアの形の点線で出す
     d.innerHTML = `<svg viewBox="0 0 32 32"><path d="M16 3 L27 7 V16 C27 22 22 27 16 30 C10 27 5 22 5 16 V7 Z" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="3 3" stroke-linejoin="round"/></svg>${remain ? `<span>${remain}</span>` : ''}`;
   }
   return d;
@@ -1435,9 +1373,7 @@ function renderItems(): void {
   elItems.innerHTML = '';
   for (let i = 0; i < ITEM_MAX; i++) {
     const kind = items[i];
-    // 最初の空きスロットに、次のアイテムまでの残り個数を重ねる
     const remain = !kind && i === items.length ? `あと<br>${ITEM_EVERY - (placed % ITEM_EVERY)}個` : undefined;
-    // スロットの下に、アイテム名を添える
     const cell = document.createElement('div');
     cell.className = 'icell';
     const name = document.createElement('div');
@@ -1447,10 +1383,8 @@ function renderItems(): void {
     cell.append(makeItemSlot(kind, i === 0, remain), name);
     elItems.append(cell);
   }
-  // 使えるアイテムがあれば、右下寄りに「(ボタン) ○○を使用」を出す
   const hint = $('item-hint');
   if (items[0]) {
-    // (ボタン) ○○を使用
     hint.innerHTML = `${buttonIconHtml([1, 3], 'Space')}<span class="ih-icon ${items[0]}"><svg viewBox="0 0 32 32">${ITEM_ICON[items[0]]}</svg></span><small>${ITEM_INFO[items[0]].desc}</small>`;
   }
   hint.classList.toggle('show', !!items[0]);
@@ -1463,12 +1397,10 @@ function renderHud(): void {
   setDisplay(elHud, state === 'title' || state === 'menu' || inTutorial ? 'none' : 'block');
   renderMatchHud();
 
-  // 残機: 左から MAX_DROPS 個。落とした数だけ右から消える
   const marks = elDrops.children;
   for (let i = 0; i < marks.length; i++) marks[i].classList.toggle('lost', i >= MAX_DROPS - drops);
 }
 
-// ───────────────────────── タイトル (全ゲーム共通の画面) ─────────────────────────
 const titleScreen = new ArcadeTitleScreen({
   slug: 'tower-stack',
   accentColor: ACCENT,
@@ -1477,8 +1409,6 @@ const titleScreen = new ArcadeTitleScreen({
   onStart: () => void onStartPressed(),
 });
 
-/** タイトルの背景に置く飾りのタワー */
-/** タイトル・モード選択の背景: 自動でブロックを積んでいくデモ。3個落ちたら、結果は出さずにやり直す */
 let demoActive = false;
 /** デモのブロック数・高さの上限。積み続けて重くなりすぎないように、超えたらまっさらにやり直す */
 const DEMO_MAX_BLOCKS = 40;
@@ -1495,7 +1425,7 @@ const PREVIEW_PLAN: readonly [number, number][] = [
   [7, 0.0],    // 車
   [2, -0.25],  // T
   [12, 0.25],  // 米俵
-  [16, -0.25], // ring
+  [16, -0.25], // リング
   [3, 0.25],   // L
   [8, 0.0],    // 机
   [5, -0.25],  // S
@@ -1520,12 +1450,11 @@ function startDemo(): void {
   previewTargetCursor = 0;
   nextIndex = isPreview ? nextPreviewPieceIndex() : randomPieceIndex();
   nextIndex2 = isPreview ? nextPreviewPieceIndex() : randomPieceIndex();
-  eventTimer = Infinity; // 邪魔イベントは起こさない
+  eventTimer = Infinity;
   spawnTimer = 0.8;
   demoPiece = null;
   demoActive = true;
 }
-/** デモの操作役: 落ちてくるブロックごとに、左右の位置と回転の数をランダムに決めて動かす(うまく積めないこともある) */
 function demoInput(dt: number): Input {
   const inp: Input = { left: false, right: false, up: false, down: false, rotate: false, item: false, confirm: false, cancel: false, padNavX: 0, padNavY: 0 };
   if (!current || currentReleased) return inp;
@@ -1552,7 +1481,7 @@ function demoInput(dt: number): Input {
     demoRot--;
     demoRotTimer = 0.25;
   }
-  inp.down = demoRot === 0 && Math.abs(diff) < MOVE_STEP; // 位置が決まったら早く落とす
+  inp.down = demoRot === 0 && Math.abs(diff) < MOVE_STEP;
   if ((benchSolo || isPreview) && items[0]) {
     // ベンチ: 手に入れたアイテムは少し置いてから使う(ツタ・セメント・回復の演出も測る)
     benchItemWait += dt;
@@ -1583,7 +1512,6 @@ function showTitle(): void {
   guideTitle();
 }
 
-// ───────────────────────── リザルト (共通メニュー) ─────────────────────────
 const resultItems: ResultMenuItem[] = [
   { button: $('result-btn-retry'), color: ACCENT },
   { button: $('result-btn-title'), color: '#7bdff2' },
@@ -1594,7 +1522,6 @@ const resultActions = [
   () => showTitle(),
 ];
 const elResultTitle = document.querySelector('.result-title') as HTMLElement;
-/** リザルトの見出し(ひとりで遊んだとき / オンライン対戦)を切り替える */
 function setResultTexts(title: string, retry: string): void {
   elResultTitle.textContent = title;
   setResultMenuButtonLabel(resultItems[0].button, retry);
@@ -1619,7 +1546,6 @@ function openResult(_isNew?: boolean): void {
   showRanking();
 }
 
-// ── 共通ランキング (上位3位)。上位に入ったら名前を登録する ──
 const elResultRanking = $('result-ranking');
 let resultSeq = 0;
 let resultArmUntil = 0;
@@ -1687,8 +1613,6 @@ function updateResult(inp: Input): void {
   else if (inp.cancel) resultActions[1]();
 }
 
-// ───────────────────────── オンライン対戦 ─────────────────────────
-// START → (開催中なら)あそびかた選択 → 待機 → 対戦(各自のタワーを積み、様子を送り合う) → 結果
 type Mode = 'solo' | 'online';
 let mode: Mode = 'solo';
 const net = createNet();
@@ -1703,8 +1627,7 @@ const rivalStages = new RivalStages(scene, {
     const p = platformMesh.clone();
     p.position.set(0, -0.5, 0);
     g.add(p, pillar.clone());
-    addScaleLabels(g); // 高さの目盛りも、相手のステージに出す
-    // 土台の左右の白いライン(自分のステージと同じものを、相手のステージにも出す)
+    addScaleLabels(g);
     for (const m of edgeLines) {
       const e = new THREE.Mesh(m.geometry, edgeMat);
       e.position.copy(m.position);
@@ -1742,7 +1665,6 @@ const modeSelect = new ModeSelect(
   },
 );
 
-/** START: 遊び方の選択を出す(オンライン対戦が開かれていなければ、その項目は選べない) */
 async function onStartPressed(): Promise<void> {
   if (startingFlow) return;
   startingFlow = true;
@@ -1771,7 +1693,7 @@ function modeItems(st: PublicStatus | null) {
         { icon: PEOPLE_SOLID_SVG, text: '1対1で同時に積む' },
         { icon: DROP_SOLID_SVG, text: '先に3個落とした方の負け' },
       ],
-      disabled: !st, // 開催されていなくても項目は出す(選べない)
+      disabled: !st,
     },
   ];
 }
@@ -1819,7 +1741,6 @@ function enterOnlineWait(): void {
   waitScreen.show();
 }
 
-/** サーバーからの通知の受け口(1回だけ登録する) */
 function wireOnline(): void {
   if (onlineWired) return;
   onlineWired = true;
@@ -1849,7 +1770,7 @@ function wireOnline(): void {
   });
 }
 
-/** 開始の合図: 自分のタワーを用意して、ロード完了を伝える(全員そろうと go が来る) */
+// 全員が loaded を返すとサーバーから go が届く
 function beginOnlineMatch(m: Extract<ServerMsg, { t: 'start' }>): void {
   if (state !== 'menu') return;
   waitScreen?.hide(); // 接続は保ったまま、待機画面だけ閉じる
@@ -1865,7 +1786,6 @@ function beginOnlineMatch(m: Extract<ServerMsg, { t: 'start' }>): void {
   net.send({ t: 'loaded' });
 }
 
-/** おじゃま: 自分宛てならイベントを起こす。自分が送ったものは効果音だけ鳴らす */
 function onAttack(m: Extract<ServerMsg, { t: 'atk' }>): void {
   if (!match) return;
   const kind = m.k as EventKind;
@@ -1880,7 +1800,6 @@ function onAttack(m: Extract<ServerMsg, { t: 'atk' }>): void {
   }
 }
 
-/** 自分のタワーの様子を送る(相手の画面に小さく出る) */
 function sendState(): void {
   const k: BlockSnap[] = [];
   for (const blk of blocks) {
@@ -1901,7 +1820,6 @@ function sendState(): void {
   });
 }
 
-/** 決着がついた(自分が最後まで残った): 積むのを止める */
 function stopPlaying(title: string, sub: string): void {
   if (!match) return;
   match.stopped = true;
@@ -1938,7 +1856,6 @@ function onOnlineResults(entries: ResultEntry[]): void {
   net.close();
 }
 
-/** オンラインの結果: 順位表(最高到達の高い順) */
 function openOnlineResult(entries: ResultEntry[]): void {
   const rank = entries.findIndex((e) => e.id === onlineYou) + 1;
   setResultTexts(rank === 1 ? 'YOU WIN!' : rank > 0 ? 'YOU LOSE…' : 'RESULT', 'もう一度対戦');
@@ -1971,7 +1888,6 @@ function openOnlineResult(entries: ResultEntry[]): void {
   guideResult();
 }
 
-/** もう一度オンライン対戦: 待機画面へ戻る */
 function retryOnline(): void {
   closeResult();
   clearBlocks();
@@ -1982,7 +1898,6 @@ function retryOnline(): void {
   enterOnlineWait();
 }
 
-/** オンラインの途中だった場合の片付け。ひとりで遊んでいるときは何も起きない */
 function leaveOnline(): void {
   bgm.setOnlineSync(false);
   waitScreen?.hide();
@@ -1995,7 +1910,6 @@ function leaveOnline(): void {
   }
 }
 
-/** オンライン対戦の表示: UI(状況・高さ・残機・次・アイテム・ボタンガイド)を上部の1本のバーにまとめる / 元に戻す */
 let onlineLayout = false;
 function setOnlineLayout(on: boolean): void {
   if (on === onlineLayout) return;
@@ -2005,15 +1919,14 @@ function setOnlineLayout(on: boolean): void {
   if (on) clearRankMarkers(); // 対戦にはランキングがないので、線を消す
   if (!on) {
     clearOnlineHud();
-    ownMarker.setColor('#000000'); // ひとりのときは黒い線
+    ownMarker.setColor('#000000');
     ownMarker.setTagX(-6.6);
   }
 }
 
-/** 対戦のHUD: 残機・アイテム・次は自分の分だけで、ソロと同じ画面中央の大きな表示を使う。相手のステージには名前と状況だけをステージの下に出す */
+// 対戦時も操作 HUD は自分用に中央表示し、相手ステージ下には名前と状態のみ出す
 interface RivalHud { name: HTMLElement }
 const rivalHuds = new Map<number, RivalHud>();
-/** 世界のX座標(m)が画面の横で何pxの位置か */
 function screenX(worldX: number): number {
   return ((worldX - camX) / (2 * viewHalfW) + 0.5) * window.innerWidth;
 }
@@ -2034,11 +1947,10 @@ function buildRivalHud(): RivalHud {
 function renderOnlineHud(): void {
   if (!onlineLayout) return;
   const mineX = `${screenX(0)}px`;
-  $('my-name').style.left = mineX; // HUD・ヒント・通知はソロと同じ画面中央。名前だけ自分のステージの下
+  $('my-name').style.left = mineX;
   const me = rivalStages.myInfo();
   const nameEl = $('my-name');
   if (me) {
-    // 最高到達の点線とブロックは、対戦では自分の色。ステージをまたいで相手の線と見比べられる
     ownMarker.setColor(me.color, me.color);
     // ブロックは、2人のステージの間(それぞれ相手側の端)に、重ならないよう並べて出す
     ownMarker.setTagX(rivalStages.rivals().some((r) => r.offset > 0) ? BETWEEN_TAG_X : -BETWEEN_TAG_X);
@@ -2058,7 +1970,7 @@ function renderOnlineHud(): void {
     }
     const x = `${screenX(r.offset)}px`;
     h.name.style.left = x;
-    h.name.style.background = r.flash ? '#ff4d5a' : r.color; // おじゃまを受けた瞬間は赤く
+    h.name.style.background = r.flash ? '#ff4d5a' : r.color;
     const st = r.gone ? '退出' : r.out ? '脱落' : r.flags & 1 ? 'ツタ準備OK' : '';
     const nameKey = `${r.name}|${st}`;
     if (h.name.dataset.k !== nameKey) {
@@ -2076,25 +1988,21 @@ function renderOnlineHud(): void {
   }
 }
 
-/** レベルが上がった: バナーで知らせる(落下が速くなる) */
 function showLevelUp(): void {
   shake = Math.max(shake, 0.25);
 }
 
-/** 対戦中の上部の表示(残り人数と状況) */
 function renderMatchHud(): void {
   const show = mode === 'online' && !!match && (state === 'playing' || state === 'gameover');
   setDisplay(elMatch, 'none'); // 上部の状況表示は使わない(相手の名前は名札に、カウントダウンは画面中央に出す)
   setOnlineLayout(show);
   renderOnlineHud();
-  // スタート前のカウントダウンを画面中央に大きく出す
   const elCount = $('countdown');
   let count = '';
   if (show && match && !match.started) {
     const sec = Math.ceil((match.startAt - net.serverNow()) / 1000);
     count = Number.isFinite(sec) ? String(Math.max(1, sec)) : '';
   } else if (mode === 'solo' && state === 'playing' && !isPreview && !inTutorial) {
-    // ランキング挑戦のスタート前: 3・2・1 のあと、少しだけ GO! を出す
     if (soloCountdown > 0) count = String(Math.ceil(soloCountdown));
     else if (soloGo > 0) count = 'GO!';
   }
@@ -2104,7 +2012,6 @@ function renderMatchHud(): void {
 
 let noticeEl: HTMLDivElement | null = null;
 let noticeTimer: number | null = null;
-/** 画面の上部に出す短い案内(接続が切れた・満員 など) */
 function showNotice(text: string): void {
   if (!noticeEl) {
     noticeEl = document.createElement('div');
@@ -2121,8 +2028,6 @@ function showNotice(text: string): void {
   }, 3500);
 }
 
-// ───────────────────────── 進行 ─────────────────────────
-/** 1回のプレイの状況をまっさらに戻す(開始前・タイトルに戻ったとき・もう一度対戦するときに使う) */
 function resetRunState(): void {
   endEvent();
   current = null;
@@ -2150,10 +2055,10 @@ function resetRunState(): void {
 function startGame(): void {
   closeResult();
   titleScreen.hide();
-  demoActive = false; // 背景のデモを止めて、ここから本番
+  demoActive = false;
   clearBlocks();
   resetRunState();
-  loadRankMarkers(); // ひとりのときだけ、ランキングの線を最新にして出す
+  loadRankMarkers();
   finishPrograms(renderer);   // 起動のあとに作ったシェーダ(ランキングのラベルなど)も、カウントダウンのあいだに使える状態にしておく
   eventTimer = isPreview || mode === 'online' ? Infinity : 30; // オンライン対戦では、おじゃまは相手から飛んでくる
   spawnTimer = 0.4;
@@ -2303,7 +2208,6 @@ function updateTutorial(dt: number, inp: Input): void {
   if (step >= 0 && step < 4) {
     if (!tutorialActionDone && (!current || currentReleased || current.body.position.y < KILL_Y)) {
       if (step === 3 && stepReady && currentReleased && current && current.body.position.y >= 0) {
-        // 土台に着地した！
         const landed = current;
         current = null;
         landed.body.velocity.setZero();
@@ -2469,7 +2373,6 @@ function updatePlaying(dt: number, inp: Input): void {
     return;
   }
   if (mode === 'solo' && !demoActive && soloCountdown > 0) {
-    // スタートの合図を待つ。その間は動かさない
     world.step(1 / 120, dt, 10);
     soloCountdown -= dt;
     const sec = Math.ceil(soloCountdown);
@@ -2490,7 +2393,6 @@ function updatePlaying(dt: number, inp: Input): void {
   if (mode === 'online' && match) {
     const now = net.serverNow();
     if (!match.started) {
-      // スタートの合図(go)を待つ。その間は動かさない
       world.step(1 / 120, dt, 10);
       if (now < match.startAt) return;
       match.started = true;
@@ -2503,7 +2405,6 @@ function updatePlaying(dt: number, inp: Input): void {
       sendState();
     }
   }
-  // 操作
   if (current && !currentReleased) {
     const dir = (inp.right ? 1 : 0) - (inp.left ? 1 : 0);
     if (dir !== 0) {
@@ -2557,7 +2458,6 @@ function updatePlaying(dt: number, inp: Input): void {
     }
   }
 
-  // 着地
   if (current && currentReleased) {
     const landed = current;
     current = null;
@@ -2569,7 +2469,6 @@ function updatePlaying(dt: number, inp: Input): void {
     if (spawnTimer <= 0) spawnPiece();
   }
 
-  // 落下判定と高さ計測
   let h = 0;
   for (const blk of [...blocks]) {
     blk.life += dt;
@@ -2578,7 +2477,6 @@ function updatePlaying(dt: number, inp: Input): void {
       const wasCurrent = blk === current;
       const counts = !blk.isMeteor;
       if (counts) {
-        // 落ちたブロックは画面の下端あたりで爆発する
         const ex = Math.max(camX - viewHalfW + 1.5, Math.min(camX + viewHalfW - 1.5, p.x));
         const ey = Math.max(p.y, camY - viewH / 2 + 2);
         explode(ex, ey, blk.mat.color.getHex(), 1.3);
@@ -2590,7 +2488,6 @@ function updatePlaying(dt: number, inp: Input): void {
       }
       if (counts) {
         drops++;
-        // 死亡地点マップ: どの横位置から、タワーがどの高さの時に落ちたか(タイトルの背景のデモは除く)
         if (!demoActive && !isPreview && state === 'playing') reportDeathPoint('tower', p.x, currentHeight, `${drops}個目`);
         shake = 0.35;
         boom();
@@ -2629,7 +2526,7 @@ function updatePlaying(dt: number, inp: Input): void {
     else startDemo(); // 積みすぎ(物理の重さ・描画の増えすぎ)を防ぐため、ここでだけやり直す
     return;
   }
-  ownMarker.update(demoActive || isPreview ? 0 : bestHeight, dt); // 背景のデモでは出さない。記録が伸びたら、線とブロックをなめらかに動かす
+  ownMarker.update(demoActive || isPreview ? 0 : bestHeight, dt);
 }
 
 let last = performance.now();
@@ -2666,7 +2563,6 @@ function frame(now: number): void {
   if (state === 'playing') {
     if (!pauseSolo.isOpen) updatePlaying(dt, inp);
   } else {
-    // タイトル・ゲームオーバー中も、残ったブロックは動かしておく
     if (state === 'gameover') {
       world.step(1 / 120, dt, 10);
       if (!resultOpen && stateTime >= RESULT_DELAY) {
@@ -2679,7 +2575,6 @@ function frame(now: number): void {
     if (demoActive && (state === 'title' || state === 'menu')) updatePlaying(dt, demoInput(dt));
   }
 
-  // 描画同期
   for (const blk of blocks) {
     blk.group.position.set(blk.body.position.x, blk.body.position.y, blk.body.position.z);
     blk.group.quaternion.set(blk.body.quaternion.x, blk.body.quaternion.y, blk.body.quaternion.z, blk.body.quaternion.w);
@@ -2687,7 +2582,7 @@ function frame(now: number): void {
   updateVines();
   {
     const px = platformBody.position.x;
-    const markerY = camY - VIEW_H / 2 + 1.9; // 画面下の操作説明のすぐ上
+    const markerY = camY - VIEW_H / 2 + 1.9;
     edgeLines[0].position.set(px - PLATFORM_HALF_W, camY, 0);
     edgeLines[1].position.set(px + PLATFORM_HALF_W, camY, 0);
     baseMarker.visible = false; // 画面下のバーは使わない (両端の縦線だけで示す)
@@ -2701,7 +2596,6 @@ function frame(now: number): void {
   }
   platformMesh.position.set(platformBody.position.x, platformBody.position.y, 0);
 
-  // カメラ: オンライン対戦では、並んだ全員のステージが入るように引いて、一番高いタワーに合わせる
   const lay = mode === 'online' ? rivalStages.layout() : null;
   let targetViewH = VIEW_H;
   let targetCamX = 0;
@@ -2725,7 +2619,6 @@ function frame(now: number): void {
   const sy = (Math.random() - 0.5) * shake;
   camera.position.set(camX + CAM_OFFSET_X + sx, camY + CAM_OFFSET_Y + sy, viewH / 2 / CAM_TAN);
   camera.lookAt(camX + sx, camY + sy, 0);
-  // 太陽(影)はカメラの高さについてくる
   sun.position.set(camX - 9, camY + 16, 14);
   sun.target.position.set(camX, camY, 0);
   shadowWall.position.set(camX, camY, -1.2);
@@ -2777,7 +2670,6 @@ if (isPreview) {
 renderItems();
 requestAnimationFrame(frame);
 
-// 動作確認用 (開発時のみ)
 if (import.meta.env.DEV) {
   (window as unknown as Record<string, unknown>).__tower = {
     get state() { return { state, drops, placed, level, bestHeight, currentHeight, items, activeEvent, blocks: blocks.length }; },

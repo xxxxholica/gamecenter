@@ -8,7 +8,6 @@ import { reportPhase } from '../arcadeAnalytics';
 const SLOTS = 4;
 
 export interface WaitScreenOptions {
-  /** ゲームの定員 */
   maxPlayers: number;
   /** カードの枠・見出し・自分の行の色 */
   accent: string;

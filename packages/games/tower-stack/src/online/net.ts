@@ -1,4 +1,3 @@
-// tower-stack 用のオンライン接続(共有部品 shared/online を、このゲームのメッセージ型とゲームidで使う)。
 import { NetClient } from '../../../../shared/online/NetClient';
 import { fetchOnlineStatus } from '../../../../shared/online/onlineStatus';
 import type { ClientMsg, ServerMsg } from '../../../../shared/towerProtocol';

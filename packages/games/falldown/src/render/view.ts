@@ -1,6 +1,3 @@
-// ===========================================================
-//  3D 描画（Three.js）
-// ===========================================================
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
@@ -27,7 +24,6 @@ const RULER_W = 0.8;
 const RULER_X = -HALF - 2;
 const RULER_Z = 0.7;
 
-/** 地層ごとの雰囲気 */
 export const STRATA = [
   { depth: 0, name: '表土層', back: 0x6b4a2e, wall: 0x7b5634, fog: 0x2a1a10 },
   { depth: 100, name: '赤土層', back: 0x6e2d1f, wall: 0x8a3b24, fog: 0x2a0c08 },
@@ -37,7 +33,6 @@ export const STRATA = [
   { depth: 480, name: '黄金郷の入口', back: 0x6a4a12, wall: 0x9a7020, fog: 0x3a2806 },
 ];
 
-/** 深さに対応する地層の番号(STRATAの添字) */
 function strataIndex(depth: number) {
   let i = 0;
   while (i < STRATA.length - 1 && depth >= STRATA[i + 1].depth) i++;
@@ -116,7 +111,6 @@ export class View {
   private camY = 2;
   private camX = 0;
   private shakeAmp = 0;
-  /** 爆発の火の玉・衝撃波（時間とともに広がって消える） */
   private blasts: { fire: THREE.Mesh; core: THREE.Mesh; ring: THREE.Mesh; t: number; life: number; scale: number; back: boolean }[] = [];
   private blastGeo = new THREE.IcosahedronGeometry(0.5, 2);
   private ringGeo = new THREE.RingGeometry(0.82, 1, 56);
@@ -126,10 +120,9 @@ export class View {
    */
   private blastMats: THREE.MeshBasicMaterial[] = [];
   private boomLight: THREE.PointLight;
-  /** 爆発の瞬間にブルーム（にじむ光）を強める量 */
   private fogColor = new THREE.Color();
-  /** 壁の並べ直しが要るかの判定用(行の範囲と壁の色が同じなら、前の結果を使い回す) */
   private wallKey = '';
+  /** 爆発の瞬間にブルームを強める加算量 */
   private bloomKick = 0;
   /** ゴール到達の演出中、キャラクターを見やすくする度合い(0〜1。なめらかに変わる) */
   private focus = 0;
@@ -156,7 +149,6 @@ export class View {
     this.scene.background = new THREE.Color(0x120a06);
     this.scene.fog = new THREE.Fog(0x120a06, 13, 30);
 
-    // ---- ライト ----
     this.scene.add(new THREE.AmbientLight(0xffffff, 0.45));
     const hemi = new THREE.HemisphereLight(0xfff1d6, 0x2a1a10, 0.7);
     this.scene.add(hemi);
@@ -168,7 +160,6 @@ export class View {
     this.boomLight = new THREE.PointLight(0xff9a40, 0, 26, 1.5);
     this.scene.add(this.boomLight);
 
-    // ---- ブロック ----
     const geo = new RoundedBoxGeometry(0.94, 0.94, 0.94, 3, 0.1);
     // 宝石の映り込み用の環境マップ（ブロックにだけ使う）
     const pmrem = new THREE.PMREMGenerator(r);
@@ -232,7 +223,6 @@ export class View {
       new THREE.MeshStandardMaterial({ color: 0x5fd8ff, transparent: true, opacity: 0.18, roughness: 0.05, metalness: 0.1, depthWrite: false }),
       64,
     );
-    // ハート（残機回復）
     const hs = new THREE.Shape();
     hs.moveTo(0, -0.5);
     hs.bezierCurveTo(-0.15, -0.35, -0.55, -0.1, -0.5, 0.18);
@@ -264,7 +254,6 @@ export class View {
     this.bedrockMesh.setColorAt(0, new THREE.Color());
     this.bombMesh.setColorAt(0, new THREE.Color());
 
-    // ---- 坑道の壁 ----
     const wallGeo = new RoundedBoxGeometry(1, 1, 1.2, 2, 0.08);
     for (let i = 0; i < STRATA.length; i++) {
       const mesh = new THREE.InstancedMesh(
@@ -279,7 +268,7 @@ export class View {
       this.wallMeshes.push(mesh);
     }
 
-    // ---- 土の壁に埋め込んだ目盛り板(深さd(m) = ワールドのy: 1 - d) ----
+    // 目盛り板の深さ d(m) はワールド座標 y = 1 - d に対応
     const tileTex = rulerTileTexture();
     tileTex.repeat.set(1, GOAL_DEPTH / 5);
     const tape = new THREE.Mesh(
@@ -303,7 +292,6 @@ export class View {
     this.backWall.position.z = -0.75;
     this.scene.add(this.backWall);
 
-    // ---- エリア固有の飾り(化石・水晶・溶岩など) ----
     this.decor = new Decor(
       this.scene,
       [HALF + 1.4, HALF + 6.2],
@@ -318,7 +306,6 @@ export class View {
     this.scene.add(this.player.root);
     this.particles = new Particles(this.scene);
 
-    // ---- ポストエフェクト ----
     // 3D の場面は、後処理の描画先に描く。その描画先に MSAA(4 倍)をかける(EffectComposer の既定の描画先は MSAA なしなので、
     // レンダラーの antialias は、3D の場面の輪郭には効いていなかった)。等倍の画面だけ(高解像度の画面では、ギザギザが目立たず負荷だけ増える)。
     // 計測(Windows・NVIDIA、1920x1080 @1x): MSAA なしでは GPU の仕事が軽く、省電力でクロックが最低(300MHz 台)まで下がり、
@@ -369,7 +356,7 @@ export class View {
     );
     sky.position.set(0, 8.5, -0.7);
     this.surface.add(sky);
-    // 地表の左右の地面と芝生（坑道の上はふさがない）
+    // 坑道の上をふさがないよう左右に分けて配置
     const gw = WALL_COLS + 15;
     for (const s of [-1, 1]) {
       const cx = s * (HALF + 0.5 + gw / 2);
@@ -385,7 +372,6 @@ export class View {
       grass.position.set(cx, 0.6, -0.1);
       this.surface.add(ground, grass);
     }
-    // 木
     for (const [x, h] of [[-9, 2.4], [-7.4, 1.8], [8.2, 2.1], [10, 2.7]]) {
       const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, h, 8), new THREE.MeshStandardMaterial({ color: 0x6d4c2f }));
       trunk.position.set(x, 0.6 + h / 2, -0.3);
@@ -396,7 +382,6 @@ export class View {
     this.scene.add(this.surface);
   }
 
-  /** ゴールの黄金郷：古代の太陽神殿。プレイヤーは神殿の屋上に降り立つ */
   private buildEldorado() {
     const env = this.envMap;
     const goldMat = new THREE.MeshStandardMaterial({
@@ -413,7 +398,6 @@ export class View {
       return m;
     };
 
-    // ---- 屋上の石板（ここに着地する）と、雷文の帯飾り ----
     this.goldTex = goldTempleTexture();
     this.goldTex.repeat.set(width / 2, 1);
     add(new THREE.Mesh(
@@ -431,7 +415,6 @@ export class View {
     add(new THREE.Mesh(new THREE.BoxGeometry(width, 0.16, 2.8), goldMat), 0, F - 0.1, -0.2);
     add(new THREE.Mesh(new THREE.BoxGeometry(width, 0.2, 2.9), goldMat), 0, F - 1.5, -0.2);
 
-    // ---- 列柱の広間：奥は暗く、太陽の門の光がもれる ----
     const hallTop = F - 1.6, hallH = 5;
     add(new THREE.Mesh(
       new THREE.PlaneGeometry(width, hallH),
@@ -451,7 +434,6 @@ export class View {
       }
     }
 
-    // ---- 中央の太陽の門：回る紋章と、光の輪 ----
     const gy = hallTop - hallH / 2;
     const glow = glowTexture();
     const glowMat = (color: number, opacity: number) =>
@@ -460,7 +442,6 @@ export class View {
     const gate = add(new THREE.Mesh(new THREE.TorusGeometry(1.75, 0.2, 14, 64), goldMat), 0, gy, 0.15);
     gate.castShadow = true;
     add(new THREE.Mesh(new THREE.TorusGeometry(2.05, 0.06, 8, 64), darkGold), 0, gy, 0.15);
-    // 門のまわりの光の歯（ゆっくり回る）
     this.gateRays = new THREE.Group();
     for (let i = 0; i < 24; i++) {
       const a = (i / 24) * Math.PI * 2;
@@ -479,7 +460,6 @@ export class View {
     );
     this.sunEmblem = add(sun, 0, gy, 0.05) as THREE.Mesh;
 
-    // ---- 正面の大階段（下へ行くほど広く、手前へせり出す） ----
     const stepMat = new THREE.MeshStandardMaterial({
       map: (() => { const t = goldTempleTexture(); t.repeat.set(width / 2, 0.25); return t; })(),
       metalness: 0.8, roughness: 0.4, envMap: env, envMapIntensity: 0.9,
@@ -490,13 +470,10 @@ export class View {
       add(new THREE.Mesh(new THREE.BoxGeometry(width, 0.42, d), stepMat), 0, base - 0.21 - i * 0.42, -1.3 + d / 2);
     }
 
-    // ---- 屋上の守護像（左右）と、燃えさかる聖火台 ----
     this.braziers = [];
     for (const s of [-1, 1]) {
       const sx = s * (HALF + 2.6);
-      // 台座
       add(new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.5, 1.1), darkGold), sx, F + 0.25, 1.4);
-      // 体・頭・羽根飾り（太陽の神官の像）
       add(new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.52, 1.5, 6), darkGold), sx, F + 1.25, 1.4);
       add(new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.6, 0.56), goldMat), sx, F + 2.3, 1.4);
       add(new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.08, 0.2), darkGold), sx, F + 2.36, 1.7);
@@ -507,14 +484,12 @@ export class View {
         f.rotation.z = -a;
         this.eldorado.add(f);
       }
-      // 腕に抱えた宝珠
       const orb = new THREE.Mesh(
         new THREE.IcosahedronGeometry(0.2, 1),
         new THREE.MeshStandardMaterial({ color: BLOCK_COLORS[s < 0 ? 0 : 2], emissive: BLOCK_COLORS[s < 0 ? 0 : 2], emissiveIntensity: 0.9, roughness: 0.1 }),
       );
       add(orb, sx, F + 1.4, 1.85);
 
-      // 聖火台：金の鉢と炎、ゆらめく光
       const bx = s * (HALF + 1.05);
       add(new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.16, 0.9, 10), darkGold), bx, F + 0.45, 1.5);
       add(new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.22, 0.32, 16, 1, true), goldMat), bx, F + 1.05, 1.5);
@@ -526,7 +501,6 @@ export class View {
       add(light, bx, F + 1.8, 2.2);
       this.braziers.push({ outer: outer as THREE.Mesh, inner: inner as THREE.Mesh, halo: halo as THREE.Mesh, light, seed: s * 3.1 });
 
-      // 財宝の山と宝石
       const pile = add(new THREE.Mesh(new THREE.ConeGeometry(0.8, 0.55, 16), goldMat), s * (HALF + 4.3), F + 0.28, 1.3);
       pile.scale.set(1, 1, 0.7);
       for (let i = 0; i < 4; i++) {
@@ -539,7 +513,6 @@ export class View {
       }
     }
 
-    // ---- 上から差しこむ光の筋 ----
     const rayTex = rayTexture();
     this.godRays = [];
     for (const [x, w, rot] of [[-2.6, 2.2, 0.18], [0.4, 3, 0.1], [3.2, 1.8, 0.22]] as const) {
@@ -554,7 +527,6 @@ export class View {
 
     this.goldLight = new THREE.PointLight(0xffc94a, 0, 18, 1.1);
     add(this.goldLight, 0, F + 1.5, 3);
-    // 門の光で、広間の中を下から照らす
     this.gateLight = new THREE.PointLight(0xffa640, 0, 12, 1.4);
     add(this.gateLight, 0, gy, 1.6);
     this.scene.add(this.eldorado);
@@ -573,18 +545,15 @@ export class View {
     this.camera.updateProjectionMatrix();
   }
 
-  /** カメラをプレイヤー位置に即座に合わせる */
   snapCamera(game: Game) {
     this.camY = game.player.y - 1.0;
     this.camX = (game.player.x - HALF) * 0.3;
   }
 
-  /** 被弾などの画面揺れ */
   shake(amount: number) {
     this.shakeAmp = Math.max(this.shakeAmp, amount);
   }
 
-  /** 爆発：火の玉と衝撃波が広がり、周囲が一瞬明るく光る。scale が大きいほど派手 */
   /** back: true なら、キャラクターの後ろ(奥)で爆発させる */
   explosion(x: number, y: number, scale = 1, back = false) {
     const mk = (geo: THREE.BufferGeometry, color: number, z: number) => {
@@ -680,7 +649,6 @@ export class View {
     this.focus += ((game.phase === 'clear' ? 1 : 0) - this.focus) * Math.min(1, dt * 8);
     this.renderer.toneMappingExposure = 1.05 - 0.15 * this.focus;
 
-    // ---- カメラ ----
     const targetY = playing ? p.y - 1.0 : 1.2 + Math.sin(this.time * 0.4) * 0.3;
     const targetX = playing ? (p.x - HALF) * 0.3 : Math.sin(this.time * 0.25) * 0.8;
     const k = 1 - Math.exp(-dt * 5);
@@ -694,7 +662,6 @@ export class View {
 
     const depth = Math.max(0, -this.camY);
     const st = strataAt(depth);
-    // 地表付近は明るく、深いほど暗い
     const surfaceT = THREE.MathUtils.clamp((this.camY + 2) / 6, 0, 1);
     const fogC = this.fogColor.copy(st.fog).lerp(SKY_FOG, surfaceT);
     (this.scene.background as THREE.Color).copy(fogC);
@@ -713,7 +680,6 @@ export class View {
     backTex.offset.y = this.camY / 5;
     this.backWall.visible = this.camY < 12;
     this.surface.visible = this.camY > -14;
-    // 黄金郷が近づくと金色に照らされ、光の粒が舞う
     const toGoal = this.camY - GOAL_Y;
     this.eldorado.visible = toGoal < 30;
     if (this.eldorado.visible) {
@@ -721,14 +687,12 @@ export class View {
       // ゴール到達の演出中(focus)は、キャラクターを見やすくするため、周りの光を弱める
       const dim = 1 - 0.85 * this.focus;
       this.goldLight.intensity = near * (20 + Math.sin(this.time * 2) * 4) * dim;
-      // 太陽の門：紋章はゆっくり回り、光の歯は逆回り、奥の光が脈打つ
       this.sunEmblem.rotation.z = this.time * 0.25;
       this.gateRays.rotation.z = -this.time * 0.12;
       const beat = 0.5 + 0.5 * Math.sin(this.time * 1.6);
       (this.gateGlow.material as THREE.MeshBasicMaterial).opacity = 0.35 + beat * 0.25;
       this.gateGlow.scale.setScalar(1 + beat * 0.08);
       this.gateLight.intensity = near * (9 + beat * 5) * dim;
-      // 聖火台の炎のゆらめき
       for (const b of this.braziers) {
         const t = this.time * 9 + b.seed;
         const f = 1 + Math.sin(t) * 0.12 + Math.sin(t * 2.3) * 0.08;
@@ -747,7 +711,6 @@ export class View {
       }
     }
 
-    // ---- ブロック ----
     const minY = Math.floor(this.camY - 11);
     const maxY = Math.ceil(this.camY + 11);
     let nc = 0, nh = 0, nk = 0, na = 0, nb = 0, nl = 0, nx = 0;
@@ -835,7 +798,6 @@ export class View {
     this.decor.update(minY, maxY);
     this.updateLabels(minY, maxY);
 
-    // ---- プレイヤー ----
     this.player.root.visible = true;
     this.player.update(dt, game, HALF);
     this.lamp.position.set(p.x - HALF + p.facing * 0.4, p.y + 0.8, 2.6);
@@ -863,7 +825,6 @@ export class View {
   private placeHeart(i: number, b: Block) {
     const bx = b.x - HALF;
     const by = b.y - b.offset + Math.sin(this.time * 3 + b.id) * 0.06;
-    // ドクンドクンと脈打ちながらゆっくり回る
     const beat = 1 + Math.max(0, Math.sin(this.time * 7)) * 0.12;
     this.tmpE.set(0, Math.sin(this.time * 1.5 + b.id) * 0.6, 0);
     this.tmpQ.setFromEuler(this.tmpE);
@@ -882,7 +843,6 @@ export class View {
     const counts = this.wallMeshes.map(() => 0);
     const max = this.wallMeshes[0].instanceMatrix.count;
     for (let y = Math.min(maxY, -1); y >= Math.max(minY, GOAL_Y); y--) {
-      // この行がどのエリアか(エリアごとに岩のテクスチャが違う)
       const k = strataIndex(1 - y);
       const mesh = this.wallMeshes[k];
       for (let i = 0; i < WALL_COLS; i++) {
@@ -896,7 +856,7 @@ export class View {
           this.tmpM.compose(this.tmpV.set(x - HALF, y, z), this.tmpQ, this.tmpS.set(1, 1, 1));
           mesh.setMatrixAt(n, this.tmpM);
           if (y < GOAL_Y + 6) {
-            // 黄金郷の神殿の壁
+            // 黄金郷の直上6mは神殿の壁色に統一
             this.tmpC.setHex(0xe0a826).multiplyScalar(0.55 + h * 0.4 - i * 0.04);
           } else {
             this.tmpC.copy(st.wall).multiplyScalar(0.8 + h * 0.35 - i * 0.04);

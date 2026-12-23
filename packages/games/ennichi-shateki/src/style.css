@@ -1,5 +1,3 @@
-/* Strict Japanese Arcade Aesthetic - No AI tropes, No blur, No rounded cards */
-
 * {
   box-sizing: border-box;
   margin: 0;
@@ -36,11 +34,6 @@ html, body {
   pointer-events: none;
 }
 
-/* =========================================
-   CONTAINERLESS CORNER HUD
-   Direct screen overlay with heavy black stroke
-   ========================================= */
-
 .hud-text {
   position: absolute;
   font-size: 32px;
@@ -60,7 +53,6 @@ html, body {
   z-index: 22;
 }
 
-/* Top-Left: Consolidated Score & Hi-Score */
 .hud-tl {
   top: 20px;
   left: 28px;
@@ -86,7 +78,6 @@ html, body {
   letter-spacing: 2px;
 }
 
-/* Top-Right: Countdown Timer */
 .hud-tr {
   top: 20px;
   right: 28px;
@@ -104,7 +95,6 @@ html, body {
   color: #ffffff;
 }
 
-/* Bottom-Right: Bomb Gauge */
 .hud-br {
   bottom: 22px;
   right: 28px;
@@ -112,7 +102,6 @@ html, body {
   align-items: center;
 }
 
-/* 弾の残数と延長枠 */
 .hud-br {
   gap: 18px;
 }
@@ -132,7 +121,6 @@ html, body {
   animation: dangerFlash 0.3s steps(1) infinite;
 }
 
-/* Danger timer flashing */
 .danger-blink .num {
   color: #d91414 !important;
   animation: dangerFlash 0.3s steps(1) infinite;
@@ -142,10 +130,6 @@ html, body {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.2; }
 }
-
-/* =========================================
-   ARCADE PRECISION CROSSHAIR
-   ========================================= */
 
 .crosshair {
   position: absolute;
@@ -200,10 +184,6 @@ html, body {
   background-color: #ffcc00;
   box-shadow: 1px 0 0 #000000, -1px 0 0 #000000;
 }
-
-/* =========================================
-   BOTTOM CENTER CONSOLIDATED HUD (COMBO & NOTIFICATIONS)
-   ========================================= */
 
 .bottom-center-hud {
   position: absolute;
@@ -265,10 +245,6 @@ html, body {
   0% { transform: scale(1.18); }
   100% { transform: scale(1.0); }
 }
-
-/* =========================================
-   TITLE SCREEN OVERLAY
-   ========================================= */
 
 .title-overlay {
   position: absolute;
@@ -412,7 +388,6 @@ html, body {
   }
 }
 
-/* Arcade Blink */
 .blink {
   animation: arcadeBlink 0.6s steps(1) infinite;
 }
@@ -421,10 +396,6 @@ html, body {
   0%, 100% { opacity: 1; }
   50% { opacity: 0; }
 }
-
-/* =========================================
-   ATTRACT / DEMO MODE
-   ========================================= */
 
 .demo-banner {
   position: absolute;
@@ -457,10 +428,6 @@ html, body {
   color: #ffffff;
   text-shadow: 2px 2px 0 #000000, -2px -2px 0 #000000;
 }
-
-/* =========================================
-   RANKING OVERLAY
-   ========================================= */
 
 .ranking-overlay {
   position: absolute;
@@ -559,10 +526,6 @@ html, body {
   text-shadow: 2px 2px 0 #000000, -2px -2px 0 #000000;
   margin-top: 36px;
 }
-
-/* =========================================
-   RESULTS SCREEN (CLEAN & STREAMLINED)
-   ========================================= */
 
 .results-overlay {
   position: absolute;
@@ -830,9 +793,6 @@ html, body {
   letter-spacing: 1px;
 }
 
-
-
-/* Crosshair target lock visual feedback */
 .crosshair.locked .ch-circle {
   border-color: #d91414;
   box-shadow: 0 0 8px #d91414, 0 0 0 2px #000000;
@@ -845,14 +805,10 @@ html, body {
   background-color: #d91414;
 }
 
-/* Hide default cursor during gameplay so arcade reticle takes over */
+/* プレイ中は照準レティクルのみを表示するためOSカーソルを隠す */
 body.in-game {
   cursor: none;
 }
-
-/* =========================================
-   BOMB GAUGE HUD (STREAMLINED)
-   ========================================= */
 
 .bomb-gauge-wrap {
   display: flex;

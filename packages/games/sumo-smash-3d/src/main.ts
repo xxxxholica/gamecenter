@@ -44,13 +44,11 @@ import { startArcadeTutorial, type ArcadeTutorialHandle } from '../../../shared/
 
 // 戻る操作は Backspace(アケコンは SELECT)に統一。Escape は無効
 installHomeReturn();
-// リザルトで無操作が続いたらタイトルへ戻る
 watchResultAutoReturn(['result-btn-title']);
 
 const ACCENT = '#e63946';
 const isPreviewMode = () => hasPreviewParam();
 
-// 画面左下の共通ボタンガイド(場面ごとに差し替える)
 const guideTitle = () => mountArcadeGuide({ buttons: [{ indices: [0, 1, 2, 3, 9], label: 'スタート' }], showHomeHint: true, backLabel: 'ホームへ戻る' });
 const guideModeSelect = () => mountArcadeGuide({
   moveLabel: 'モード選択',
@@ -79,16 +77,13 @@ const guideResult = () => mountArcadeGuide({
   backLabel: 'タイトルへ',
 });
 
-// モード選択カードの絵(固定のSVG)
 export type GameState = 'title' | 'menu' | 'battle';
 
 type RoundState = 'waiting' | 'standby' | 'active' | 'finished' | 'match_over';
 
 /**
- * 画面(このクラス)は、力士の「見た目」だけを持つ。物理・当たり判定・ラウンド進行・得点は shared/sumoSim の SimWorld が持ち、
- *   CPU対戦: ブラウザの中で SimWorld を動かす(1P=自分、2P=CPU)
- *   オンライン対戦: サーバーが SimWorld を動かし、届いた状態(スナップショット)と演出を表示する(自分の操作だけを送る)
- * どちらも、力士の状態(FighterSnap)と演出イベント(FxEvent)を受け取って描くだけの同じ経路で表示する。
+ * 描画側クラス。物理・当たり判定・進行は shared/sumoSim の SimWorld（CPU対戦はブラウザ内、オンラインはサーバー）が持ち、
+ * どちらも FighterSnap と FxEvent を受け取って同じ経路で描画する。
  */
 class SumoGame {
   private scene: THREE.Scene;
@@ -97,9 +92,7 @@ class SumoGame {
 
   private dohyo: Dohyo;
   private audience: Audience;
-  /** 力士の見た目(最大4人。使わない分は隠す) */
   private readonly views: FighterView[] = [];
-  /** いま土俵に立っている力士の数 */
   private activeCount = 2;
 
   private inputManager: InputManager;
@@ -108,13 +101,10 @@ class SumoGame {
   /** 爆発の炎・煙を半分の解像度で描いて重ねる(場外の大爆発で GPU の塗りつぶしが間に合わなくなるため) */
   private halfResFx: HalfResFx;
   private uiManager: UIManager;
-  /** 演出イベントの再生先 */
   private fxSink!: FxSink;
 
-  // ゲーム状態
   private gameState: GameState = 'title';
 
-  // 固定カメラの基本位置・注視点（クォータービュー）
   // 土俵が下部中央の技ゲージと被らないよう、画面上寄りに収める
   private readonly cameraBasePos = isPreviewMode()
     ? new THREE.Vector3(0, 9.5, 11.2)
@@ -123,16 +113,13 @@ class SumoGame {
     ? new THREE.Vector3(0, 1.2, 0)
     : new THREE.Vector3(0, -1.5, 1.8);
 
-  // タイトル画面カメラ周回用
   private titleCameraAngle: number = 0;
 
-  // カメラの正面・右ベクトル（移動ベクトル変換用）
   private camForward: THREE.Vector3 = new THREE.Vector3();
   // 毎フレーム使い回す作業用ベクトル
   private readonly worldMoveTmp = new THREE.Vector3();
   private camRight: THREE.Vector3 = new THREE.Vector3();
 
-  // 力士ごとの爆破管理(1力士につき1回の落下/客席爆破)
   private readonly blastedFighters = new Set<number>();
 
   private roundState: RoundState = 'standby';
@@ -140,10 +127,8 @@ class SumoGame {
   private lastTime: number = 0;
   /** 力士を初期位置へ戻した回数(変わったら、客席の爆破を再び可能にする) */
   private lastRc = -1;
-  /** 結果の画面を出した(試合ごとに1回) */
   private modalShown = false;
 
-  // 全ゲーム共通のタイトル画面・モード選択・メニュー操作
   private titleScreen: ArcadeTitleScreen;
   private modeSelect: ModeSelect;
   private menuNav = new MenuNav();
@@ -151,7 +136,6 @@ class SumoGame {
   // 画面を切り替えた直後に、同じ押下が次の画面の決定・戻るとして二重に入らないようにする
   private inputArmTime: number = 0;
 
-  // CPU対戦(ブラウザ内のシミュレーション: 百人組手 または ベンチマーク)
   private cpu: {
     sim: SimWorld;
     ais: SumoAI[];
@@ -172,7 +156,6 @@ class SumoGame {
   private readonly benchScene = benchParam('scene');
   private benchReadySent = false;
 
-  // オンライン対戦(サーバーが持つシミュレーションの表示)
   private readonly net = createNet();
   private onlineStatus: PublicStatus | null = null;
   private waitScreen: WaitScreen | null = null;
@@ -206,12 +189,10 @@ class SumoGame {
       exitLabel: '退出',
       onExit: () => { this.leaveOnline(); returnToHub(); },
     });
-    // 1. Three.js シーン初期化（明るくクリアなアリーナ空間）
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x191b22);
     this.scene.fog = new THREE.Fog(0x191b22, 42, 110);
 
-    // 2. カメラ
     this.camera = new THREE.PerspectiveCamera(
       45,
       window.innerWidth / window.innerHeight,
@@ -221,10 +202,8 @@ class SumoGame {
     this.camera.position.copy(this.cameraBasePos);
     this.camera.lookAt(this.cameraLookAt);
 
-    // カメラ基準の平面移動ベクトルの計算
     this.computeCameraVectors();
 
-    // 3. WebGL レンダラー（明るく豊かな発色・ACESトーンマッピング）
     this.renderer = new THREE.WebGLRenderer({ antialias: window.devicePixelRatio < 1.5, powerPreference: 'high-performance' });
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -236,10 +215,8 @@ class SumoGame {
     this.renderer.debug.checkShaderErrors = false;
     document.body.appendChild(this.renderer.domElement);
 
-    // 4. 照明（相撲場の吊り屋根照明）
     this.setupLighting();
 
-    // 5. 各種マネージャー
     this.soundManager = new SoundManager();
     this.particleManager = new ParticleManager(this.scene);
     this.halfResFx = new HalfResFx(this.particleManager.fx);
@@ -247,7 +224,6 @@ class SumoGame {
       sound: this.soundManager,
       particle: this.particleManager,
       showBanner: (m, s, ms) => {
-        // アナリティクス: 1番ごとの勝負(勝った力士と決まり手)・取り直し
         if (m === '勝負あり' || m.includes('取り直し')) reportDeepAnalytics('bout_end', { banner: m, detail: s });
         this.uiManager.showBanner(m, s, ms);
       },
@@ -256,14 +232,11 @@ class SumoGame {
     this.inputManager = new InputManager();
     this.uiManager = new UIManager();
 
-    // 6. 土俵ステージの構築
     this.dohyo = new Dohyo();
     this.scene.add(this.dohyo.mesh);
 
-    // 爆発のたびに、土俵へ焦げ跡を付ける
     this.particleManager.onScorch = (pos, radius, strength) => this.dohyo.addScorch(pos, radius, strength);
 
-    // 最大級の爆発では、画面全体が一瞬、炎の色に染まる
     const blastFlash = document.createElement('div');
     blastFlash.style.cssText =
       'position:fixed;inset:0;pointer-events:none;z-index:5000;opacity:0;' +
@@ -277,7 +250,6 @@ class SumoGame {
       blastFlash.style.opacity = '0';
     };
 
-    // 観客席・大相撲アリーナ（溜席・マス席・吊り屋根）の構築
     this.audience = new Audience({
       dohyoRadius: this.dohyo.radius,
       innerRadius: this.dohyo.radius + 1.4,
@@ -286,7 +258,6 @@ class SumoGame {
     });
     this.scene.add(this.audience.mesh);
 
-    // 7. 力士の見た目(最大4人: 東方 蒼天龍・西方 紅炎山・翠嵐海・金剛峰)
     FIGHTERS.forEach((f, i) => {
       const view = new FighterView(i, f.name, { skinColor: f.skin, mawashiColor: f.mawashi, hairColor: f.hair }, this.soundManager, this.particleManager, `${i + 1}P`);
       this.scene.add(view.mesh);
@@ -295,15 +266,12 @@ class SumoGame {
     });
     this.showViews(2, [null, null]);
 
-    // リサイズ監視
     window.addEventListener('resize', this.onWindowResize.bind(this));
 
-    // リザルトのメニュー移動(WASD)は押した瞬間をためておく
     window.addEventListener('keydown', (e) => {
       if (this.uiManager.isVictoryModalOpen() && this.menuNav.pushKey(e)) e.preventDefault();
     });
 
-    // リザルト画面: 再挑戦(CPU対戦だけ) / タイトルに戻る / ゲームを終了
     this.uiManager.onRematch = () => {
       this.uiManager.hideVictoryModal();
       this.soundManager.playTaiko();
@@ -317,7 +285,6 @@ class SumoGame {
       returnToHub();
     };
 
-    // タイトル画面(全ゲーム共通)。スタートでモード選択へ
     this.titleScreen = new ArcadeTitleScreen({
       slug: 'sumo-smash-3d',
       accentColor: ACCENT,
@@ -354,7 +321,6 @@ class SumoGame {
       })),
     ]);
 
-    // 初期状態はタイトル画面
     if (isPreviewMode()) {
       this.titleScreen.hide();
       this.startCpuBattle();
@@ -366,20 +332,18 @@ class SumoGame {
       if (this.benchScene === 'title') void waitFramesSettled().then(() => benchReady('title'));
     }
 
-    // アニメーションループ開始
     this.lastTime = performance.now();
     requestAnimationFrame(this.gameLoop.bind(this));
   }
 
   private setupLighting() {
-    // 1. 環境光＋半球光（全方向からの柔らかなアリーナ照明を1灯の半球光に集約してフラグメント負荷を軽減）
+    // 複数光源の負荷を避けるため環境光と半球光 1 灯でアリーナ全体を照らす
     const ambientLight = new THREE.AmbientLight(0xfff5e6, 0.75);
     this.scene.add(ambientLight);
     const hemiLight = new THREE.HemisphereLight(0xfff8ee, 0xd8c3a5, 1.35);
     hemiLight.position.set(0, 30, 0);
     this.scene.add(hemiLight);
 
-    // 2. 吊り屋根メインスポットライト/トップライト（土俵全体を力強く照らす）
     const mainLight = new THREE.DirectionalLight(0xffffff, 2.0);
     mainLight.position.set(0, 28, 6);
     mainLight.castShadow = true;
@@ -394,7 +358,6 @@ class SumoGame {
     mainLight.shadow.bias = -0.0008;
     this.scene.add(mainLight);
 
-    // 3. 背後リムライト（奥から輪郭を美しく縁取る）
     const rimLight = new THREE.DirectionalLight(0xaad4ff, 0.9);
     rimLight.position.set(0, 16, -22);
     this.scene.add(rimLight);
@@ -413,10 +376,6 @@ class SumoGame {
     this.renderer.setSize(window.innerWidth, window.innerHeight);
   }
 
-  /**
-   * 土俵に立つ力士(n人)を、初期位置に出す。使わない分は隠す。labels は頭上マーカーの文字。
-   */
-  /** labels は力士ごとの頭上マーカーの文字。null は何も出さない */
   private showViews(n: number, labels: (string | null)[]) {
     this.activeCount = n;
     this.views.forEach((v, i) => {
@@ -435,7 +394,6 @@ class SumoGame {
     });
   }
 
-  /** 試合の画面の共通の準備(CPU対戦・オンライン対戦) */
   private prepareBattleScreen() {
     this.cancelEntryFlow?.();
     this.cancelEntryFlow = null;
@@ -445,7 +403,6 @@ class SumoGame {
     this.camera.lookAt(this.cameraLookAt);
     this.computeCameraVectors();
 
-    // 吹き飛んだ客席・土俵の焦げ跡・残留爆発エフェクトを元に戻す(新しい試合ごと)
     this.particleManager.clear();
     this.audience.restoreAll();
     this.dohyo.clearScorches();
@@ -517,9 +474,6 @@ class SumoGame {
     return sim;
   }
 
-  /**
-   * CPU対戦(百人組手: 1P=自分 vs 1〜100番のCPU力士、最大3体同時降下)。シミュレーションはこのブラウザの中で動かす。
-   */
   public startCpuBattle() {
     reportDeepAnalytics('progression_update', { mode: 'CPU対戦' });
     reportRoundStart({ mode: 'CPU対戦' });
@@ -596,7 +550,6 @@ class SumoGame {
     }
   }
 
-  /** 百人組手で敵(slot 1〜3)が土俵下に落ちたときの補充予約 */
   private onKumiteEnemyFell(slot: number) {
     if (!this.cpu || this.cpu.benchAis || this.inTutorial) return;
     this.blastedFighters.delete(slot);
@@ -606,10 +559,8 @@ class SumoGame {
     }
     this.cpu.slotSpecs[slot] = null;
 
-    // すでに100体すべて撃破済み、または100体目まで手配済みなら補充しない
     if (this.cpu.nextEnemyNumber > KUMITE_TOTAL) return;
 
-    // 現在土俵上に残っている敵の数 + 降下予約中の敵の数
     let activeEnemies = 0;
     const busySlots = new Set<number>();
     for (let s = 1; s <= 3; s++) {
@@ -643,7 +594,6 @@ class SumoGame {
     }
   }
 
-  /** 上空から降下予約された敵力士を実際にスポーンさせる */
   private spawnKumiteDrop(slot: number, spec: KumiteEnemySpec) {
     if (!this.cpu) return;
     const { sim, ais } = this.cpu;
@@ -685,7 +635,6 @@ class SumoGame {
     view.gone = false;
     view.mesh.visible = true;
 
-    // 十番ごとの大関・横綱級や百獣王が降ってくるときは呼び出しバナーを表示
     if (spec.archetype === 'boss') {
       this.uiManager.showBanner(spec.rankLabel, spec.name, 1300);
     }
@@ -715,9 +664,6 @@ class SumoGame {
     sim.start();
   }
 
-  /**
-   * タイトル画面へ復帰
-   */
   public returnToTitle() {
     this.showTitle();
     this.soundManager.playHyoshigi();
@@ -732,7 +678,7 @@ class SumoGame {
     this.cancelEntryFlow?.();
     this.cancelEntryFlow = null;
     this.entryBlocked = false;
-    this.leaveOnline();                                       // オンラインの途中だった場合の片付け(オフラインでは何もしない)
+    this.leaveOnline();
     this.cpu = null;
     this.particleManager.clear();
     this.audience.restoreAll();
@@ -768,7 +714,6 @@ class SumoGame {
     ];
   }
 
-  /** モード選択(CPU対戦 / オンライン対戦) */
   private openModeSelect(refresh = true) {
     this.gameState = 'menu';
     this.titleScreen.hide();
@@ -800,9 +745,6 @@ class SumoGame {
     return performance.now() >= this.inputArmTime;
   }
 
-  /**
-   * メインループ
-   */
   private gameLoop(time: number) {
     requestAnimationFrame(this.gameLoop.bind(this));
 
@@ -823,22 +765,15 @@ class SumoGame {
       this.updateBattle(dt);
     }
 
-    // 観客の生き生きとしたアニメーション更新（ざわめき・熱狂・拍手・前方詰め補充）と土俵の焦げ跡フェードアウト
     this.audience.update(dt, this.isRoundActive, this.particleManager.shakeIntensity);
     this.dohyo.update(dt);
 
-    // 毎フレーム末尾で入力単発バッファをクリア
     this.inputManager.update();
 
-    // レンダリング
     this.halfResFx.render(this.renderer, this.scene, this.camera);
   }
 
-  /**
-   * タイトル画面中の更新
-   */
   private updateTitleScreen(dt: number) {
-    // カメラの優雅なアトラクト旋回
     this.titleCameraAngle += dt * 0.18;
     const camRadius = 20.0;
     this.camera.position.set(
@@ -848,14 +783,9 @@ class SumoGame {
     );
     this.camera.lookAt(0, 1.2, 0);
 
-    // 土俵に立つ力士は構えアニメーション
     for (let i = 0; i < this.activeCount; i++) this.views[i].idle(dt);
-
   }
 
-  /**
-   * リザルトのメニュー操作(再挑戦 / タイトルに戻る / ゲームを終了)
-   */
   private updateResultMenu(padConfirm: boolean, padExit: boolean) {
     if (this.entryBlocked) return;
     const pad = readPad();
@@ -875,11 +805,6 @@ class SumoGame {
     }
   }
 
-  // ---------------------------------------------------------------
-  // オンライン対戦: モード選択 → 待機 → 対戦(サーバーのシミュレーションを表示し、自分の操作を送る) → 結果
-  // ---------------------------------------------------------------
-
-  /** START: モード選択を出す(オンライン対戦が開かれていなければ、その項目は選べない)。 */
   private async onStartPressed() {
     if (this.startingFlow) return;
     this.startingFlow = true;
@@ -889,10 +814,9 @@ class SumoGame {
       this.startingFlow = false;
     }
     if (this.gameState !== 'title') return;
-    this.openModeSelect(false);                               // 開催されていなくても、オンライン対戦の項目は出す(選べない)
+    this.openModeSelect(false);
   }
 
-  /** 画面の上部に出す短い案内(接続が切れた・相手が抜けた など) */
   private showNotice(text: string) {
     if (!this.noticeEl) {
       this.noticeEl = document.createElement('div');
@@ -917,7 +841,7 @@ class SumoGame {
     this.wireOnline();
     if (!this.waitScreen) {
       this.waitScreen = new WaitScreen(this.net, {
-        onBack: () => {                                       // 退出してモード選択へ(接続も切る)
+        onBack: () => {
           this.leaveOnline();
           this.openModeSelect();
         },
@@ -931,7 +855,6 @@ class SumoGame {
     this.waitScreen.show();
   }
 
-  /** サーバーからの通知の受け口(1回だけ登録する)。 */
   private wireOnline() {
     if (this.onlineWired) return;
     this.onlineWired = true;
@@ -984,7 +907,6 @@ class SumoGame {
     this.roundState = 'standby';
   }
 
-  /** 試合の結果が届いた(二本先取・最後の1人)。 */
   private onOnlineResults(res: ResultsMsg) {
     if (this.gameState !== 'battle' || !this.match) return;
     if (res.w === null) {                                     // 全員が抜けた
@@ -998,7 +920,6 @@ class SumoGame {
     this.showOnlineVictory(res.w, res.s, me);
   }
 
-  /** オンラインの結果表示: 勝者と順位表。自分が勝ったかを添える。 */
   private showOnlineVictory(winner: number, wins: number[], me: number) {
     this.modalShown = true;
     this.soundManager.playTaiko();
@@ -1017,7 +938,6 @@ class SumoGame {
     guideResult();
   }
 
-  /** オンラインの途中だった場合の片付け。オフラインでは何も起きない。 */
   private leaveOnline() {
     this.soundManager.setOnlineSync(false);
     this.waitScreen?.hide();
@@ -1031,14 +951,6 @@ class SumoGame {
     }
   }
 
-  // ---------------------------------------------------------------
-  // バトル中の1フレーム
-  // ---------------------------------------------------------------
-
-  /**
-   * バトル中の更新。CPU対戦はブラウザ内のシミュレーションを進め、オンライン対戦はサーバーから届いた状態を取り出す。
-   * どちらも「力士の状態+演出イベント」を受け取って、同じ経路で描く。
-   */
   private updateBattle(dt: number) {
     let snaps: FighterSnap[] | null = null;
     let wins: number[] = [];
@@ -1047,12 +959,10 @@ class SumoGame {
     let events: FxEvent[] = [];
 
     if (this.cpu) {
-      // 1P は自分の操作、slot 1〜3 は CPU(百人組手)
       const { sim, ais, benchAis } = this.cpu;
       const isPreview = isPreviewMode();
       let mine: FighterInput;
       if (benchAis) {
-        // 全員 CPU: それぞれ、いちばん近い相手を狙う
         const inputs = sim.fighters.map((f, i) => {
           let nearest = sim.fighters[(i + 1) % sim.fighters.length];
           let best = Infinity;
@@ -1112,7 +1022,6 @@ class SumoGame {
         }
       }
       if (!benchAis) {
-        // 降下予約中の力士のタイマーを進める
         if (!this.inTutorial && sim.phase === 'active' && this.cpu.pendingDrops.length > 0) {
           const remaining: typeof this.cpu.pendingDrops = [];
           for (const drop of this.cpu.pendingDrops) {
@@ -1255,10 +1164,8 @@ class SumoGame {
       }
     }
 
-    // 演出(効果音・粒子・バナー・爆破)
     for (const ev of events) replayFx(ev, this.fxSink);
 
-    // 力士の状態を画面に反映する
     if (snaps) {
       if (rc !== this.lastRc) {
         this.lastRc = rc;
@@ -1284,7 +1191,6 @@ class SumoGame {
     this.applyCameraShake();
   }
 
-  /** CPU対戦の結果(勝った人の番号 0=自分 1=CPU)。百人組手では撃破数を表示し、ランキング登録(100体撃破は完全制覇スター)を行う。 */
   private showVictory(winner: number) {
     this.soundManager.playTaiko();
     this.soundManager.playBgm('menu');
@@ -1334,13 +1240,9 @@ class SumoGame {
     guideResult();
   }
 
-  /**
-   * HUDの更新
-   */
   private updateHud(wins: number[]) {
     const v = this.views;
     if (this.match) {
-      // オンライン(多人数): 上部バーに全員のダメージ・得点。技の箱(下部中央)は自分の分
       const me = v[this.match.slot];
       this.uiManager.updateMulti(
         v.slice(0, this.activeCount).map((f, i) => ({ damage: f.damagePercent, wins: wins[i] ?? 0, out: f.gone || f.state === 'fall' || f.position.y < -1.8 }))
@@ -1386,7 +1288,6 @@ class SumoGame {
     );
   }
 
-  /** カメラ基準の入力をワールド座標の移動入力に変換する */
   private toWorldMoveInput(raw: PlayerInputState): FighterMoveInput {
     const move = this.worldMoveTmp.set(0, 0, 0);
     if (raw.isMoving) {
@@ -1406,10 +1307,6 @@ class SumoGame {
     };
   }
 
-  /**
-   * 場外・客席への落下の大爆発。画面の大半を炎と煙が埋める。
-   * audienceRadius > 0 なら、その範囲の観客も吹き飛ばす。
-   */
   private triggerMegaBlast(center: THREE.Vector3, audienceRadius: number) {
     benchMark(audienceRadius > 0 ? 'mega-blast audience' : 'mega-blast');
     if (audienceRadius > 0) this.audience.explodeAt(center, audienceRadius);
@@ -1419,10 +1316,7 @@ class SumoGame {
     this.soundManager.duckBgm(1.1);
   }
 
-  /**
-   * サーバーまたはシミュレータからの爆発イベント。
-   * 各力士の落下ごとに発生する。既に客席突入で爆破済みの力士は二重発火を防止。
-   */
+  /** 客席突入で既に爆破済みの力士に対する二重発火を防ぎつつ爆発を再生する */
   private onBlastEvent(center: THREE.Vector3, audienceRadius: number) {
     let nearestIdx = -1;
     let minDist = Infinity;
@@ -1435,7 +1329,6 @@ class SumoGame {
       }
     }
 
-    // 既に客席突入で爆破済みならスキップ
     if (nearestIdx >= 0 && minDist < 5.0 && this.blastedFighters.has(nearestIdx)) {
       return;
     }
@@ -1447,10 +1340,6 @@ class SumoGame {
     this.triggerMegaBlast(center, effRadius);
   }
 
-  /**
-   * 力士が客席に突っ込んだら、その場で客席を爆破する(観客と座布団が吹き飛ぶ)
-   * 複数人対戦でも、突っ込んだ各力士ごとに爆破が発生する。
-   */
   private checkSeatBlast() {
     const seatInner = this.dohyo.radius + 1.4;
     for (let i = 0; i < this.activeCount; i++) {
@@ -1462,15 +1351,11 @@ class SumoGame {
       const floor = this.audience.floorHeightAt(r);
       if (f.position.y > floor + 0.9) continue; // まだ客席の上を飛んでいる
 
-      // 客席ごと大爆破(観客と座布団が吹き飛ぶ)
       this.blastedFighters.add(i);
       this.triggerMegaBlast(new THREE.Vector3(f.position.x, floor + 0.7, f.position.z), 9);
     }
   }
 
-  /**
-   * カメラシェイク
-   */
   private applyCameraShake() {
     const shake = this.particleManager.shakeIntensity;
     if (shake > 0) {
@@ -1484,7 +1369,6 @@ class SumoGame {
   }
 }
 
-// 起動
 window.addEventListener('DOMContentLoaded', () => {
   new SumoGame();
 });

@@ -5,7 +5,7 @@ export type TimeAttackState = 'READY' | 'COUNTDOWN' | 'RACING' | 'GOAL';
 export interface SectorInfo {
   index: number;
   timeMs: number;
-  deltaMs: number; // vs best sector (negative = faster)
+  deltaMs: number; // ベスト区間との差（負の値が速い）
   /** 比べる相手(ライバル・ベストタイム)の区間タイムがあったか(無ければ deltaMs は 0) */
   hasRef?: boolean;
 }
@@ -20,22 +20,22 @@ export interface TimeAttackResult {
   /** この走行の前のベストタイム(初めての完走なら undefined) */
   prevBestMs?: number;
   carName: string;
-  /** The time limit ran out before the goal (no record is saved). */
+  /** ゴール前に制限時間切れになった場合は true（記録は保存しない）。 */
   timedOut?: boolean;
-  /** Drift points banked in the run (competitive courses). */
+  /** 競技コースで確定したドリフトスコア。 */
   driftScore?: number;
-  /** Progress reached, 0..1 (shown when timed out). */
+  /** 到達した進行度 0..1（タイムアップ時の表示用）。 */
   progress?: number;
 }
 
-/** Maximum race duration (5 minutes / 300,000 ms) safety limit to prevent infinite idling/stuck state */
+/** 放置・スタック時の無限継続を防ぐ最大レース時間（5分 = 300,000 ms）。 */
 export const MAX_RACE_TIME_MS = 5 * 60 * 1000;
 
-/** Time-limit checkpoint rules: start with `initialMs`, every gate adds `bonusMs`; run out and the race is over. */
+/** チェックポイント制限時間ルール（初期持ち時間 initialMs、ゲート通過ごとに bonusMs 加算）。 */
 export interface TimeLimitRules {
   initialMs: number;
   bonusMs: number;
-  /** Progress fractions of the gates, ascending. */
+  /** ゲート配置の進行度（昇順）。 */
   gates: number[];
 }
 
@@ -53,19 +53,13 @@ export interface TimeAttackCallbacks {
   onTimeUpdate?: (timeMs: number, formatted: string) => void;
   onSectorPassed?: (sector: SectorInfo) => void;
   onGoal?: (result: TimeAttackResult) => void;
-  /** Time left on the limit, every racing frame (only with rules). */
+  /** 制限時間ルール有効時に毎フレーム残り時間を通知する。 */
   onRemaining?: (remainingMs: number) => void;
-  /** A time-limit gate was passed: bonus added. */
+  /** チェックポイント通過時の加算時間を通知する。 */
   onGate?: (index: number, bonusMs: number) => void;
 }
 
-/**
- * Manages the Time Attack lifecycle:
- * - Start line grid & countdown sequence (3, 2, 1, GO!)
- * - Accurate millisecond stopwatch
- * - Split / Sector checkpoint triggers
- * - Goal finish line detection & record storage (localStorage)
- */
+/** カウントダウン・区間計測・ゴール判定・ローカル記録保存までのタイムアタック進行を管理する。 */
 export class TimeAttackManager {
   public state: TimeAttackState = 'READY';
   public elapsedTimeMs: number = 0;
@@ -81,22 +75,20 @@ export class TimeAttackManager {
   private sectorTimes: number[] = [];
   private lastSectorStartMs: number = 0;
 
-  // Checkpoints along the route (fractional progress 0.0 to 1.0)
-  // E.g., Sector 1 at 0.33, Sector 2 at 0.66, Goal at 1.0
+  // ルート進行度(0.0〜1.0)の通過判定位置（Ghost.ts の SECTOR_FRACTIONS と同期）
   private checkFractions = [0.33, 0.66, 0.98];
   private nextCheckIdx = 0;
 
-  // Countdown timing
   private countdownTimer: number = 0;
   private countdownStep: number = 3;
 
-  // Time limit (optional) and the reference run the sector deltas are measured against (optional; default: stored best)
+  // 制限時間ルールと区間比較用の基準タイム（未指定時はローカルのベスト記録）
   private rules: TimeLimitRules | null = null;
   public remainingMs: number = 0;
   private nextGate = 0;
   private referenceSectors: number[] | null = null;
   private lastProgress = 0;
-  /** Set by the caller (drift score of the run) so it can be put in the result. */
+  /** リザルトへ含めるドリフトスコアの取得関数。 */
   public driftScoreProvider: (() => number) | null = null;
   /** 検証用: 途中から始めた走行。ベストタイムを保存しない */
   public devNoSave = false;
@@ -137,9 +129,6 @@ export class TimeAttackManager {
     this.callbacks.onStateChange?.(this.state);
   }
 
-  /**
-   * Starts the countdown sequence: 3 -> 2 -> 1 -> GO!
-   */
   public startCountdown(): void {
     this.reset();
     this.state = 'COUNTDOWN';
@@ -211,7 +200,6 @@ export class TimeAttackManager {
       this.callbacks.onTimeUpdate?.(this.elapsedTimeMs, this.formatTime(this.elapsedTimeMs));
       this.lastProgress = progressFraction;
 
-      // 5分（300,000ms）の最大安全リミット（放置・スタック対策）
       if (this.elapsedTimeMs >= MAX_RACE_TIME_MS) {
         this.timeUp();
         return;
@@ -232,12 +220,10 @@ export class TimeAttackManager {
         }
       }
 
-      // Checkpoint and sector progression
       if (this.nextCheckIdx < this.checkFractions.length) {
         const targetFrac = this.checkFractions[this.nextCheckIdx];
 
         if (this.nextCheckIdx < this.sectorCount - 1) {
-          // Sector 1 or Sector 2 checkpoint
           if (progressFraction >= targetFrac && progressFraction < targetFrac + 0.12) {
             const secTime = this.elapsedTimeMs - this.lastSectorStartMs;
             this.lastSectorStartMs = this.elapsedTimeMs;
@@ -258,9 +244,7 @@ export class TimeAttackManager {
             this.nextCheckIdx++;
           }
         } else {
-          // Final Goal Checkpoint (after completing sector checkpoints)
           if (this.nextCheckIdx === this.sectorCount - 1 && progressFraction >= targetFrac) {
-            // GOAL reached!
             this.finishRace();
           }
         }
@@ -335,7 +319,7 @@ export class TimeAttackManager {
     this.callbacks.onStateChange?.(this.state);
   }
 
-  /** The time limit ran out: the race ends without a record. */
+  /** 制限時間切れ時に記録を保存せずレースを終了する。 */
   private timeUp(): void {
     this.state = 'GOAL';
     this.remainingMs = 0;

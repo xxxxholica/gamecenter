@@ -50,15 +50,10 @@ const css = `
 const hex = (c: number): string => '#' + c.toString(16).padStart(6, '0');
 
 /**
- * オンライン対戦の接続・参加と、待機画面。
- *  - 開いたら接続して自動で参加する(名前はサーバーが走り屋の二つ名からランダムに付ける)。2人目が入ると30秒で自動開始。
- *  - マシン選択・コース希望の間は何も表示しない(選んでいる間に開始時間が来ても、そのまま始まる)。
- *    閉鎖・切断などで参加できなくなった時はタイトルへ戻す。
- *  - コース希望まで進んだあとの待機画面(setWaitingVisible(true))で、参加者・開始までの残り(あと◯秒 / 待機中)を出す。
- *    待機画面はコントローラーとキーボードで操作できる: レバー/WASDでボタンを選び、A/START/Enter で決定、B/Backspace で戻る。
+ * オンライン対戦の接続・待機画面。
+ * マシン選択・コース希望中も裏で接続を維持し、待機状態(setWaitingVisible(true))のみ UI を表示する。
  */
 export class LobbyScreen {
-  /** 接続・参加・参加できない状態(共通部品)。このクラスは skyway の画面と操作を受け持つ。 */
   private readonly conn: LobbyConnection<RoomMsg, ServerMsg, ClientMsg>;
   private readonly container: HTMLElement;
   private readonly deps: LobbyDeps;
@@ -98,7 +93,6 @@ export class LobbyScreen {
     return r?.players.find((p) => p.id === r.you)?.course ?? null;
   }
 
-  /** 他の参加者が使っているマシンの色(body)。 */
   public othersBodies(): Set<number> {
     const r = this.conn.room;
     const set = new Set<number>();
@@ -111,7 +105,6 @@ export class LobbyScreen {
     this.conn.setRoom(m);
   }
 
-  /** 待機画面(参加者・開始までの残り)を出す/隠す。マシン選択・コース希望の間は隠す。 */
   public setWaitingVisible(on: boolean): void {
     this.waiting = on;
     this.nav.stop();
@@ -176,7 +169,6 @@ export class LobbyScreen {
 
     if (!this.waiting) return;                              // マシン選択・コース希望の間は何も出さない
 
-    // 待機画面
     const card = el('div', { cls: 'lobby-card wait' }, el('h2', { textContent: 'オンライン対戦' }));
     this.countEl = el('div', { cls: 'lb-count', textContent: c.label() });
     card.append(this.countEl);

@@ -12,11 +12,9 @@ export class TextureGenerator {
     canvas.height = 512;
     const ctx = canvas.getContext('2d')!;
 
-    // Dark reddish-brown brick background
     ctx.fillStyle = '#2b1b17';
     ctx.fillRect(0, 0, 512, 512);
 
-    // Brick mortar lines
     ctx.fillStyle = '#140c0a';
     const brickH = 32;
     const brickW = 64;
@@ -28,12 +26,10 @@ export class TextureGenerator {
       }
     }
 
-    // Graffiti Art
     ctx.save();
     ctx.translate(256, 256);
     ctx.rotate(-0.08);
 
-    // Splatter dots
     const colors = ['#00f0ff', '#ffe600', '#ff1a1a', '#ffffff'];
     for (let i = 0; i < 40; i++) {
       ctx.fillStyle = colors[i % colors.length];
@@ -45,7 +41,6 @@ export class TextureGenerator {
       ctx.fill();
     }
 
-    // Graffiti wildstyle arrow
     ctx.fillStyle = '#ffe600';
     ctx.beginPath();
     ctx.moveTo(-180, 50);
@@ -55,22 +50,18 @@ export class TextureGenerator {
     ctx.closePath();
     ctx.fill();
 
-    // Graffiti text
     ctx.font = "900 76px 'Hiragino Kaku Gothic StdN', 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic UI', 'Meiryo', system-ui, sans-serif";
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
 
-    // Black heavy shadow/outline
     ctx.strokeStyle = '#000000';
     ctx.lineWidth = 14;
     ctx.strokeText(tag, 0, 0);
 
-    // Neon cyan inner glow
     ctx.strokeStyle = '#00f0ff';
     ctx.lineWidth = 6;
     ctx.strokeText(tag, 0, 0);
 
-    // Yellow fill
     ctx.fillStyle = '#ffe600';
     ctx.fillText(tag, 0, 0);
 
@@ -92,7 +83,6 @@ export class TextureGenerator {
     canvas.height = 256;
     const ctx = canvas.getContext('2d')!;
 
-    // Golden metallic base
     const grad = ctx.createLinearGradient(0, 0, 256, 256);
     grad.addColorStop(0, '#ffe600');
     grad.addColorStop(0.5, '#e6b800');
@@ -100,12 +90,10 @@ export class TextureGenerator {
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, 256, 256);
 
-    // Dark border
     ctx.lineWidth = 12;
     ctx.strokeStyle = '#000000';
     ctx.strokeRect(6, 6, 244, 244);
 
-    // Corner rivets
     const rivets = [
       [24, 24], [232, 24], [24, 232], [232, 232]
     ];
@@ -120,7 +108,6 @@ export class TextureGenerator {
       ctx.fill();
     });
 
-    // Question Mark '?'
     ctx.font = "900 150px 'Hiragino Kaku Gothic StdN', 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic UI', 'Meiryo', system-ui, sans-serif";
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -150,7 +137,6 @@ export class TextureGenerator {
     ctx.strokeStyle = '#181818';
     ctx.strokeRect(7, 7, 242, 242);
 
-    // Corner rivets
     const rivets = [[24, 24], [232, 24], [24, 232], [232, 232]];
     rivets.forEach(([rx, ry]) => {
       ctx.fillStyle = '#111111';
@@ -176,14 +162,12 @@ export class TextureGenerator {
     ctx.fillStyle = '#110b0a';
     ctx.fillRect(0, 0, 256, 256);
 
-    // 4 brick segments
     ctx.fillStyle = '#a84128';
     ctx.fillRect(6, 6, 118, 118);
     ctx.fillRect(132, 6, 118, 118);
     ctx.fillRect(6, 132, 118, 118);
     ctx.fillRect(132, 132, 118, 118);
 
-    // Brick texture details
     ctx.fillStyle = '#7a2815';
     ctx.fillRect(10, 10, 50, 14);
     ctx.fillRect(140, 30, 40, 14);
@@ -207,11 +191,9 @@ export class TextureGenerator {
     ctx.fillStyle = '#a67c52';
     ctx.fillRect(0, 0, 256, 256);
 
-    // Packing tape
     ctx.fillStyle = '#c79d6b';
     ctx.fillRect(100, 0, 56, 256);
 
-    // Fragile stencil mark
     ctx.strokeStyle = '#4a2f1b';
     ctx.lineWidth = 4;
     ctx.strokeRect(20, 180, 80, 50);
@@ -219,7 +201,6 @@ export class TextureGenerator {
     ctx.font = 'bold 18px sans-serif';
     ctx.fillText('FRAGILE', 26, 212);
 
-    // Barcode
     ctx.fillStyle = '#2b1b10';
     for (let x = 160; x < 230; x += 4 + Math.random() * 6) {
       ctx.fillRect(x, 190, 2 + Math.random() * 3, 35);
@@ -239,13 +220,11 @@ export class TextureGenerator {
     canvas.height = 512;
     const ctx = canvas.getContext('2d')!;
 
-    // Black vinyl
     ctx.fillStyle = '#0a0a0a';
     ctx.beginPath();
     ctx.arc(256, 256, 254, 0, Math.PI * 2);
     ctx.fill();
 
-    // Grooves
     ctx.strokeStyle = '#1a1a1a';
     ctx.lineWidth = 2;
     for (let r = 130; r < 250; r += 6) {
@@ -254,19 +233,16 @@ export class TextureGenerator {
       ctx.stroke();
     }
 
-    // Center record label
     ctx.fillStyle = '#ffe600';
     ctx.beginPath();
     ctx.arc(256, 256, 110, 0, Math.PI * 2);
     ctx.fill();
 
-    // Red inner ring
     ctx.fillStyle = '#ff1a1a';
     ctx.beginPath();
     ctx.arc(256, 256, 80, 0, Math.PI * 2);
     ctx.fill();
 
-    // Text on label
     ctx.font = "900 22px 'Hiragino Kaku Gothic StdN', 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic UI', 'Meiryo', system-ui, sans-serif";
     ctx.fillStyle = '#000000';
     ctx.textAlign = 'center';
@@ -274,7 +250,6 @@ export class TextureGenerator {
     ctx.font = 'bold 14px sans-serif';
     ctx.fillText('33 1/3 RPM', 256, 264);
 
-    // Spindle hole
     ctx.fillStyle = '#ffffff';
     ctx.beginPath();
     ctx.arc(256, 256, 16, 0, Math.PI * 2);
@@ -298,29 +273,24 @@ export class TextureGenerator {
     canvas.height = 160;
     const ctx = canvas.getContext('2d')!;
 
-    // Background shell
     ctx.fillStyle = isGold ? '#ffe600' : '#1a1a1a';
     ctx.fillRect(0, 0, 256, 160);
 
-    // Label sticker
     ctx.fillStyle = isGold ? '#fff480' : '#00f0ff';
     ctx.fillRect(20, 16, 216, 128);
 
-    // Spool window cutouts
     ctx.fillStyle = isGold ? '#b38600' : '#0a0a0a';
     ctx.beginPath();
     ctx.arc(80, 80, 24, 0, Math.PI * 2);
     ctx.arc(176, 80, 24, 0, Math.PI * 2);
     ctx.fill();
 
-    // Spool cogs
     ctx.fillStyle = '#ffffff';
     ctx.beginPath();
     ctx.arc(80, 80, 8, 0, Math.PI * 2);
     ctx.arc(176, 80, 8, 0, Math.PI * 2);
     ctx.fill();
 
-    // Cassette text
     ctx.font = "900 20px 'Hiragino Kaku Gothic StdN', 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic UI', 'Meiryo', system-ui, sans-serif";
     ctx.textAlign = 'center';
     ctx.fillStyle = '#000000';
@@ -340,21 +310,17 @@ export class TextureGenerator {
     canvas.height = 256;
     const ctx = canvas.getContext('2d')!;
 
-    // Asphalt grey
     ctx.fillStyle = '#1e1e22';
     ctx.fillRect(0, 0, 512, 256);
 
-    // Pavement noise
     ctx.fillStyle = '#292930';
     for (let i = 0; i < 600; i++) {
       ctx.fillRect(Math.random() * 512, Math.random() * 256, 2, 2);
     }
 
-    // Street yellow curb stripe
     ctx.fillStyle = '#ffe600';
     ctx.fillRect(0, 236, 512, 20);
 
-    // Asphalt cracks
     ctx.strokeStyle = '#111114';
     ctx.lineWidth = 3;
     ctx.beginPath();
@@ -405,11 +371,9 @@ export class TextureGenerator {
     canvas.height = 512;
     const ctx = canvas.getContext('2d')!;
 
-    // White/ivory subway tiles
     ctx.fillStyle = '#e8e8e4';
     ctx.fillRect(0, 0, 512, 512);
 
-    // Grout grid
     ctx.fillStyle = '#444444';
     const tileH = 28;
     const tileW = 56;
@@ -421,13 +385,11 @@ export class TextureGenerator {
       }
     }
 
-    // Green mosaic top band
     ctx.fillStyle = '#0f5235';
     ctx.fillRect(0, 40, 512, 40);
     ctx.fillStyle = '#ffe600';
     ctx.fillRect(0, 76, 512, 4);
 
-    // Subway tag
     ctx.font = "900 64px 'Hiragino Kaku Gothic StdN', 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic UI', 'Meiryo', system-ui, sans-serif";
     ctx.fillStyle = '#000000';
     ctx.fillText('42 ST SUBWAY', 64, 72);
@@ -439,7 +401,6 @@ export class TextureGenerator {
     return texture;
   }
 
-  /** ネオン面の背景壁: 暗い地にシアンとマゼンタの格子 */
   public static getNeonGridTexture(): THREE.CanvasTexture {
     const key = 'neon_grid';
     if (this.cache.has(key)) return this.cache.get(key)!;
@@ -484,16 +445,13 @@ export class TextureGenerator {
     canvas.height = 256;
     const ctx = canvas.getContext('2d')!;
 
-    // Black frame
     ctx.fillStyle = '#0a0a0f';
     ctx.fillRect(0, 0, 512, 256);
 
-    // Border neon line
     ctx.strokeStyle = '#00f0ff';
     ctx.lineWidth = 8;
     ctx.strokeRect(16, 16, 480, 224);
 
-    // Neon text
     ctx.font = "900 58px 'Hiragino Kaku Gothic StdN', 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic UI', 'Meiryo', system-ui, sans-serif";
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -523,24 +481,20 @@ export class TextureGenerator {
     canvas.height = 256;
     const ctx = canvas.getContext('2d')!;
 
-    // Dark hoodie navy fabric
     ctx.fillStyle = '#182030';
     ctx.fillRect(0, 0, 256, 256);
 
-    // Stencil graffiti circle
     ctx.strokeStyle = '#ffe600';
     ctx.lineWidth = 10;
     ctx.beginPath();
     ctx.arc(128, 128, 88, 0, Math.PI * 2);
     ctx.stroke();
 
-    // Star icon top
     ctx.fillStyle = '#ff1a1a';
     ctx.beginPath();
     ctx.arc(128, 64, 14, 0, Math.PI * 2);
     ctx.fill();
 
-    // Stencil text
     ctx.font = "900 44px 'Hiragino Kaku Gothic StdN', 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic UI', 'Meiryo', system-ui, sans-serif";
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -565,18 +519,15 @@ export class TextureGenerator {
     canvas.height = 256;
     const ctx = canvas.getContext('2d')!;
 
-    // Dark cast iron
     ctx.fillStyle = '#222226';
     ctx.fillRect(0, 0, 256, 256);
 
-    // Rim
     ctx.strokeStyle = '#3a3a40';
     ctx.lineWidth = 12;
     ctx.beginPath();
     ctx.arc(128, 128, 116, 0, Math.PI * 2);
     ctx.stroke();
 
-    // Vent holes
     ctx.fillStyle = '#0c0c10';
     for (let angle = 0; angle < Math.PI * 2; angle += Math.PI / 4) {
       const hx = 128 + Math.cos(angle) * 75;
@@ -586,7 +537,6 @@ export class TextureGenerator {
       ctx.fill();
     }
 
-    // Center text
     ctx.font = "900 24px 'Hiragino Kaku Gothic StdN', 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic UI', 'Meiryo', system-ui, sans-serif";
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -637,17 +587,14 @@ export class TextureGenerator {
     canvas.height = 256;
     const ctx = canvas.getContext('2d')!;
 
-    // Wood cedar staves
     ctx.fillStyle = '#654321';
     ctx.fillRect(0, 0, 256, 256);
 
-    // Stave vertical lines
     ctx.fillStyle = '#3e2714';
     for (let x = 0; x < 256; x += 16) {
       ctx.fillRect(x, 0, 2, 256);
     }
 
-    // Steel tension hoops
     ctx.fillStyle = '#1a1a1a';
     ctx.fillRect(0, 40, 256, 12);
     ctx.fillRect(0, 120, 256, 12);

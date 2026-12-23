@@ -1,11 +1,10 @@
-/** The stages of the game in on-screen order (left to right): one source for the course select, the loading screen and the records. */
+/** 画面上の左から右の並び順と一致するステージ定義（コース選択・ロード画面・記録で共有） */
 export interface StageInfo {
   id: string;
   title: string;
   sub: string;
   length: string;
   stars: string;
-  /** Short highlight shown as a tag on the card. */
   tag: string;
 }
 

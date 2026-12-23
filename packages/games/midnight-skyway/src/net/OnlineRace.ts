@@ -14,7 +14,6 @@ export interface StandingRow {
   name: string;
   color: number;
   me: boolean;
-  /** ゴール済みならタイム(ms) */
   timeMs: number | null;
 }
 
@@ -84,7 +83,6 @@ export class OnlineRace {
     );
   }
 
-  /** go を受けた: 状態の送信を始める。 */
   public begin(): void {
     this.racing = true;
     this.sendTimer = 0;
@@ -107,7 +105,7 @@ export class OnlineRace {
     }
   }
 
-  /** 毎フレーム(自車の物理の後)。progress は 0..1、elapsedMs はレース時計。 */
+  /** 自車の物理更新後に毎フレーム呼ぶ */
   public update(dt: number, cc: CarController, progress: number, elapsedMs: number): void {
     const now = performance.now();
     const count = Math.max(1, this.remotes.size);
@@ -145,7 +143,7 @@ export class OnlineRace {
 
   /** 相手車両のFK更新・パーティクル放出を1フレームに1台ずつ順番に回すためのカウンタ */
   private remoteTick = 0;
-  /** 相手の車ごとの、前回の「自車から見た前後の位置」(すれ違いの検出用) */
+  // すれ違い判定用の前回前後位置
   private readonly lastAhead = new Map<number, number>();
   private readonly fxVel = new THREE.Vector3();
   private readonly fxPos = new THREE.Vector3();
@@ -158,13 +156,8 @@ export class OnlineRace {
   private readonly tireList = [this.tireRL, this.tireRR, this.tireFL, this.tireFR] as const;
   private readonly rearTireList = [this.tireRL, this.tireRR] as const;
 
-  /** 遠い相手には演出を出さない距離(m) */
   private static readonly FX_RANGE = 65;
 
-  /**
-   * 相手の車の演出を、自車と同じものを出す: ドリフトの火花とスモーク、ブーストの炎、雨の水しぶき、エンジン音、すれ違い音。
-   * 位置・速度・ドリフト・ブーストは、受信した値(補間後)から作る。
-   */
   private updateRemoteFx(cc: CarController): void {
     const smoke = this.drive.tireSmoke;
     const rainy = this.drive.isRainy;
@@ -183,7 +176,7 @@ export class OnlineRace {
       const speedKmH = Math.abs(rc.speed) * 3.6;
       audio.sfx.updateRemoteEngine(rc.id, speedKmH, dist, (dx * rightX + dz * rightZ) / Math.max(dist, 8));
 
-      // すれ違い: 自車から見た前後の位置が、近い距離で前→後ろ(またはその逆)に入れ替わった時
+      // 前後符号の反転ですれ違いを検出
       const ahead = dx * fwdX + dz * fwdZ;
       const prevAhead = this.lastAhead.get(rc.id);
       this.lastAhead.set(rc.id, ahead);
@@ -198,7 +191,6 @@ export class OnlineRace {
       const vel = this.fxVel.set(Math.sin(rc.rotY) * rc.speed, 0, Math.cos(rc.rotY) * rc.speed);
       const steerDir = rc.steer >= 0 ? 1 : -1;
 
-      // ドリフト: 後輪の火花と白煙
       if (rc.drift > 0.5 && speedKmH > 20) {
         const intensity = Math.min(1.8, 0.9 + speedKmH / 150);
         const blue = rc.boost > 0.3;
@@ -209,14 +201,12 @@ export class OnlineRace {
         smoke.emitSmoke(this.tireRR, vel, Math.min(1.6, 0.6 + speedKmH / 120));
       }
 
-      // 高速のタイヤスモーク
       if (speedKmH >= 115) {
         const k = Math.min(1.4, 0.4 + (speedKmH - 115) / 20) * 0.5;
         smoke.emitSmoke(this.tireRL, vel, k);
         smoke.emitSmoke(this.tireRR, vel, k);
       }
 
-      // ブースト: 排気口から、その車の主色の炎
       if (rc.boost > 0.15) {
         const theme = boostThemeFor(rc.car);
         const back = this.fxPos.set(-Math.sin(rc.rotY) * 0.55, 0.4, -Math.cos(rc.rotY) * 0.55);
@@ -226,7 +216,6 @@ export class OnlineRace {
         }
       }
 
-      // 雨: 水しぶき
       if (rainy && speedKmH > 45) {
         const spray = Math.min(1.0, 0.35 + (speedKmH - 45) / 90);
         for (const w of this.rearTireList) smoke.emitSmoke(w, vel, spray);

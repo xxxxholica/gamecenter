@@ -1,6 +1,4 @@
-// 全ゲーム共通: ゲーム開始前(3・2・1・GO! カウントダウンの前)に、
-// 時間や敵を止めた状態で実際に自機を動かして基本操作を1つずつ順番に覚えるアクティブラーニング・チュートリアル。
-// プレイ中のHUDはそのまま表示し、中央に「四角ドット(外枠なし)＋ドット風操作ウィンドウ」、下部中央に「チュートリアルをスキップ」を表示する。
+// ゲーム開始前に時間・敵を止めて基本操作を順に試す共通チュートリアル
 
 import { getGamePhase, refreshRoundStartTime, reportPhase } from './arcadeAnalytics';
 import { buttonIconHtml, initInputModeTracker, renderKeyboardKeysHtml } from './arcadeGuide';
@@ -688,7 +686,7 @@ export function startArcadeTutorial(options: ArcadeTutorialOptions): ArcadeTutor
   window.addEventListener('keyup', onKeyUp, true);
   window.addEventListener('blur', onBlur);
 
-  // STARTボタン(9)でのスキップ監視 & 先頭ステップのAボタン(0)入力監視 & 制限時間監視
+  // ゲームパッド入力(START=9でスキップ, A=0で開始)と制限時間を監視
   let prevStartPressed = true;
   let prevConfirmPressed = true;
   const pollGamepadSkip = (): void => {

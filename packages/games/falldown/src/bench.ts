@@ -51,7 +51,7 @@ export function createBenchBot(width: number) {
       lastDepthAt = nowMs;
       wander = 0;
     } else if (nowMs - lastDepthAt > 4000 && wander === 0) {
-      wander = col < width / 2 ? 1 : -1; // 4秒進めなければ、反対側へ寄る
+      wander = col < width / 2 ? 1 : -1; // 詰まり回避のため反対側へ寄る
     }
     const blocked = (c: number) => game.world.get(c, row - 1)?.kind === 'bedrock';
     let dx = wander;
@@ -65,7 +65,6 @@ export function createBenchBot(width: number) {
         }
       }
     }
-    // 横へ寄るときは横向きに掘る(開いていれば歩く)。そうでなければ真下
     return dx !== 0 ? { dx, dy: 0, dig: true, digPressed: false } : { dx: 0, dy: -1, dig: true, digPressed: false };
   };
 }
