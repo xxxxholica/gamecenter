@@ -65,7 +65,10 @@ function clientIp(req: http.IncomingMessage): string {
 }
 
 /** 許可する Origin。環境変数 ONLINE_ALLOWED_ORIGINS(カンマ区切り。'*' で全許可=開発用)で上書きできる。 */
-const ALLOWED_ORIGINS = (process.env.ONLINE_ALLOWED_ORIGINS ?? 'https://game.hinata.works,http://localhost:5173,http://127.0.0.1:5173')
+const DEFAULT_ALLOWED_ORIGINS = PROXY_SECRET && PROXY_SECRET.length >= 16
+  ? 'https://game.hinata.works'
+  : 'https://game.hinata.works,http://localhost:5173,http://127.0.0.1:5173';
+const ALLOWED_ORIGINS = (process.env.ONLINE_ALLOWED_ORIGINS ?? DEFAULT_ALLOWED_ORIGINS)
   .split(',').map((o) => o.trim()).filter(Boolean);
 /** 'https://game.hinata.works.' のように FQDN 表記(ホスト名の末尾にドット)で来る Origin も、ドット無しと同じホストとして扱う */
 const stripTrailingDot = (origin: string) => origin.replace(/\.(?=(:\d+)?$)/, '');
@@ -76,7 +79,7 @@ const connections = createConnectionManager({ hosts, wsPath: WS_PATH, originAllo
 // 公開の読み取り専用ステータス(ゲームが「オンライン対戦」を出すかの判定用)。個人情報は含まない。
 const server = http.createServer((req, res) => {
   const ip = clientIp(req);
-  if (handleLeaderboardRequest(req, res, ip, leaderboard, originAllowed, analytics, replays, replayTickets)) return;
+  if (handleLeaderboardRequest(req, res, ip, leaderboard, originAllowed, analytics, replays, replayTickets, REPLAY_ORIGIN)) return;
   if (req.method === 'GET' && safeUrl(req.url)?.pathname === '/online-status') {
     const games: Record<string, { open: boolean; players: number; max: number; phase: string }> = {};
     for (const h of hosts.values()) games[h.id] = { open: h.open, players: h.room.size, max: h.game.maxPlayers, phase: h.room.phase };
@@ -85,6 +88,11 @@ const server = http.createServer((req, res) => {
   }
   res.writeHead(404).end();
 });
+// 低速接続によるソケット占有を抑える(WebSocket upgrade 済みの接続には影響しない)
+server.headersTimeout = 10_000;
+server.requestTimeout = 30_000;
+server.keepAliveTimeout = 5_000;
+server.maxRequestsPerSocket = 100;
 server.on('upgrade', (req, socket, head) => connections.handleUpgrade(req, socket, head));
 
 setInterval(() => connections.sweep(), 5000);

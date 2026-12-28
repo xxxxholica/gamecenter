@@ -204,6 +204,10 @@ export function startAdminWeb(port: number, host: string, secret: string | undef
     }
     json(404, { error: 'not_found' });
   }
+  server.headersTimeout = 10_000;
+  server.requestTimeout = 15_000;
+  server.keepAliveTimeout = 5_000;
+  server.maxRequestsPerSocket = 100;
   server.listen(port, host, () => console.log(`[online] admin web http://${host}:${port} (リバースプロキシ経由のみ)`));
   return server;
 }

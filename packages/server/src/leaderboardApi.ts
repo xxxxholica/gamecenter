@@ -62,8 +62,8 @@ const JSON_HEADERS = {
   'access-control-allow-origin': '*',
 };
 
-function send(res: http.ServerResponse, code: number, body: object) {
-  res.writeHead(code, JSON_HEADERS).end(JSON.stringify(body));
+function send(res: http.ServerResponse, code: number, body: object, extraHeaders?: Record<string, string>) {
+  res.writeHead(code, extraHeaders ? { ...JSON_HEADERS, ...extraHeaders } : JSON_HEADERS).end(JSON.stringify(body));
 }
 
 /** 本文をJSONとして読む。大きすぎる・不正なJSONは null(res には応答済み)。 */
@@ -117,11 +117,12 @@ export function handleLeaderboardRequest(
   analytics?: AnalyticsStore,
   replays?: ReplayStore,
   replayTickets?: ReplayTickets,
+  replayOrigin = '',
 ): boolean {
   const url = safeUrl(req.url);
   if (!url || !url.pathname.startsWith('/api/')) return false;
   try {
-    route(req, res, url, ip, store, originAllowed, analytics, replays, replayTickets);
+    route(req, res, url, ip, store, originAllowed, analytics, replays, replayTickets, replayOrigin);
   } catch (e) {
     log(`leaderboard error: ${(e as Error).message}`);
     if (!res.headersSent) send(res, 500, { error: 'internal' });
@@ -140,6 +141,7 @@ function route(
   analytics?: AnalyticsStore,
   replays?: ReplayStore,
   replayTickets?: ReplayTickets,
+  replayOrigin = '',
 ): void {
   const rateKey = ipKey(ip);
   const decoded = url.pathname.split('/').slice(2).map(decodeSegment);
@@ -275,12 +277,13 @@ function route(
 
   // リプレイの中身: 管理画面が発行した札(ReplayTickets)がある時だけ返す。再生するゲームは、管理画面とは別のオリジンで動く
   if (method === 'GET' && parts[0] === 'replay' && parts[1] === 'view' && parts.length === 2) {
-    if (!replays || !replayTickets) return send(res, 503, { error: 'replay_unavailable' });
-    if (!replayViewRate.hit(rateKey)) return send(res, 429, { error: 'rate' });
+    const replayCors = replayOrigin ? { 'access-control-allow-origin': replayOrigin, vary: 'Origin' } : undefined;
+    if (!replays || !replayTickets) return send(res, 503, { error: 'replay_unavailable' }, replayCors);
+    if (!replayViewRate.hit(rateKey)) return send(res, 429, { error: 'rate' }, replayCors);
     const id = url.searchParams.get('id') ?? '';
-    if (!replayTickets.verify(id, url.searchParams.get('ticket'))) return send(res, 403, { error: 'forbidden' });
+    if (!replayTickets.verify(id, url.searchParams.get('ticket'))) return send(res, 403, { error: 'forbidden' }, replayCors);
     const r = replays.get(id);
-    return r ? send(res, 200, r) : send(res, 404, { error: 'not_found' });
+    return r ? send(res, 200, r, replayCors) : send(res, 404, { error: 'not_found' }, replayCors);
   }
 
   if (method === 'POST' && parts[0] === 'replay' && parts[1] === 'chunk' && parts.length === 2) {
